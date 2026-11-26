@@ -1,0 +1,296 @@
+'use client';
+
+import {
+  Ban, CircleAlert, EllipsisVertical, Pause, Pencil, Play, Save, Send, ShieldCheck, ShieldQuestion, Undo2,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { panggilAksi } from '@/lib/client/api';
+import { fmtTanggal } from '@/lib/format';
+import { syaratAjukanSelesai } from '@/lib/report/status';
+import type { AksiSah } from '@/lib/services/reports';
+import type { NamaAksi } from '@/lib/server/nama-aksi';
+import type { ProblemReport } from '@/lib/types';
+import { UnggahMedia, useUnggah } from '../media/UnggahMedia';
+import { AlasanNonaktif, Button, IconButton } from '../ui/Button';
+import { DialogKonfirmasi } from '../ui/Dialog';
+import { Field } from '../ui/Field';
+import { Card, Catatan } from '../ui/Layout';
+import { useToast } from '../ui/Toast';
+import { DialogTolak, DialogValidasi } from '../validasi/DialogValidasi';
+import { BagianTab } from './TabDetail';
+
+type Lap = Pick<
+  ProblemReport,
+  'id' | 'reportNumber' | 'jenis' | 'status' | 'description' | 'rootCause' | 'actionDescription' | 'completionDate' | 'waitingReason'
+>;
+
+/** Aksi sesuai role & status (DPR-DET-02). Keputusan boleh/tidak dihitung server. */
+export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
+  r: Lap; aksi: AksiSah; hariIni: string; fotoAfter: number; videoAfter: number; dari: string;
+}) {
+  const router = useRouter();
+  const toast = useToast();
+  const [sibuk, setSibuk] = useState<NamaAksi | null>(null);
+  const [dialog, setDialog] = useState<null | 'ajukan' | 'tunggu' | 'validasi' | 'tolak' | 'batal'>(null);
+  const [root, setRoot] = useState(r.rootCause ?? '');
+  const [tindakan, setTindakan] = useState(r.actionDescription ?? '');
+  const [tgl, setTgl] = useState(r.completionDate ?? '');
+  const [alasan, setAlasan] = useState('');
+  const unggah = useUnggah(async (media) => {
+    const h = await panggilAksi('media.add', { reportId: r.id, media });
+    if (h.ok) router.refresh();
+    return h.ok ? null : h.error;
+  });
+
+  async function jalankan(nama: NamaAksi, isi: object, teks: string) {
+    setSibuk(nama);
+    const h = await panggilAksi(nama, { id: r.id, ...isi });
+    setSibuk(null);
+    if (!h.ok) {
+      toast(h.error, 'galat');
+      if (h.status === 409) router.refresh();
+      return false;
+    }
+    setDialog(null);
+    setAlasan('');
+    toast(teks);
+    router.refresh();
+    return true;
+  }
+
+  const isi = { rootCause: root, actionDescription: tindakan, completionDate: tgl };
+  const kurang = syaratAjukanSelesai({ jenis: r.jenis, ...isi, fotoAfter }, hariIni);
+  const mengunggah = unggah.sibuk;
+  const adaAksi = aksi.mulai || aksi.lanjut || aksi.isiPenanganan || aksi.validasi;
+
+  let utama: ReactNode = null;
+  if (aksi.mulai)
+    utama = (
+      <Button full size="lg" icon={Play} loading={sibuk === 'report.start'} loadingText="Memulai…" onClick={() => jalankan('report.start', {}, 'Penanganan dimulai')}>
+        Mulai Tangani
+      </Button>
+    );
+  else if (aksi.lanjut)
+    utama = (
+      <Button full size="lg" icon={Play} loading={sibuk === 'report.resume'} loadingText="Melanjutkan…" onClick={() => jalankan('report.resume', {}, 'Penanganan dilanjutkan')}>
+        Lanjutkan Penanganan
+      </Button>
+    );
+  else if (aksi.ajukan)
+    utama = (
+      <>
+        <Button full size="lg" icon={Send} disabled={kurang.length > 0 || Boolean(mengunggah)} aria-describedby="alasan-ajukan" onClick={() => setDialog('ajukan')} data-tour="ajukan">
+          Ajukan Selesai
+        </Button>
+        {(kurang.length > 0 || mengunggah) && (
+          <div className="mt-1.5">
+            <AlasanNonaktif id="alasan-ajukan">
+              {mengunggah ? `Menunggu bukti selesai diunggah (${mengunggah.persen}%)…` : `Lengkapi dulu: ${kurang.map((k) => k.label).join(', ')}.`}
+            </AlasanNonaktif>
+          </div>
+        )}
+      </>
+    );
+  else if (aksi.validasi)
+    utama = (
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button full size="lg" icon={ShieldCheck} className="sm:order-last" onClick={() => setDialog('validasi')}>
+          Validasi Selesai
+        </Button>
+        <Button full size="lg" variant="danger" icon={Undo2} onClick={() => setDialog('tolak')}>
+          Tolak
+        </Button>
+      </div>
+    );
+
+  return (
+    <>
+      {(adaAksi || aksi.infoMenunggu || aksi.infoDiri || aksi.ubah || aksi.batal) && (
+        <BagianTab tab="informasi">
+          <Card
+            title={aksi.isiPenanganan ? 'Penanganan' : 'Aksi'}
+            actions={<MenuLain r={r} aksi={aksi} dari={dari} onBatal={() => setDialog('batal')} />}
+            className="tanpa-cetak"
+          >
+            <div className="space-y-4">
+              {aksi.infoMenunggu && <Catatan icon={ShieldQuestion} nada="pending">{aksi.infoMenunggu}.</Catatan>}
+              {aksi.infoDiri && <Catatan icon={CircleAlert} nada="progress">{aksi.infoDiri}</Catatan>}
+              {r.status === 'WAITING' && r.waitingReason && <Catatan icon={Pause}>Menunggu: {r.waitingReason}</Catatan>}
+              {aksi.mulai && <p className="text-body text-muted-foreground">Departemen atau nama Anda adalah PIC. Mulai tangani agar pelapor tahu laporan sedang dikerjakan.</p>}
+
+              {aksi.isiPenanganan && (
+                <>
+                  <Field
+                    id="rootCause"
+                    label="Root cause"
+                    contoh="Penyebab utama, bukan gejala. Kurang: “mesin rusak”. Baik: “baut pengikat kendor karena getaran, belum masuk daftar cek harian”."
+                    wajib={r.jenis !== 'IMPROVEMENT'} bantuan={r.jenis === 'IMPROVEMENT' ? 'Opsional untuk Improvement.' : 'Penyebab utama, bukan gejalanya.'}>
+                    <textarea id="rootCause" rows={3} className="kontrol" value={root} onChange={(e) => setRoot(e.target.value)} />
+                  </Field>
+                  <Field id="actionDescription" label="Deskripsi tindakan" wajib bantuan="Apa yang dikerjakan sampai masalah selesai.">
+                    <textarea id="actionDescription" rows={3} className="kontrol" value={tindakan} onChange={(e) => setTindakan(e.target.value)} />
+                  </Field>
+                  <Field id="completionDate" label="Tanggal selesai" wajib galat={tgl > hariIni ? 'Tanggal selesai tidak boleh melewati hari ini.' : undefined}>
+                    <input id="completionDate" type="date" max={hariIni} className="kontrol" value={tgl} onChange={(e) => setTgl(e.target.value)} />
+                  </Field>
+                  <UnggahMedia kind="FOTO_AFTER" unggah={unggah} wajib sudahAda={fotoAfter} sembunyikanSelesai />
+                  {fotoAfter > 0 && <p className="text-meta text-muted-foreground">{fotoAfter} Foto After tersimpan, lihat di bagian Bukti.</p>}
+                  <UnggahMedia kind="VIDEO_AFTER" unggah={unggah} sudahAda={videoAfter} sembunyikanSelesai />
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline-primary" icon={Save} loading={sibuk === 'report.saveHandling'} loadingText="Menyimpan…" onClick={() => jalankan('report.saveHandling', isi, 'Isian penanganan disimpan')}>
+                      Simpan Isian
+                    </Button>
+                    {aksi.tunggu && (
+                      <Button variant="secondary" icon={Pause} onClick={() => setDialog('tunggu')}>
+                        Tandai Menunggu
+                      </Button>
+                    )}
+                  </div>
+                </>
+              )}
+              {utama && <div className="hidden desktop:block">{utama}</div>}
+            </div>
+          </Card>
+        </BagianTab>
+      )}
+
+      {utama && (
+        <>
+          <div
+            data-testid="aksi-bawah"
+            className="tanpa-cetak fixed inset-x-0 bottom-[calc(var(--h-bottomnav)+env(safe-area-inset-bottom))] z-nav border-t border-border bg-card px-4 py-2.5 shadow-pop desktop:hidden"
+          >
+            {utama}
+          </div>
+          <div className="order-last h-14 desktop:hidden" aria-hidden />
+        </>
+      )}
+
+      <DialogKonfirmasi
+        open={dialog === 'ajukan'}
+        onClose={() => setDialog(null)}
+        title={`Ajukan ${r.reportNumber} sebagai selesai?`}
+        aksi={
+          <Button icon={Send} loading={sibuk === 'report.submit'} loadingText="Mengajukan…" onClick={() => jalankan('report.submit', isi, 'Diajukan, menunggu validasi')}>
+            Ajukan Selesai
+          </Button>
+        }
+      >
+        <dl className="space-y-3">
+          {root && (
+            <div>
+              <dt className="text-meta text-muted-foreground">Root cause</dt>
+              <dd>{root}</dd>
+            </div>
+          )}
+          <div>
+            <dt className="text-meta text-muted-foreground">Tindakan</dt>
+            <dd>{tindakan}</dd>
+          </div>
+          <div>
+            <dt className="text-meta text-muted-foreground">Tanggal selesai · Foto After</dt>
+            <dd>
+              {tgl && fmtTanggal(tgl)} · {fotoAfter} foto
+            </dd>
+          </div>
+        </dl>
+        <p className="mt-4 font-semibold">Setelah diajukan, laporan dikunci sampai {aksi.validator} memvalidasi.</p>
+      </DialogKonfirmasi>
+
+      <DialogKonfirmasi
+        open={dialog === 'tunggu'}
+        onClose={() => setDialog(null)}
+        title="Tandai menunggu?"
+        aksi={
+          <Button
+            icon={Pause}
+            disabled={alasan.trim().length < 3}
+            loading={sibuk === 'report.wait'}
+            loadingText="Menyimpan…"
+            onClick={() => jalankan('report.wait', { waitingReason: alasan }, 'Ditandai menunggu')}
+          >
+            Tandai Menunggu
+          </Button>
+        }
+      >
+        <Field id="waitingReason" label="Menunggu apa?" wajib bantuan="Contoh: part pengganti dari pemasok, jadwal teknisi luar.">
+          <textarea id="waitingReason" rows={3} className="kontrol" value={alasan} onChange={(e) => setAlasan(e.target.value)} />
+        </Field>
+      </DialogKonfirmasi>
+
+      <DialogKonfirmasi
+        open={dialog === 'batal'}
+        onClose={() => setDialog(null)}
+        title={`Batalkan ${r.reportNumber}?`}
+        aksi={
+          <Button
+            variant="danger"
+            icon={Ban}
+            disabled={alasan.trim().length < 3}
+            loading={sibuk === 'report.cancel'}
+            loadingText="Membatalkan…"
+            onClick={() => jalankan('report.cancel', { alasan }, 'Laporan dibatalkan')}
+          >
+            Batalkan Laporan
+          </Button>
+        }
+      >
+        <p className="mb-3">{r.description}</p>
+        <Field id="alasanBatal" label="Alasan" wajib bantuan="Pelapor dan PIC akan melihat alasan ini.">
+          <textarea id="alasanBatal" rows={3} className="kontrol" value={alasan} onChange={(e) => setAlasan(e.target.value)} />
+        </Field>
+      </DialogKonfirmasi>
+
+      <DialogValidasi open={dialog === 'validasi'} onClose={() => setDialog(null)} r={r} />
+      <DialogTolak open={dialog === 'tolak'} onClose={() => setDialog(null)} r={r} />
+    </>
+  );
+}
+
+function MenuLain({ r, aksi, dari, onBatal }: { r: Lap; aksi: AksiSah; dari: string; onBatal: () => void }) {
+  const [buka, setBuka] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!buka) return;
+    const luar = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setBuka(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setBuka(false);
+    document.addEventListener('pointerdown', luar);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', luar);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [buka]);
+  if (!aksi.ubah && !aksi.batal) return null;
+  const kelas = 'flex min-h-11 w-full items-center gap-2.5 px-4 text-left text-formlabel font-medium hover:bg-accent';
+  return (
+    <div ref={ref} className="relative">
+      <IconButton icon={EllipsisVertical} label="Aksi lainnya" aria-expanded={buka} aria-controls={id} onClick={() => setBuka((b) => !b)} />
+      {buka && (
+        <div id={id} className="absolute right-0 top-full z-nav mt-1 w-56 overflow-hidden rounded-kartu border border-border bg-card py-1 shadow-pop">
+          {aksi.ubah && (
+            <Link href={`/reports/${r.id}/edit?from=${encodeURIComponent(dari)}`} className={kelas}>
+              <Pencil className="size-[18px]" aria-hidden /> Ubah Laporan
+            </Link>
+          )}
+          {aksi.batal && (
+            <button
+              type="button"
+              className={`${kelas} text-brand-strong`}
+              onClick={() => {
+                setBuka(false);
+                onBatal();
+              }}
+            >
+              <Ban className="size-[18px]" aria-hidden /> Batalkan Laporan
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+

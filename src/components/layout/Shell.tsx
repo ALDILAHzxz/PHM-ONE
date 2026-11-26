@@ -1,0 +1,403 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Bell, CirclePlus, LogOut, Menu as MenuIcon, Type } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { cn } from '@/lib/cn';
+import { PERISTIWA_SEGARKAN } from '@/lib/client/api';
+import { APP_VERSION, ROLE_LABEL } from '@/lib/constants';
+import { inisial } from '@/lib/format';
+import type { SessionUser } from '@/lib/types';
+import { AngkaBadge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Dialog, DialogKonfirmasi } from '../ui/Dialog';
+import { IsiHalaman } from './IsiHalaman';
+import { Logo } from './Logo';
+import { menuAktif, menuUntuk, type ItemMenu } from './menu';
+import { PengaturanTampilan } from './PengaturanTampilan';
+import { PanelNotifikasi } from './PanelNotifikasi';
+import { PenjagaDiam } from './PenjagaDiam';
+
+export interface Ringkasan {
+  notifikasi: number;
+  validasi: number;
+}
+
+const RingkasanCtx = createContext<Ringkasan>({ notifikasi: 0, validasi: 0 });
+export const useRingkasan = () => useContext(RingkasanCtx);
+
+export function Shell({ user, departemen, demo, ringkasan: awal, ingat, children }: {
+  user: SessionUser;
+  departemen: string;
+  demo: boolean;
+  ringkasan: Ringkasan;
+  ingat: boolean;
+  children: ReactNode;
+}) {
+  const path = usePathname();
+  const menu = useMemo(() => menuUntuk(user), [user]);
+  const aktif = menuAktif(menu, path);
+  const [drawer, setDrawer] = useState(false);
+  const [keluar, setKeluar] = useState(false);
+  const [tampilan, setTampilan] = useState(false);
+  const [notif, setNotif] = useState(false);
+  const [ringkasan, setRingkasan] = useState(awal);
+  const terakhir = useRef(awal.notifikasi);
+
+  const segarkan = useCallback(async () => {
+    try {
+      const r = await fetch('/api/ringkasan', { cache: 'no-store' });
+      if (!r.ok) return;
+      const j = (await r.json()) as Ringkasan & { terbaru?: { id: string; title: string; reason: string }[] };
+      setRingkasan(j);
+      // NOTIF-03: hanya notifikasi milik pengguna ini yang dimunculkan.
+      if (j.notifikasi > terakhir.current && typeof Notification !== 'undefined' && Notification.permission === 'granted' && localStorage.getItem('phm-notif-browser') === '1')
+        for (const n of (j.terbaru ?? []).slice(0, j.notifikasi - terakhir.current)) new Notification(n.title, { body: n.reason, tag: n.id });
+      terakhir.current = j.notifikasi;
+    } catch {
+      /* jaringan putus: angka lama tetap dipakai */
+    }
+  }, []);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void segarkan();
+    }, 45_000);
+    window.addEventListener(PERISTIWA_SEGARKAN, segarkan);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener(PERISTIWA_SEGARKAN, segarkan);
+    };
+  }, [segarkan]);
+
+  // Cetak selalu memakai tema terang, apa pun tema layar.
+  useEffect(() => {
+    const el = document.documentElement;
+    let gelap = false;
+    const awal = () => {
+      gelap = el.classList.contains('dark');
+      el.classList.remove('dark');
+    };
+    const akhir = () => el.classList.toggle('dark', gelap);
+    window.addEventListener('beforeprint', awal);
+    window.addEventListener('afterprint', akhir);
+    return () => {
+      window.removeEventListener('beforeprint', awal);
+      window.removeEventListener('afterprint', akhir);
+    };
+  }, []);
+
+  const pathAwal = useRef(path);
+  useEffect(() => {
+    if (pathAwal.current === path) return;
+    pathAwal.current = path;
+    setDrawer(false);
+    setNotif(false);
+    void segarkan();
+  }, [path, segarkan]);
+
+  const bawah = menuBawah(menu, user);
+  const badge = (x: ItemMenu) => (x.badge === 'validasi' ? ringkasan.validasi : 0);
+
+  return (
+    <RingkasanCtx.Provider value={ringkasan}>
+      <a
+        href="#konten"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-tur focus:rounded-kontrol focus:bg-card focus:px-4 focus:py-3 focus:font-semibold focus:text-primary focus:shadow-pop"
+      >
+        Lewati ke konten utama
+      </a>
+
+      {/* ---------- Sidebar desktop ---------- */}
+      <aside className="tanpa-cetak fixed inset-y-0 left-0 z-nav hidden w-sidebar flex-col bg-sidebar text-sidebar-foreground desktop:flex">
+        <Link href="/dashboard" className="flex items-center gap-3 px-4 py-4">
+          <Logo className="size-10" />
+          <span className="min-w-0 leading-tight">
+            <span className="block text-h3 font-bold">DPR-MPR</span>
+            <span className="block text-badge text-sidebar-muted">Putra Hatim Mandiri · v{APP_VERSION}</span>
+          </span>
+        </Link>
+        <nav aria-label="Menu utama" className="min-h-0 flex-1 overflow-y-auto px-2 py-1" data-tour="menu">
+          <ul className="space-y-1">
+            {menu.map((x) => (
+              <li key={x.key}>
+                <TautanMenu item={x} aktif={aktif === x.key} badge={badge(x)} />
+                {x.anak && aktif === x.key && (
+                  <ul className="mt-1 space-y-1 pl-8">
+                    {x.anak.map((a) => (
+                      <li key={a.href}>
+                        <Link
+                          href={a.href}
+                          aria-current={path === a.href ? 'page' : undefined}
+                          className={cn(
+                            'flex min-h-11 items-center rounded-kontrol px-3 text-meta hover:bg-sidebar-accent',
+                            path === a.href ? 'font-semibold' : 'text-sidebar-muted',
+                          )}
+                        >
+                          {a.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="border-t border-sidebar-accent px-2 py-2">
+          <button type="button" onClick={() => setNotif(true)} className={kelasMenu(false)} data-tour="notifikasi">
+            <Bell className="size-5 shrink-0" aria-hidden />
+            <span className="flex-1 text-left">Notifikasi</span>
+            <AngkaBadge n={ringkasan.notifikasi} />
+          </button>
+          <button type="button" onClick={() => setTampilan(true)} className={kelasMenu(false)}>
+            <Type className="size-5 shrink-0" aria-hidden />
+            <span className="flex-1 text-left">Tampilan & sandi</span>
+          </button>
+          <KartuUser user={user} departemen={departemen} />
+          <button type="button" onClick={() => setKeluar(true)} className={kelasMenu(false)}>
+            <LogOut className="size-5 shrink-0" aria-hidden />
+            <span className="flex-1 text-left">Keluar</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ---------- Header mobile ---------- */}
+      <header className="tanpa-cetak sticky top-0 z-nav flex h-14 items-center justify-between gap-2 bg-sidebar px-3 text-sidebar-foreground desktop:hidden">
+        <Link href="/dashboard" className="flex min-h-11 min-w-0 items-center gap-2">
+          <Logo className="size-8" />
+          <span className="text-h3 font-bold">DPR-MPR</span>
+        </Link>
+        <div className="flex items-center gap-1">
+          <Link
+            href="/notifikasi"
+            data-tour="notifikasi"
+            aria-label={`Notifikasi${ringkasan.notifikasi ? `, ${ringkasan.notifikasi} belum dibaca` : ''}`}
+            className="relative inline-flex size-11 items-center justify-center rounded-kontrol hover:bg-sidebar-accent"
+          >
+            <Bell className="size-5" aria-hidden />
+            <AngkaBadge n={ringkasan.notifikasi} className="absolute -right-0.5 top-0.5" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setDrawer(true)}
+            className="inline-flex size-11 items-center justify-center rounded-pil"
+          >
+            <span aria-hidden className="inline-flex size-9 items-center justify-center rounded-pil bg-sidebar-accent text-meta font-bold">
+              {inisial(user.name)}
+            </span>
+            <span className="sr-only">Profil {user.name}</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="desktop:pl-sidebar">
+        {demo && (
+          <div role="note" className="tanpa-cetak bg-demo px-4 py-1.5 text-center text-meta font-semibold text-demo-foreground">
+            MODE DEMO <span className="font-normal">· seluruh data fiktif, unggah dan pesan hanya simulasi</span>
+          </div>
+        )}
+        <main
+          id="konten"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-konten px-4 pb-[calc(var(--h-bottomnav)+5.5rem+env(safe-area-inset-bottom))] pt-4 outline-none desktop:px-8 desktop:pb-12 desktop:pt-6"
+        >
+          <IsiHalaman>{children}</IsiHalaman>
+        </main>
+      </div>
+
+      {/* ---------- Bar bawah mobile ---------- */}
+      <nav
+        aria-label="Menu bawah"
+        data-tour="menu"
+        className="tanpa-cetak fixed inset-x-0 bottom-0 z-nav border-t border-border bg-card aman-bawah desktop:hidden"
+      >
+        <ul className="grid h-bottomnav grid-cols-5">
+          {bawah.map((x) => {
+            const on = aktif === x.key;
+            if (x.key === 'new')
+              return (
+                <li key={x.key} className="flex justify-center">
+                  <Link
+                    href={x.href}
+                    data-tour="new-problem"
+                    aria-label="New Problem"
+                    aria-current={on ? 'page' : undefined}
+                    className="-mt-4 flex flex-col items-center"
+                  >
+                    <span className="inline-flex size-14 items-center justify-center rounded-pil border-4 border-card bg-primary-solid text-primary-foreground shadow-pop">
+                      <CirclePlus className="size-7" aria-hidden />
+                    </span>
+                    <span className="text-th font-bold text-primary">New</span>
+                  </Link>
+                </li>
+              );
+            return (
+              <li key={x.key}>
+                <Link
+                  href={x.href}
+                  data-tour={x.key === 'my' ? 'my-problem' : x.key === 'validasi' ? 'validasi' : x.key === 'mpr' ? 'mpr' : undefined}
+                  aria-current={on ? 'page' : undefined}
+                  className={cn(
+                    'relative flex h-full flex-col items-center justify-center gap-0.5 text-th font-semibold',
+                    on ? 'text-primary' : 'text-muted-foreground',
+                  )}
+                >
+                  {on && <span className="absolute inset-x-4 top-0 h-1 rounded-b-pil bg-brand" aria-hidden />}
+                  <x.icon className="size-6" aria-hidden />
+                  <span className="whitespace-nowrap tracking-tight">{x.pendek ?? x.label}</span>
+                  <AngkaBadge n={badge(x)} className="absolute left-1/2 top-1 ml-2" />
+                </Link>
+              </li>
+            );
+          })}
+          <li>
+            <button
+              type="button"
+              onClick={() => setDrawer(true)}
+              aria-expanded={drawer}
+              data-tour="menu-lainnya"
+              className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-th font-semibold text-muted-foreground"
+            >
+              <MenuIcon className="size-6" aria-hidden />
+              Menu
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      {/* ---------- Drawer menu mobile ---------- */}
+      <Dialog open={drawer} onClose={() => setDrawer(false)} title="Menu">
+        <KartuUser user={user} departemen={departemen} terang />
+        <ul className="mt-3 space-y-1">
+          {menu.map((x) => (
+            <li key={x.key}>
+              <Link
+                href={x.href}
+                onClick={() => setDrawer(false)}
+                aria-current={aktif === x.key ? 'page' : undefined}
+                className={cn(
+                  'flex min-h-12 items-center gap-3 rounded-kontrol px-3 text-body font-medium hover:bg-accent',
+                  aktif === x.key && 'bg-accent font-semibold text-primary',
+                )}
+              >
+                <x.icon className="size-5 shrink-0" aria-hidden />
+                <span className="flex-1">{x.label}</span>
+                <AngkaBadge n={badge(x)} />
+              </Link>
+              {x.anak && (
+                <ul className="pl-11">
+                  {x.anak.map((a) => (
+                    <li key={a.href}>
+                      <Link href={a.href} onClick={() => setDrawer(false)} className="flex min-h-11 items-center rounded-kontrol px-2 text-body hover:bg-accent">
+                        {a.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 border-t border-border pt-4">
+          <PengaturanTampilan onSandi={() => setDrawer(false)} />
+          <Button
+            variant="secondary"
+            full
+            icon={LogOut}
+            className="mt-4"
+            onClick={() => {
+              setDrawer(false);
+              setKeluar(true);
+            }}
+          >
+            Keluar
+          </Button>
+        </div>
+      </Dialog>
+
+      <Dialog open={tampilan} onClose={() => setTampilan(false)} title="Tampilan & sandi">
+        <PengaturanTampilan onSandi={() => setTampilan(false)} />
+      </Dialog>
+
+      <Dialog open={notif} onClose={() => setNotif(false)} title="Notifikasi" bentuk="panel">
+        <PanelNotifikasi onPilih={() => setNotif(false)} />
+      </Dialog>
+
+      <DialogKonfirmasi
+        open={keluar}
+        onClose={() => setKeluar(false)}
+        title="Keluar dari DPR-MPR?"
+        aksi={
+          <form action="/api/auth/keluar" method="post">
+            <Button type="submit" icon={LogOut} full>
+              Keluar
+            </Button>
+          </form>
+        }
+      >
+        <p>Anda perlu memasukkan NIK dan kata sandi lagi untuk masuk.</p>
+      </DialogKonfirmasi>
+
+      {!ingat && <PenjagaDiam />}
+    </RingkasanCtx.Provider>
+  );
+}
+
+function kelasMenu(on: boolean) {
+  return cn(
+    'relative flex min-h-11 w-full items-center gap-3 rounded-kontrol px-3 text-formlabel transition-colors hover:bg-sidebar-accent',
+    'focus-visible:outline-sidebar-foreground',
+    on && 'bg-sidebar-accent font-semibold',
+  );
+}
+
+function TautanMenu({ item, aktif, badge }: { item: ItemMenu; aktif: boolean; badge: number }) {
+  return (
+    <Link
+      href={item.href}
+      aria-current={aktif ? 'page' : undefined}
+      data-tour={
+        { new: 'new-problem', my: 'my-problem', validasi: 'validasi', mpr: 'mpr', admin: 'admin' }[item.key]
+      }
+      className={kelasMenu(aktif)}
+    >
+      {aktif && <span className="absolute inset-y-1 left-0 w-1 rounded-r-pil bg-brand" aria-hidden />}
+      <item.icon className="size-5 shrink-0" aria-hidden />
+      <span className="flex-1">{item.label}</span>
+      <AngkaBadge n={badge} />
+    </Link>
+  );
+}
+
+function KartuUser({ user, departemen, terang }: { user: SessionUser; departemen: string; terang?: boolean }) {
+  return (
+    <div className={cn('flex items-center gap-3 rounded-kontrol px-3 py-2', terang && 'bg-muted')} data-testid="kartu-user">
+      <span
+        className={cn(
+          'inline-flex size-10 shrink-0 items-center justify-center rounded-pil text-meta font-bold',
+          terang ? 'bg-accent text-primary' : 'bg-sidebar-accent',
+        )}
+        aria-hidden
+      >
+        {inisial(user.name)}
+      </span>
+      <div className="min-w-0 leading-snug">
+        <p className="truncate text-formlabel font-semibold">{user.name}</p>
+        <p className={cn('truncate text-badge uppercase tracking-wide', terang ? 'text-muted-foreground' : 'text-sidebar-muted')}>{ROLE_LABEL[user.role]}</p>
+        <p className={cn('truncate text-badge leading-normal', terang ? 'text-muted-foreground' : 'text-sidebar-muted')}>{departemen}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Slot bar bawah: Dashboard · Problem · (＋ New | MPR) · My Problem/Validasi · Menu. */
+function menuBawah(menu: ItemMenu[], u: SessionUser): ItemMenu[] {
+  const ambil = (k: string) => menu.find((x) => x.key === k);
+  const tengah = u.role === 'PIMPINAN' ? ambil('mpr') : ambil('new');
+  const keempat = u.role === 'KADEPT' || u.role === 'PIMPINAN' ? ambil('validasi') : (ambil('my') ?? ambil('jarwo'));
+  return [ambil('dashboard'), ambil('reports'), tengah, keempat].filter((x): x is ItemMenu => Boolean(x));
+}
+
+

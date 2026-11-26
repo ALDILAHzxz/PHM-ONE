@@ -1,20 +1,79 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 
 /**
- * Token dipetakan ke CSS custom property, bukan nilai hex langsung.
- * Akibatnya satu kelas seperti `bg-kartu` bekerja di tema terang dan gelap
- * tanpa perlu menulis varian `dark:` di setiap elemen.
+ * Semua warna adalah CSS variable dari globals.css (design.md §2). Dilarang
+ * menulis hex di className. Bagian bertanda "legacy" hanya dipakai modul lama
+ * PHM One; nilainya didefinisikan di src/legacy/legacy.css (kelas .legacy).
  */
+const status = (nama: string) => ({
+  DEFAULT: `var(--status-${nama})`,
+  strong: `var(--status-${nama}-strong)`,
+  soft: `var(--status-${nama}-soft)`,
+});
+
 const config: Config = {
   darkMode: 'class',
-  content: [
-    './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/components/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/app/**/*.{js,ts,jsx,tsx,mdx}',
-  ],
+  content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      screens: { desktop: '1024px' },
       colors: {
+        background: 'var(--background)',
+        foreground: 'var(--foreground)',
+        card: 'var(--card)',
+        muted: { DEFAULT: 'var(--muted)', foreground: 'var(--muted-foreground)' },
+        border: 'var(--border)',
+        'border-kuat': 'var(--border-kuat)',
+        accent: 'var(--accent)',
+        primary: {
+          DEFAULT: 'var(--primary)',
+          solid: 'var(--primary-solid)',
+          hover: 'var(--primary-hover)',
+          active: 'var(--primary-active)',
+          foreground: 'var(--primary-foreground)',
+        },
+        ring: 'var(--ring)',
+        overlay: 'var(--overlay)',
+        sidebar: {
+          DEFAULT: 'var(--sidebar)',
+          accent: 'var(--sidebar-accent)',
+          foreground: 'var(--sidebar-foreground)',
+          muted: 'var(--sidebar-muted)',
+        },
+        demo: { DEFAULT: 'var(--demo)', foreground: 'var(--demo-foreground)' },
+        status: {
+          open: status('open'),
+          progress: status('progress'),
+          waiting: status('waiting'),
+          pending: status('pending'),
+          completed: status('completed'),
+          cancelled: status('cancelled'),
+          rejected: status('rejected'),
+          overdue: status('overdue'),
+        },
+        chart: {
+          1: 'var(--chart-1)',
+          2: 'var(--chart-2)',
+          3: 'var(--chart-3)',
+          4: 'var(--chart-4)',
+          5: 'var(--chart-5)',
+          6: 'var(--chart-6)',
+          7: 'var(--chart-7)',
+        },
+        brand: {
+          DEFAULT: 'var(--brand)',
+          hover: 'var(--brand-hover)',
+          strong: 'var(--brand-strong)',
+          soft: 'var(--brand-soft)',
+          // legacy
+          pekat: 'var(--brand-pekat)',
+          muda: 'var(--brand-muda)',
+          redup: 'var(--brand-redup)',
+          teks: 'var(--brand-teks)',
+          aksen: 'var(--brand-aksen)',
+        },
+        // legacy
         latar: 'var(--latar)',
         kartu: 'var(--kartu)',
         'kartu-dalam': 'var(--kartu-dalam)',
@@ -23,70 +82,80 @@ const config: Config = {
         redup: 'var(--redup)',
         garis: 'var(--garis)',
         'garis-kuat': 'var(--garis-kuat)',
-        brand: {
-          DEFAULT: 'var(--brand)',
-          pekat: 'var(--brand-pekat)',
-          muda: 'var(--brand-muda)',
-          redup: 'var(--brand-redup)',
-          teks: 'var(--brand-teks)',
-          aksen: 'var(--brand-aksen)',
-        },
-        aman: {
-          DEFAULT: 'var(--aman)',
-          latar: 'var(--aman-latar)',
-          teks: 'var(--aman-teks)',
-        },
+        aman: { DEFAULT: 'var(--aman)', latar: 'var(--aman-latar)', teks: 'var(--aman-teks)' },
         waspada: {
           DEFAULT: 'var(--waspada)',
           latar: 'var(--waspada-latar)',
           teks: 'var(--waspada-teks)',
         },
-        kritis: {
-          DEFAULT: 'var(--kritis)',
-          latar: 'var(--kritis-latar)',
-          teks: 'var(--kritis-teks)',
-        },
-        netral: {
-          DEFAULT: 'var(--netral)',
-          latar: 'var(--netral-latar)',
-          teks: 'var(--netral-teks)',
-        },
+        kritis: { DEFAULT: 'var(--kritis)', latar: 'var(--kritis-latar)', teks: 'var(--kritis-teks)' },
+        netral: { DEFAULT: 'var(--netral)', latar: 'var(--netral-latar)', teks: 'var(--netral-teks)' },
       },
       borderRadius: {
-        kontrol: 'var(--r-kontrol)',
-        kartu: 'var(--r-kartu)',
-        pil: 'var(--r-pil)',
+        DEFAULT: '0.5rem',
+        kontrol: '8px',
+        kartu: '12px',
+        modal: '16px',
+        sheet: '20px',
+        pil: '999px',
       },
       boxShadow: {
-        kartu: 'var(--sh-kartu)',
-        pop: 'var(--sh-pop)',
-        modal: 'var(--sh-modal)',
+        kartu: 'var(--shadow-card)',
+        pop: 'var(--shadow-pop)',
+        modal: 'var(--shadow-modal)',
       },
       spacing: {
         shell: 'var(--h-shell)',
         pita: 'var(--h-pita)',
         navbar: 'var(--h-navbar)',
         sidebar: 'var(--w-sidebar)',
+        bottomnav: 'var(--h-bottomnav)',
+      },
+      fontFamily: {
+        sans: [
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          'Roboto',
+          '"Helvetica Neue"',
+          '"Noto Sans"',
+          'Arial',
+          'sans-serif',
+        ],
+        mono: ['ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
       },
       fontSize: {
+        badge: ['0.8125rem', { lineHeight: '1' }],
+        th: ['0.8125rem', { lineHeight: '1.4' }],
+        meta: ['0.875rem', { lineHeight: '1.45' }],
+        formlabel: ['0.9375rem', { lineHeight: '1.4' }],
+        body: ['1rem', { lineHeight: '1.55' }],
+        h3: ['1.0625rem', { lineHeight: '1.35' }],
+        h2: ['1.25rem', { lineHeight: '1.3' }],
+        'h1-hp': ['1.5rem', { lineHeight: '1.25' }],
+        h1: ['1.75rem', { lineHeight: '1.25' }],
+        angka: ['2rem', { lineHeight: '1.1' }],
+        // legacy
         mini: ['0.75rem', { lineHeight: '1.35' }],
         label: ['0.8125rem', { lineHeight: '1.4' }],
-        // 'isi' sengaja TIDAK bernama 'kartu': lihat catatan di atas.
         isi: ['0.9375rem', { lineHeight: '1.45' }],
         judul: ['1.375rem', { lineHeight: '1.25' }],
         kpi: ['1.75rem', { lineHeight: '1.1' }],
       },
-      transitionTimingFunction: {
-        panel: 'cubic-bezier(.22,.61,.36,1)',
-      },
-      zIndex: {
-        shell: '60',
-        drawer: '70',
-        fab: '40',
-      },
+      maxWidth: { konten: '80rem', form: '45rem', baca: '72ch' },
+      transitionTimingFunction: { panel: 'cubic-bezier(.22,.61,.36,1)' },
+      zIndex: { nav: '40', fab: '40', shell: '60', drawer: '70', toast: '90', tur: '100' },
     },
   },
-  plugins: [],
+  plugins: [
+    plugin(({ addVariant }) => {
+      // Cukup lebar untuk tabel penuh, memperhitungkan mode teks Besar.
+      addVariant('lebar', [
+        '@media (min-width: 1360px) { html:not([data-teks="besar"]) & }',
+        '@media (min-width: 1640px) { & }',
+      ]);
+    }),
+  ],
 };
 
 export default config;
