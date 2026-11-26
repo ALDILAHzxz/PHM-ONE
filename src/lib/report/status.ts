@@ -1,0 +1,114 @@
+/**
+ * Mesin status dan aturan validasi (PRD §5). Fungsi murni, tanpa akses data.
+ */
+import { selisihHari, tambahHari, ymd } from '../format';
+import type { ProblemReport, ReportStatus, User } from '../types';
+
+export const TRANSITIONS: Record<ReportStatus, readonly ReportStatus[]> = {
+  OPEN: ['ON_PROGRESS', 'CANCELLED'],
+  ON_PROGRESS: ['WAITING', 'PENDING_VALIDATION', 'CANCELLED'],
+  WAITING: ['ON_PROGRESS', 'PENDING_VALIDATION', 'CANCELLED'],
+  PENDING_VALIDATION: ['COMPLETED', 'ON_PROGRESS'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+export function canTransition(dari: ReportStatus, ke: ReportStatus): boolean {
+  return TRANSITIONS[dari].includes(ke);
+}
+
+/** Overdue adalah turunan, bukan status tersimpan. */
+export function isOverdue(r: Pick<ProblemReport, 'dueDate' | 'status'>, hariIni: string): boolean {
+  return r.dueDate !== null && r.dueDate < hariIni && r.status !== 'COMPLETED' && r.status !== 'CANCELLED';
+}
+
+/** Umur laporan dalam hari: sampai selesai, atau sampai hari ini. */
+export function agingHari(r: Pick<ProblemReport, 'reportedAt' | 'status' | 'verifiedAt'>, hariIni: string): number {
+  const akhir = r.status === 'COMPLETED' && r.verifiedAt ? ymd(r.verifiedAt) : hariIni;
+  return Math.max(0, selisihHari(r.reportedAt, akhir));
+}
+
+// --- Syarat Ajukan Selesai (§5.1) -------------------------------------------
+
+export interface DataPenanganan {
+  jenis: ProblemReport['jenis'];
+  rootCause?: string;
+  actionDescription?: string;
+  completionDate?: string;
+  fotoAfter: number;
+}
+
+export interface SyaratKurang {
+  field: 'rootCause' | 'actionDescription' | 'completionDate' | 'fotoAfter';
+  label: string;
+}
+
+export function syaratAjukanSelesai(d: DataPenanganan, hariIni: string): SyaratKurang[] {
+  const kurang: SyaratKurang[] = [];
+  if (d.jenis !== 'IMPROVEMENT' && !d.rootCause?.trim()) kurang.push({ field: 'rootCause', label: 'Root cause' });
+  if (!d.actionDescription?.trim()) kurang.push({ field: 'actionDescription', label: 'Deskripsi tindakan' });
+  if (!d.completionDate) kurang.push({ field: 'completionDate', label: 'Tanggal selesai' });
+  else if (d.completionDate > hariIni)
+    kurang.push({ field: 'completionDate', label: 'Tanggal selesai (tidak boleh melewati hari ini)' });
+  if (d.fotoAfter < 1) kurang.push({ field: 'fotoAfter', label: 'Foto After' });
+  return kurang;
+}
+
+// --- Larangan validasi diri dan eskalasi (§5.2, §5.3) --------------------------
+
+type DataValidator = Pick<
+  ProblemReport,
+  'createdById' | 'submittedForValidationById' | 'picUserIds' | 'picDepartmentIds' | 'status' | 'submittedForValidationAt'
+>;
+
+/** §5.2 butir 1. */
+export function terlibatLangsung(userId: string, r: Pick<DataValidator, 'createdById' | 'submittedForValidationById' | 'picUserIds'>): boolean {
+  return userId === r.createdById || userId === r.submittedForValidationById || r.picUserIds.includes(userId);
+}
+
+type DataKadept = Pick<User, 'id' | 'role' | 'departmentId' | 'status'>;
+
+const kadeptPic = <U extends DataKadept>(r: Pick<DataValidator, 'picDepartmentIds'>, users: U[]) =>
+  users.filter((u) => u.role === 'KADEPT' && u.status !== 'INACTIVE' && r.picDepartmentIds.includes(u.departmentId));
+
+/** Kadept departemen PIC yang sah memvalidasi laporan ini. */
+export function validatorSah<U extends DataKadept>(r: DataValidator, users: U[]): U[] {
+  return kadeptPic(r, users).filter((u) => !terlibatLangsung(u.id, r));
+}
+
+/** Jumlah hari kerja (Senin–Jumat) setelah tanggal `dari` sampai dengan `sampai`. */
+export function hariKerjaBerlalu(dari: string | Date, sampai: string | Date): number {
+  const akhir = ymd(sampai);
+  let hari = ymd(dari);
+  let n = 0;
+  while (hari < akhir) {
+    hari = tambahHari(hari, 1);
+    const d = new Date(`${hari}T00:00:00Z`).getUTCDay();
+    if (d !== 0 && d !== 6) n++;
+  }
+  return n;
+}
+
+export const BATAS_HARI_KERJA_VALIDASI = 3;
+
+export type AlasanEskalasi = 'KADEPT_PELAPOR' | 'KADEPT_PIC' | 'TANPA_KADEPT' | 'LEWAT_BATAS';
+
+export const ALASAN_ESKALASI_LABEL: Record<AlasanEskalasi, string> = {
+  KADEPT_PELAPOR: 'Kadept adalah pelapor',
+  KADEPT_PIC: 'Kadept ikut menangani',
+  TANPA_KADEPT: 'Belum ada Kadept aktif di departemen PIC',
+  LEWAT_BATAS: 'Menunggu > 3 hari kerja',
+};
+
+/** `null` bila laporan tidak (perlu) dieskalasi ke Pimpinan. */
+export function alasanEskalasi(r: DataValidator, users: DataKadept[], now: Date): AlasanEskalasi | null {
+  if (r.status !== 'PENDING_VALIDATION') return null;
+  if (validatorSah(r, users).length === 0) {
+    const kadept = kadeptPic(r, users);
+    if (kadept.length === 0) return 'TANPA_KADEPT';
+    return kadept.some((u) => u.id === r.createdById) ? 'KADEPT_PELAPOR' : 'KADEPT_PIC';
+  }
+  if (r.submittedForValidationAt && hariKerjaBerlalu(r.submittedForValidationAt, now) > BATAS_HARI_KERJA_VALIDASI)
+    return 'LEWAT_BATAS';
+  return null;
+}

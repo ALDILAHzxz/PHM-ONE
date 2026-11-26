@@ -1,54 +1,29 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
-import { AuthProvider } from '../context/AuthContext';
-import { OperationsProvider } from '../context/OperationsContext';
 
 export const metadata: Metadata = {
-  title: 'PHM One — Sistem Operasi Manufaktur PT Putra Hatim Mandiri',
-  description:
-    'Aplikasi terpadu operasional manufaktur, pelaporan lini produksi, dan pelacakan logistik PT Putra Hatim Mandiri.',
+  title: { default: 'DPR-MPR · PT Putra Hatim Mandiri', template: '%s · DPR-MPR' },
+  description: 'Daily/Monthly Problem Report PT Putra Hatim Mandiri (prototipe).',
+  robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#072a38' },
-    { media: '(prefers-color-scheme: dark)', color: '#071620' },
-  ],
-};
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
-/**
- * Tema diterapkan sebelum render pertama lewat skrip inline di <head>.
- * Tanpa ini, pengguna yang memilih mode gelap akan melihat kedipan putih
- * setiap kali membuka halaman.
- */
-const THEME_SCRIPT = `
-(function () {
-  try {
-    if (localStorage.getItem('phm-tema') === 'gelap') {
-      document.documentElement.classList.add('dark');
-    }
-  } catch (e) {}
-})();
-`;
+/** Diterapkan sebelum render pertama agar tidak berkedip (UI-06). */
+const SKRIP_TAMPILAN = `
+(function(){try{
+var t=localStorage.getItem('phm-tema')||'terang';
+if(t==='gelap'||(t==='sistem'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');
+document.documentElement.dataset.teks=localStorage.getItem('phm-teks')||'normal';
+}catch(e){}})();`;
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SKRIP_TAMPILAN }} />
       </head>
-      <body className="min-h-screen bg-latar text-teks antialiased">
-        <AuthProvider>
-          <OperationsProvider>{children}</OperationsProvider>
-        </AuthProvider>
-      </body>
+      <body className="min-h-dvh">{children}</body>
     </html>
   );
 }

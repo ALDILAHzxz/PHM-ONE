@@ -1,0 +1,150 @@
+import {
+  AlarmClock, CalendarDays, CalendarRange, CircleCheck, CircleDot, CirclePlus, ClipboardList, Loader, PauseCircle, ShieldQuestion, Sparkles,
+} from 'lucide-react';
+import type { Metadata } from 'next';
+import { STATUS_NADA } from '@/components/ui/Badge';
+import { ButtonLink } from '@/components/ui/Button';
+import { BarH, Donat, Garis } from '@/components/ui/Charts';
+import { KpiCard } from '@/components/ui/KpiCard';
+import { Card, EmptyState, PageHeader } from '@/components/ui/Layout';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
+import { F_PRIORITY, F_STATUS, fKategori, filterDept, fPic } from '@/components/reports/filter-def';
+import { KartuJarwo } from '@/components/dashboard/KartuJarwo';
+import { KartuTugas } from '@/components/dashboard/KartuTugas';
+import { PanelLaporan } from '@/components/reports/PanelLaporan';
+import { KartuList } from '@/components/reports/ReportList';
+import { SimpanPosisi } from '@/components/reports/SimpanPosisi';
+import { can, isLintasDepartemen } from '@/lib/auth/permissions';
+import { requireUser } from '@/lib/auth/session';
+import { STATUS_LABEL, STATUSES } from '@/lib/constants';
+import { statDashboard } from '@/lib/data/repositories/dashboard';
+import { namaDepartemen, opsiKategori } from '@/lib/data/repositories/master';
+import { hariIni } from '@/lib/data/repositories/reports';
+import { fmtPersen } from '@/lib/format';
+import { tafsirPanel } from '@/lib/report/panel';
+import { bacaFilter, sp1, susunQuery, type SP } from '@/lib/report/query';
+
+export const metadata: Metadata = { title: 'Dashboard' };
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<SP> }) {
+  const user = await requireUser();
+  const sp = await searchParams;
+  const today = hariIni();
+  const f = { ...bacaFilter(sp, today), arsip: false as const };
+  const s = statDashboard(user, f);
+  const lintas = isLintasDepartemen(user);
+  const judul =
+    user.role === 'KARYAWAN' ? 'Dashboard Saya' : lintas ? 'Dashboard Seluruh Departemen' : `Dashboard Departemen ${namaDepartemen(user.departmentId)}`;
+  const desc =
+    user.role === 'KARYAWAN'
+      ? 'Laporan yang Anda buat, atas nama Anda, atau menugaskan Anda sebagai PIC.'
+      : lintas
+        ? 'Ringkasan problem report semua departemen.'
+        : 'Laporan departemen Anda, sebagai pelapor atau PIC.';
+
+  const panelHref = (nilai: string) => `/dashboard${susunQuery(sp, { panel: nilai, pp: null })}`;
+  const persen = (n: number) => `${fmtPersen(s.total ? Math.round((n / s.total) * 100) : 0)} dari total`;
+  const namaKategori = (id: string) => opsiKategori().find((k) => k.value === id)?.label ?? id;
+  const p = sp1(sp, 'panel') ? tafsirPanel(sp1(sp, 'panel'), today, { dept: namaDepartemen, kategori: namaKategori }) : null;
+  const { filters, terkunci } = filterDept(user);
+
+  const kpi = [
+    { label: 'Total', nilai: s.total, ket: 'problem report', icon: ClipboardList, panel: 'kpi:total' },
+    { label: 'OPEN', nilai: s.status.OPEN, ket: persen(s.status.OPEN), icon: CircleDot, nada: 'open' as const, panel: 'status:OPEN' },
+    { label: 'ON PROGRESS', nilai: s.status.ON_PROGRESS, ket: persen(s.status.ON_PROGRESS), icon: Loader, nada: 'progress' as const, panel: 'status:ON_PROGRESS' },
+    { label: 'WAITING', nilai: s.status.WAITING, ket: persen(s.status.WAITING), icon: PauseCircle, nada: 'waiting' as const, panel: 'status:WAITING' },
+    { label: 'MENUNGGU VALIDASI', nilai: s.status.PENDING_VALIDATION, ket: persen(s.status.PENDING_VALIDATION), icon: ShieldQuestion, nada: 'pending' as const, panel: 'status:PENDING_VALIDATION' },
+    { label: 'COMPLETED', nilai: s.status.COMPLETED, ket: persen(s.status.COMPLETED), icon: CircleCheck, nada: 'completed' as const, panel: 'status:COMPLETED' },
+    { label: 'OVERDUE', nilai: s.overdue, ket: persen(s.overdue), icon: AlarmClock, nada: 'overdue' as const, panel: 'status:OVERDUE' },
+    { label: 'Hari ini', nilai: s.hariIni, ket: 'laporan masuk', icon: CalendarDays, panel: 'kpi:hari-ini' },
+    { label: 'Bulan ini', nilai: s.bulanIni, ket: 'laporan masuk', icon: CalendarRange, panel: 'kpi:bulan-ini' },
+  ];
+
+  return (
+    <>
+      <SimpanPosisi />
+      <PageHeader
+        title={judul}
+        desc={desc}
+        actions={
+          can(user, 'report.create') && (
+            <ButtonLink href="/reports/new" icon={CirclePlus} className="hidden desktop:inline-flex">
+              New Problem
+            </ButtonLink>
+          )
+        }
+      />
+
+      <SearchFilterBar
+        placeholder="Cari nomor DPR, deskripsi, mesin, atau nama PIC…"
+        filters={[...filters, F_STATUS, F_PRIORITY, fKategori(), fPic()]}
+        terkunci={terkunci}
+        periode
+        total={s.total}
+        satuan="laporan"
+      />
+
+      <KartuTugas user={user} />
+
+      {s.total === 0 ? (
+        <EmptyState
+          icon={Sparkles}
+          title="Belum ada problem pada pilihan ini"
+          desc="Coba ubah periode atau filter. Bila menemukan masalah di lapangan, buat laporan baru."
+          action={can(user, 'report.create') && <ButtonLink href="/reports/new" icon={CirclePlus}>New Problem</ButtonLink>}
+        />
+      ) : (
+        <div className="space-y-4 desktop:space-y-6">
+          <section aria-label="Ringkasan angka" className="grid grid-cols-2 gap-3 desktop:grid-cols-4 desktop:gap-4" data-tour="kpi">
+            {kpi.map(({ panel, ...k }) => (
+              <KpiCard key={k.label} {...k} href={panelHref(panel)} />
+            ))}
+          </section>
+
+          <div className="grid gap-4 desktop:grid-cols-2 desktop:gap-6">
+            {lintas && (
+              <Card title="Problem per Department" desc="Pilih batang untuk melihat laporannya.">
+                <BarH data={s.perDept.map((d) => ({ key: d.id, label: d.name, n: d.n, href: panelHref(`dept:${d.id}`) }))} />
+              </Card>
+            )}
+            <Card title="Problem per Status" desc="Pilih status untuk melihat laporannya.">
+              <Donat
+                tengah="laporan"
+                data={STATUSES.map((x) => ({ key: x, label: STATUS_LABEL[x], n: s.status[x], nada: STATUS_NADA[x], href: panelHref(`status:${x}`) }))}
+              />
+            </Card>
+            <Card title="Tren 30 hari" desc="Laporan masuk per hari. Pilih titik untuk melihat laporannya.">
+              <Garis label="Tren laporan masuk 30 hari terakhir" data={s.tren.map((t) => ({ ...t, href: panelHref(`hari:${t.tanggal}`) }))} />
+            </Card>
+            <Card title="Top kategori" desc="Kategori terbanyak.">
+              <BarH warna={2} data={s.perKategori.slice(0, 7).map((k) => ({ key: k.id, label: k.name, n: k.n, href: panelHref(`kategori:${k.id}`) }))} />
+            </Card>
+          </div>
+
+          <KartuJarwo user={user} dept={f.dept} />
+
+          <section aria-labelledby="perhatian">
+            <h2 id="perhatian" className="mb-3 text-h2 font-semibold">
+              Perlu perhatian
+            </h2>
+            {s.perhatian.length ? (
+              <KartuList rows={s.perhatian} dari={`/dashboard${susunQuery(sp)}`} label="Laporan overdue dan CRITICAL yang belum selesai" />
+            ) : (
+              <EmptyState icon={CircleCheck} title="Tidak ada yang mendesak" desc="Tidak ada laporan overdue atau CRITICAL yang belum selesai." />
+            )}
+          </section>
+        </div>
+      )}
+
+      {p && (
+        <PanelLaporan
+          user={user}
+          sp={sp}
+          path="/dashboard"
+          filter={f}
+          def={{ ...p, hrefDaftar: `/reports${susunQuery(sp, { panel: null, pp: null, page: null, ...p.query })}` }}
+        />
+      )}
+    </>
+  );
+}

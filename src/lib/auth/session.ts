@@ -1,0 +1,73 @@
+import 'server-only';
+import { cache } from 'react';
+import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { db } from '../data/store';
+import { isDemoMode } from '../env';
+import type { SessionUser, User } from '../types';
+import { check, type Aksi, type Sumber } from './permissions';
+import { bolehRute, aturanUntuk } from './routes';
+import { COOKIE_SESI, opsiCookie, tandaTangani, UMUR_INGAT_SEC, UMUR_SESI_SEC, verifikasi, type Klaim } from './token';
+
+/** Pengguna dari sesi, diverifikasi ulang terhadap data terbaru. */
+export const getUser = cache(async (): Promise<SessionUser | null> => {
+  const klaim = await verifikasi((await cookies()).get(COOKIE_SESI)?.value);
+  if (!klaim) return null;
+  const u = db().users.find((x) => x.id === klaim.uid);
+  const kred = db().credentials.get(klaim.uid);
+  if (!u || !kred || u.status === 'INACTIVE' || kred.sessionVersion !== klaim.ver) return null;
+  return {
+    id: u.id, nik: u.nik, name: u.name, role: u.role, departmentId: u.departmentId, section: u.section,
+    canManagePo: u.canManagePo, mustChangePassword: u.mustChangePassword, onboardingCompletedAt: u.onboardingCompletedAt,
+  };
+});
+
+export function wajibGantiSandi(u: Pick<User, 'mustChangePassword'>): boolean {
+  return u.mustChangePassword && !isDemoMode();
+}
+
+/**
+ * Dipakai setiap halaman. Memeriksa sesi + penjaga rute dengan role terbaru
+ * (middleware memakai role di token), lalu izin tambahan bila diberikan.
+ */
+export async function requireUser(aksi?: Aksi, sumber?: Sumber): Promise<SessionUser> {
+  const u = await getUser();
+  const path = (await headers()).get('x-path') ?? '/dashboard';
+  if (!u) redirect(`/masuk?next=${encodeURIComponent(path)}`);
+  if (!bolehRute(path, u)) tolak(aturanUntuk(path)?.khusus);
+  if (aksi) {
+    const h = check(u, aksi, sumber);
+    if (!h.ok) tolak(undefined, h.reason);
+  }
+  return u;
+}
+
+export function tolak(khusus?: string, alasan?: string): never {
+  const p = new URLSearchParams();
+  if (khusus) p.set('khusus', khusus);
+  if (alasan) p.set('alasan', alasan);
+  redirect(`/tidak-berwenang?${p}`);
+}
+
+export async function mulaiSesi(u: User, ingat: boolean): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  const klaim: Klaim = {
+    uid: u.id,
+    role: u.role,
+    canManagePo: u.canManagePo,
+    mcp: wajibGantiSandi(u),
+    ver: db().credentials.get(u.id)!.sessionVersion,
+    ingat,
+    exp: now + (ingat ? UMUR_INGAT_SEC : UMUR_SESI_SEC),
+    seen: now,
+  };
+  (await cookies()).set(COOKIE_SESI, await tandaTangani(klaim), opsiCookie(klaim));
+}
+
+export async function klaimSesi(): Promise<Klaim | null> {
+  return verifikasi((await cookies()).get(COOKIE_SESI)?.value);
+}
+
+export async function akhiriSesi(): Promise<void> {
+  (await cookies()).delete(COOKIE_SESI);
+}
