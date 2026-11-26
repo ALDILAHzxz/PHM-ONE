@@ -1,0 +1,9 @@
+[
+  { "nama": "masuk", "nik": null, "url": "/masuk", "penuh": true },
+  { "nama": "kerangka-karyawan", "nik": "PHM-KRY-001", "url": "/dashboard" },
+  { "nama": "kerangka-kadept-menu", "nik": "PHM-KDP-001", "url": "/dashboard", "klik": ["button:has-text('Menu'), button:has-text('Tampilan')"] },
+  { "nama": "kerangka-pimpinan", "nik": "PHM-PMP-001", "url": "/dashboard" },
+  { "nama": "kerangka-admin", "nik": "PHM-ADM-001", "url": "/dashboard" },
+  { "nama": "tidak-berwenang", "nik": "PHM-KRY-001", "url": "/admin/master" },
+  { "nama": "kerangka-gelap-besar", "nik": "PHM-KDP-001", "url": "/dashboard", "tema": "gelap", "teks": "besar" }
+]

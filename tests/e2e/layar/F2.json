@@ -1,0 +1,10 @@
+[
+  { "nama": "validasi-kadept", "nik": "PHM-KDP-001", "url": "/validasi" },
+  { "nama": "validasi-pimpinan", "nik": "PHM-PMP-001", "url": "/validasi" },
+  { "nama": "validasi-tolak", "nik": "PHM-KDP-001", "url": "/validasi", "klik": ["button:has-text('Tolak')"] },
+  { "nama": "mpr", "nik": "PHM-PMP-001", "url": "/mpr", "penuh": true },
+  { "nama": "mpr-panel", "nik": "PHM-KDP-002", "url": "/mpr?panel=selesai" },
+  { "nama": "my-problem", "nik": "PHM-LDR-002", "url": "/my-problem?tab=ditugaskan" },
+  { "nama": "notifikasi", "nik": "PHM-KDP-001", "url": "/notifikasi" },
+  { "nama": "tur", "nik": "PHM-KDP-001", "url": "/bantuan", "klik": ["button:has-text('Ulangi tur')", "button:has-text('Lanjut')", "button:has-text('Lanjut')"] }
+]

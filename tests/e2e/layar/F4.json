@@ -1,0 +1,13 @@
+[
+  { "nama": "po-daftar", "nik": "PHM-LDR-003", "url": "/purchasing/po" },
+  { "nama": "po-baru", "nik": "PHM-LDR-003", "url": "/purchasing/po/new" },
+  { "nama": "po-data", "nik": "PHM-LDR-003", "url": "/purchasing/po/new", "klik": ["button:has-text('Permintaan material')", "button:has-text('Baca Email')"] },
+  { "nama": "po-pratinjau", "nik": "PHM-LDR-003", "url": "/purchasing/po/new", "klik": ["button:has-text('Permintaan material')", "button:has-text('Baca Email')", "button:has-text('Lihat Pratinjau')"] },
+  { "nama": "po-detail", "nik": "PHM-LDR-003", "url": "/purchasing/po/po-5", "penuh": true },
+  { "nama": "detail-sosial", "nik": "PHM-ADM-001", "url": "/reports?status=COMPLETED", "klik": ["a[data-detail]"], "penuh": true },
+  { "nama": "notifikasi-preferensi", "nik": "PHM-KDP-001", "url": "/notifikasi", "penuh": true },
+  { "nama": "admin-pengaturan", "nik": "PHM-ADM-001", "url": "/admin/pengaturan" },
+  { "nama": "bantuan-kontekstual", "nik": "PHM-KRY-001", "url": "/reports/new", "klik": ["button[aria-label='Bantuan: Priority']"] },
+  { "nama": "dashboard-jarwo", "nik": "PHM-KDP-001", "url": "/dashboard", "penuh": true },
+  { "nama": "mpr-export", "nik": "PHM-PMP-001", "url": "/mpr" }
+]

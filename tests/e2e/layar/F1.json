@@ -1,0 +1,14 @@
+[
+  { "nama": "dashboard-karyawan", "nik": "PHM-KRY-001", "url": "/dashboard", "penuh": true },
+  { "nama": "dashboard-kadept", "nik": "PHM-KDP-001", "url": "/dashboard", "penuh": true },
+  { "nama": "dashboard-pimpinan", "nik": "PHM-PMP-001", "url": "/dashboard?periode=bulan-ini", "penuh": true },
+  { "nama": "dashboard-panel", "nik": "PHM-PMP-001", "url": "/dashboard?panel=dept:produksi&periode=bulan-ini" },
+  { "nama": "reports", "nik": "PHM-PMP-001", "url": "/reports?dept=qc-proses&status=OPEN,OVERDUE&page=2" },
+  { "nama": "reports-filter", "nik": "PHM-PMP-001", "url": "/reports?status=OPEN", "klik": ["button:has-text('Filter')"] },
+  { "nama": "reports-kosong", "nik": "PHM-LDR-001", "url": "/reports?q=zzzz" },
+  { "nama": "reports-new", "nik": "PHM-LDR-001", "url": "/reports/new", "penuh": true },
+  { "nama": "detail-selesai", "nik": "PHM-KDP-001", "url": "/reports?status=COMPLETED", "klik": ["a[data-detail]"], "penuh": true },
+  { "nama": "detail-tangani", "nik": "PHM-KDP-001", "url": "/reports?status=ON_PROGRESS", "klik": ["a[data-detail]"], "penuh": true },
+  { "nama": "dashboard-gelap-besar", "nik": "PHM-KDP-001", "url": "/dashboard", "tema": "gelap", "teks": "besar", "penuh": true },
+  { "nama": "reports-gelap", "nik": "PHM-KDP-001", "url": "/reports", "tema": "gelap" }
+]

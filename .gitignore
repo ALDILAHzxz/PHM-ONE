@@ -34,3 +34,10 @@ Thumbs.db
 
 .vercel
 .env*
+!.env.example
+
+# Uji
+/test-results/
+/playwright-report/
+/screenshots/
+.next-*/

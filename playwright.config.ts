@@ -1,0 +1,30 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 3100;
+
+/** Memakai build produksi. Browser: Edge bawaan Windows; ganti lewat PW_CHANNEL. */
+export default defineConfig({
+  testDir: 'tests/e2e',
+  workers: 1,
+  fullyParallel: false,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  reporter: [['list']],
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    channel: process.env.PW_CHANNEL ?? 'msedge',
+    locale: 'id-ID',
+    timezoneId: 'Asia/Jakarta',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL ?? 'msedge', viewport: { width: 1440, height: 900 } } },
+  ],
+  webServer: {
+    command: `npx next start -p ${PORT}`,
+    url: `http://localhost:${PORT}/masuk`,
+    reuseExistingServer: false,
+    timeout: 120_000,
+    env: { DEMO_MODE: 'true', NEXT_PUBLIC_FEATURE_MANUFAKTUR: 'false' },
+  },
+});

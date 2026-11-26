@@ -1,0 +1,14 @@
+[
+  { "nama": "dashboard-tugas", "nik": "PHM-KDP-001", "url": "/dashboard" },
+  { "nama": "new-atas-nama", "nik": "PHM-LDR-001", "url": "/reports/new", "klik": ["button:has-text('Anggota tim')"] },
+  { "nama": "jarwo", "nik": "PHM-KDP-001", "url": "/jarwo" },
+  { "nama": "analysis", "nik": "PHM-PMP-001", "url": "/analysis?mode=bulanan", "penuh": true },
+  { "nama": "admin-master", "nik": "PHM-ADM-001", "url": "/admin/master?tab=machine" },
+  { "nama": "admin-pengguna", "nik": "PHM-ADM-001", "url": "/admin/pengguna" },
+  { "nama": "admin-pengguna-form", "nik": "PHM-ADM-001", "url": "/admin/pengguna", "klik": ["button:has-text('Tambah Pengguna')"] },
+  { "nama": "admin-audit", "nik": "PHM-ADM-001", "url": "/admin/audit" },
+  { "nama": "ganti-sandi", "nik": "PHM-KRY-001", "url": "/ganti-sandi" },
+  { "nama": "bantuan", "nik": "PHM-KRY-001", "url": "/bantuan", "penuh": true },
+  { "nama": "tidak-berwenang", "nik": "PHM-KRY-001", "url": "/validasi" },
+  { "nama": "form-besar-gelap", "nik": "PHM-LDR-001", "url": "/reports/new", "tema": "gelap", "teks": "besar" }
+]
