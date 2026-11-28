@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, List, RotateCcw } from 'lucide-react';
+import { Bell, Check, CheckCheck, List, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { panggilAksi } from '@/lib/client/api';
@@ -10,6 +10,7 @@ import { fmtJam, fmtTanggalPendek, selisihHari } from '@/lib/format';
 import type { BarisNotif } from '@/lib/data/repositories/notifications';
 import { Button, ButtonLink } from '../ui/Button';
 import { EmptyState, KartuGalat, SkeletonDaftar } from '../ui/Layout';
+import { useToast } from '../ui/Toast';
 
 export function PanelNotifikasi({ onPilih }: { onPilih: () => void }) {
   const [items, setItems] = useState<BarisNotif[] | null>(null);
@@ -51,10 +52,44 @@ function kelompok(iso: string): string {
 
 export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif[]; onPilih?: () => void; onUbah?: () => void }) {
   const router = useRouter();
-  const adaBaru = items.some((n) => !n.readAt);
+  const toast = useToast();
+  const [memproses, setMemproses] = useState(false);
+  const [selesai, setSelesai] = useState(false);
+  const [dibacaLokal, setDibacaLokal] = useState<Set<string>>(() => new Set());
+  const [kabar, setKabar] = useState('');
+
+  useEffect(() => {
+    setDibacaLokal(new Set());
+  }, [items]);
+
+  const sudahDibaca = (n: BarisNotif) => Boolean(n.readAt) || dibacaLokal.has(n.id);
+  const adaBaru = items.some((n) => !sudahDibaca(n));
 
   async function baca(id?: string) {
-    await panggilAksi('notifikasi.baca', { id });
+    if (memproses) return;
+    const targetIds = id ? [id] : items.filter((n) => !sudahDibaca(n)).map((n) => n.id);
+    if (targetIds.length === 0) return;
+
+    setMemproses(true);
+    const sebelum = new Set(dibacaLokal);
+    setDibacaLokal((prev) => new Set([...prev, ...targetIds]));
+
+    const h = await panggilAksi('notifikasi.baca', { id });
+    setMemproses(false);
+
+    if (!h.ok) {
+      setDibacaLokal(sebelum);
+      toast(h.error, 'galat');
+      setKabar(h.error);
+      return;
+    }
+
+    if (!id) {
+      setSelesai(true);
+      toast('Semua notifikasi telah ditandai dibaca');
+      setKabar('Semua notifikasi telah ditandai dibaca');
+      setTimeout(() => setSelesai(false), 1200);
+    }
     onUbah?.();
     if (!onUbah) router.refresh();
   }
@@ -66,23 +101,43 @@ export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif
 
   return (
     <div className="space-y-4">
-      {adaBaru && (
-        <Button variant="outline-primary" size="sm" icon={CheckCheck} onClick={() => baca()}>
-          Tandai semua dibaca
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline-primary"
+          size="sm"
+          icon={selesai ? Check : CheckCheck}
+          loading={memproses}
+          loadingText="Memproses…"
+          disabled={!adaBaru && !selesai}
+          aria-label={adaBaru ? 'Tandai semua notifikasi dibaca' : 'Tidak ada notifikasi baru'}
+          className="active:scale-[0.98] motion-reduce:active:scale-100"
+          onClick={() => void baca()}
+        >
+          {selesai ? 'Selesai' : 'Tandai semua dibaca'}
         </Button>
-      )}
+        {!adaBaru && !selesai && (
+          <span className="text-meta text-muted-foreground">Tidak ada notifikasi baru</span>
+        )}
+      </div>
+      <p aria-live="polite" className="sr-only">{kabar}</p>
       {grup.map(([g, arr]) => (
         <section key={g} aria-label={g}>
           <h3 className="mb-1 text-meta font-semibold uppercase text-muted-foreground">{g}</h3>
           <ul className="divide-y divide-border overflow-hidden rounded-kartu border border-border bg-card">
-            {arr.map((n) => {
+            {arr.map((n, idx) => {
+              const terbaca = sudahDibaca(n);
               const isi = (
                 <>
                   <span className="flex items-start justify-between gap-3">
-                    <span className={cn('text-body', n.readAt ? 'font-medium' : 'font-bold')}>
-                      {!n.readAt && <span className="mr-2 inline-block size-2 rounded-pil bg-brand align-middle" aria-hidden />}
+                    <span className={cn('text-body transition-colors duration-300 motion-reduce:transition-none', terbaca ? 'font-medium' : 'font-bold')}>
+                      {!terbaca && (
+                        <span
+                          className="mr-2 inline-block size-2 rounded-pil bg-brand align-middle transition-opacity duration-300 motion-reduce:transition-none"
+                          aria-hidden
+                        />
+                      )}
                       {n.title}
-                      {!n.readAt && <span className="sr-only"> (belum dibaca)</span>}
+                      {!terbaca && <span className="sr-only"> (belum dibaca)</span>}
                     </span>
                     <span className="angka-rata shrink-0 text-meta text-muted-foreground">
                       {g === 'Lebih lama' ? fmtTanggalPendek(n.createdAt) : fmtJam(n.createdAt)}
@@ -93,13 +148,20 @@ export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif
                 </>
               );
               return (
-                <li key={n.id} className={cn(!n.readAt && 'bg-accent')}>
+                <li
+                  key={n.id}
+                  style={{ transitionDelay: `${Math.min(idx * 40, 240)}ms` }}
+                  className={cn(
+                    'transition-colors duration-300 motion-reduce:transition-none',
+                    !terbaca && 'bg-accent',
+                  )}
+                >
                   {n.href ? (
                     <Link
                       href={n.href}
                       className="block px-4 py-3 hover:bg-muted"
                       onClick={() => {
-                        if (!n.readAt) void panggilAksi('notifikasi.baca', { id: n.id });
+                        if (!terbaca) void panggilAksi('notifikasi.baca', { id: n.id });
                         onPilih?.();
                       }}
                     >
@@ -109,8 +171,8 @@ export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif
                     <div className="px-4 py-3">
                       {isi}
                       <span className="mt-1 block text-meta italic text-muted-foreground">Detail hanya bisa dibuka oleh PIC yang ditunjuk.</span>
-                      {!n.readAt && (
-                        <Button variant="ghost" size="sm" icon={CheckCheck} className="mt-1" onClick={() => baca(n.id)}>
+                      {!terbaca && (
+                        <Button variant="ghost" size="sm" icon={CheckCheck} className="mt-1" loading={memproses} onClick={() => void baca(n.id)}>
                           Tandai dibaca
                         </Button>
                       )}

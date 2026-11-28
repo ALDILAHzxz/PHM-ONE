@@ -24,7 +24,7 @@ type Props = Umum &
 
 /** Combobox dengan pencarian, tunggal atau multi. Pola ARIA: combobox + listbox. */
 export function Combobox(props: Props) {
-  const { id, options, placeholder = 'Pilih…', kosong = 'Tidak ada pilihan', disabled, invalid, describedBy } = props;
+  const { id, options, placeholder = 'Pilih…', kosong = 'Tidak ada hasil', disabled, invalid, describedBy } = props;
   const [buka, setBuka] = useState(false);
   const [q, setQ] = useState('');
   const [aktif, setAktif] = useState(0);
@@ -106,7 +106,7 @@ export function Combobox(props: Props) {
           aria-describedby={describedBy}
           autoComplete="off"
           disabled={disabled}
-          className="kontrol pl-10 pr-11"
+          className="kontrol min-h-12 pl-10 pr-12 text-body"
           placeholder={!props.multi && pilihan[0] ? label(pilihan[0]) : placeholder}
           value={buka ? q : !props.multi && pilihan[0] ? label(pilihan[0]) : ''}
           onFocus={() => setBuka(true)}
@@ -152,9 +152,9 @@ export function Combobox(props: Props) {
           id={listId}
           role="listbox"
           aria-multiselectable={props.multi || undefined}
-          className="absolute z-nav mt-1 max-h-64 w-full overflow-y-auto overscroll-contain rounded-kartu border border-border bg-card py-1 shadow-pop"
+          className="absolute z-nav mt-1 max-h-80 w-full min-w-[16rem] overflow-y-auto overscroll-contain rounded-kartu border border-border bg-card py-1.5 shadow-pop"
         >
-          {tampil.length === 0 && <li className="px-3 py-2.5 text-meta text-muted-foreground">{kosong}</li>}
+          {tampil.length === 0 && <li className="px-3.5 py-3 text-body text-muted-foreground">{kosong}</li>}
           {tampil.map((o, i) => {
             const dipilih = pilihan.includes(o.value);
             return (
@@ -167,7 +167,7 @@ export function Combobox(props: Props) {
                 onClick={() => pilih(o.value)}
                 onMouseEnter={() => setAktif(i)}
                 className={cn(
-                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-2 text-body',
+                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-body',
                   i === aktif && 'bg-accent',
                   dipilih && 'font-semibold text-primary',
                 )}

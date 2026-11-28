@@ -25,22 +25,22 @@ const KHUSUS: Record<Role, Langkah[]> = {
   LEADER: [
     { judul: 'New Problem dan lapor atas nama tim', isi: 'Anda bisa membuat laporan sendiri atau atas nama anggota tim. Pilih pada bagian "Dilaporkan oleh".', target: 'lapor-atas-nama,form-wajib', path: '/reports/new' },
     { judul: 'Mulai tangani dan Ajukan Selesai', isi: 'Buka laporan dengan departemen Anda sebagai PIC, tekan Mulai Tangani. Setelah selesai, tekan Ajukan Selesai agar Kadept memvalidasi.', target: 'tab-my-problem', path: '/my-problem' },
-    { judul: 'Foto After wajib', isi: 'Sebelum mengajukan, isi root cause, tindakan, tanggal selesai, dan minimal 1 Foto After.', target: 'menu', path: '/my-problem' },
+    { judul: 'Foto After wajib', isi: 'Sebelum mengajukan, isi root cause, tindakan, tanggal selesai, dan minimal 1 Foto After.', target: 'tab-my-problem,my-problem,menu', path: '/my-problem' },
   ],
   KADEPT: [
     { judul: 'Menunggu validasi', isi: 'Angka merah menunjukkan penyelesaian yang menunggu validasi Anda.', target: 'kartu-validasi,validasi', path: '/dashboard' },
-    { judul: 'Validasi atau Tolak', isi: 'Periksa foto, root cause, dan tindakan. Bila ditolak, alasan wajib diisi dan laporan kembali ke PIC.', target: 'antrean,validasi', path: '/validasi' },
-    { judul: 'Laporan sendiri', isi: 'Laporan yang Anda buat atau tangani tidak bisa Anda validasi sendiri. Laporan itu otomatis masuk antrean Pimpinan.', target: 'validasi', path: '/validasi' },
+    { judul: 'Validasi atau Tolak', isi: 'Periksa foto, root cause, dan tindakan. Bila ditolak, alasan wajib diisi dan laporan kembali ke PIC.', target: 'antrean,validasi-konten,validasi', path: '/validasi' },
+    { judul: 'Laporan sendiri', isi: 'Laporan yang Anda buat atau tangani tidak bisa Anda validasi sendiri. Laporan itu otomatis masuk antrean Pimpinan.', target: 'antrean,validasi-konten,validasi', path: '/validasi' },
   ],
   PIMPINAN: [
     { judul: 'Semua departemen', isi: 'Pakai Filter untuk memilih departemen. Tekan angka atau batang grafik untuk melihat laporannya.', target: 'cari-filter', path: '/dashboard' },
     { judul: 'MPR dan The Best Performance', isi: 'Peringkat hanya menghitung penyelesaian yang divalidasi orang lain.', target: 'terbaik', path: '/mpr' },
-    { judul: 'Validasi Eskalasi', isi: 'Berisi laporan tanpa validator sah atau menunggu lebih dari 3 hari kerja.', target: 'antrean,validasi', path: '/validasi' },
+    { judul: 'Validasi Eskalasi', isi: 'Berisi laporan tanpa validator sah atau menunggu lebih dari 3 hari kerja.', target: 'antrean,validasi-konten,validasi', path: '/validasi' },
   ],
   ADMIN: [
-    { judul: 'Master data', isi: 'Kelola department, section, line/area, mesin, dan kategori.', target: 'admin,menu-lainnya', path: '/admin/master' },
-    { judul: 'Pengguna, role, departemen', isi: 'Role dan departemen hanya bisa diubah di sini, bukan oleh pengguna sendiri.', target: 'admin,menu-lainnya', path: '/admin/pengguna' },
-    { judul: 'Audit log', isi: 'Semua perubahan penting tercatat: siapa, kapan, dan nilai lama ke baru.', target: 'admin,menu-lainnya', path: '/admin/audit' },
+    { judul: 'Master data', isi: 'Kelola department, section, line/area, mesin, dan kategori.', target: 'admin-master,admin,menu-lainnya', path: '/admin/master' },
+    { judul: 'Pengguna, role, departemen', isi: 'Role dan departemen hanya bisa diubah di sini, bukan oleh pengguna sendiri.', target: 'admin-pengguna,cari-filter,admin,menu-lainnya', path: '/admin/pengguna' },
+    { judul: 'Audit log', isi: 'Semua perubahan penting tercatat: siapa, kapan, dan nilai lama ke baru.', target: 'cari-filter,admin,menu-lainnya', path: '/admin/audit' },
   ],
 };
 

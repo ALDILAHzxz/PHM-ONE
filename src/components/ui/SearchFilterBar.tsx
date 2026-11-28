@@ -114,7 +114,7 @@ export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci
             </Button>
             <div
               className={cn(
-                'absolute right-0 top-full z-nav mt-2 hidden w-[40rem] max-w-[70vw] rounded-kartu border border-border bg-card p-4 shadow-pop',
+                'absolute right-0 top-full z-nav mt-2 hidden w-[46rem] max-w-[85vw] rounded-kartu border border-border bg-card p-5 shadow-pop',
                 tanpaCari && 'desktop:left-0 desktop:right-auto',
                 buka && 'desktop:block',
               )}
@@ -321,7 +321,7 @@ function SheetFilter({ open, onClose, total, reset, memuat, children }: {
         </div>
       }
     >
-      <div className="min-h-[50dvh]">{children}</div>
+      <div className="min-h-[50dvh] pb-48">{children}</div>
     </Dialog>
   );
 }

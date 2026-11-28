@@ -50,9 +50,9 @@ function cekOverdue(): void {
 const geser = (t: string, n: number) => new Date(Date.parse(`${t}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 function href(u: SessionUser, n: Notification): string | null {
-  if (n.poId) return can(u, 'po.view') ? `/purchasing/po/${n.poId}` : null;
+  if (n.poId) return can(u, 'po.view') ? `/purchasing/po/${n.poId}?from=/notifikasi` : null;
   const r = n.reportId ? db().reportIndex.get(n.reportId) : undefined;
-  return r && dalamLingkup(u, r) ? `/reports/${r.id}` : null;
+  return r && dalamLingkup(u, r) ? `/reports/${r.id}?from=/notifikasi` : null;
 }
 
 export function daftarNotifikasi(u: SessionUser, page = 1, pageSize = 20): Page<BarisNotif> & { belumDibaca: number } {

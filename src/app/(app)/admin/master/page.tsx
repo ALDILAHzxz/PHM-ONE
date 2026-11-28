@@ -22,7 +22,7 @@ export default async function Master({ searchParams }: { searchParams: Promise<S
   return (
     <>
       <PageHeader title="Master data" desc="Data induk yang dipakai form laporan. Yang sudah dipakai tidak bisa dihapus, nonaktifkan saja." />
-      <nav aria-label="Jenis master data" className="tanpa-gulir mb-4 flex gap-2 overflow-x-auto py-0.5">
+      <nav aria-label="Jenis master data" data-tour="admin-master" className="tanpa-gulir mb-4 flex gap-2 overflow-x-auto py-0.5">
         {TIPE_MASTER.map((t) => (
           <Link
             key={t}

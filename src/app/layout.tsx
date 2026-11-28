@@ -13,7 +13,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 const SKRIP_TAMPILAN = `
 (function(){try{
 var t=localStorage.getItem('phm-tema')||'terang';
-if(t==='gelap'||(t==='sistem'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');
+if(t==='gelap')document.documentElement.classList.add('dark');
 document.documentElement.dataset.teks=localStorage.getItem('phm-teks')||'normal';
 }catch(e){}})();`;
 

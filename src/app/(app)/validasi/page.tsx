@@ -34,16 +34,18 @@ export default async function Validasi({ searchParams }: { searchParams: Promise
       />
       <SearchFilterBar placeholder="Cari nomor DPR atau deskripsi…" total={h.total} satuan="laporan menunggu" />
       {h.total === 0 ? (
-        <EmptyState
-          icon={q ? SearchX : ShieldCheck}
-          title={q ? 'Tidak ada yang cocok' : 'Tidak ada yang menunggu validasi'}
-          desc={q ? 'Ubah kata cari.' : 'Antrean Anda kosong. Anda akan diberi notifikasi bila ada pengajuan baru.'}
-          action={
-            <ButtonLink href={q ? '/validasi' : '/reports'} icon={ShieldCheck}>
-              {q ? 'Lihat semua antrean' : 'Buka Problem Report'}
-            </ButtonLink>
-          }
-        />
+        <div data-tour="validasi-konten">
+          <EmptyState
+            icon={q ? SearchX : ShieldCheck}
+            title={q ? 'Tidak ada yang cocok' : 'Tidak ada yang menunggu validasi'}
+            desc={q ? 'Ubah kata cari.' : 'Antrean Anda kosong. Anda akan diberi notifikasi bila ada pengajuan baru.'}
+            action={
+              <ButtonLink href={q ? '/validasi' : '/reports'} icon={ShieldCheck}>
+                {q ? 'Lihat semua antrean' : 'Buka Problem Report'}
+              </ButtonLink>
+            }
+          />
+        </div>
       ) : (
         <div>
           <ul data-daftar className="scroll-mt-20 space-y-4" aria-label="Antrean validasi" data-tour="antrean">

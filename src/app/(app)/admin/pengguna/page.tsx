@@ -31,12 +31,14 @@ export default async function Pengguna({ searchParams }: { searchParams: Promise
         total={h.total}
         satuan="pengguna"
       />
-      <KelolaPengguna
-        rows={h.items.map(({ id, nik, name, role, departmentId, departmentName, canManagePo, status }) => ({ id, nik, name, role, departmentId, departmentName, canManagePo, status }))}
-        departemen={opsiDepartemen()}
-        sayaId={user.id}
-        demo={isDemoMode()}
-      />
+      <div data-tour="admin-pengguna">
+        <KelolaPengguna
+          rows={h.items.map(({ id, nik, name, role, departmentId, departmentName, canManagePo, status }) => ({ id, nik, name, role, departmentId, departmentName, canManagePo, status }))}
+          departemen={opsiDepartemen()}
+          sayaId={user.id}
+          demo={isDemoMode()}
+        />
+      </div>
       {h.total === 0 && <EmptyState title="Tidak ada pengguna yang cocok" desc="Ubah kata cari atau filter." />}
       <Pagination total={h.total} page={h.page} pageSize={h.pageSize} />
     </>

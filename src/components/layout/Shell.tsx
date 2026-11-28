@@ -12,6 +12,7 @@ import type { SessionUser } from '@/lib/types';
 import { AngkaBadge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Dialog, DialogKonfirmasi } from '../ui/Dialog';
+import { PERISTIWA_TUR_DRAWER } from '../ui/Tour';
 import { IsiHalaman } from './IsiHalaman';
 import { Logo } from './Logo';
 import { menuAktif, menuUntuk, type ItemMenu } from './menu';
@@ -64,10 +65,16 @@ export function Shell({ user, departemen, demo, ringkasan: awal, ingat, children
     const t = setInterval(() => {
       if (document.visibilityState === 'visible') void segarkan();
     }, 45_000);
+    const aturDrawer = (e: Event) => {
+      const detail = (e as CustomEvent<{ open?: boolean }>).detail;
+      if (typeof detail?.open === 'boolean') setDrawer(detail.open);
+    };
     window.addEventListener(PERISTIWA_SEGARKAN, segarkan);
+    window.addEventListener(PERISTIWA_TUR_DRAWER, aturDrawer);
     return () => {
       clearInterval(t);
       window.removeEventListener(PERISTIWA_SEGARKAN, segarkan);
+      window.removeEventListener(PERISTIWA_TUR_DRAWER, aturDrawer);
     };
   }, [segarkan]);
 

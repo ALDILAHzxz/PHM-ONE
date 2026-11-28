@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         {children}
       </Shell>
-      <Tour role={user.role} mulaiOtomatis={user.onboardingCompletedAt === null && !wajibGantiSandi(user)} />
+      <Tour role={user.role} userId={user.id} mulaiOtomatis={user.onboardingCompletedAt === null && !wajibGantiSandi(user)} />
     </ToastProvider>
   );
 }

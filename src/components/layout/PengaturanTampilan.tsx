@@ -7,11 +7,11 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { kelasTombol } from '../ui/Button';
 
-type Tema = 'terang' | 'gelap' | 'sistem';
+type Tema = 'terang' | 'gelap';
 type Teks = 'normal' | 'besar';
 
 export function terapkanTampilan(tema: Tema, teks: Teks) {
-  const gelap = tema === 'gelap' || (tema === 'sistem' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const gelap = tema === 'gelap';
   document.documentElement.classList.toggle('dark', gelap);
   document.documentElement.dataset.teks = teks;
 }
@@ -23,7 +23,10 @@ export function PengaturanTampilan({ onSandi }: { onSandi?: () => void }) {
   const [teks, setTeks] = useState<Teks>('normal');
 
   useEffect(() => {
-    setTema((localStorage.getItem('phm-tema') as Tema) || 'terang');
+    const t = localStorage.getItem('phm-tema');
+    const temaValid: Tema = t === 'gelap' ? 'gelap' : 'terang';
+    if (t === 'sistem') localStorage.setItem('phm-tema', 'terang');
+    setTema(temaValid);
     setTeks((localStorage.getItem('phm-teks') as Teks) || 'normal');
   }, []);
 
@@ -52,7 +55,6 @@ export function PengaturanTampilan({ onSandi }: { onSandi?: () => void }) {
         opsi={[
           ['terang', 'Terang'],
           ['gelap', 'Gelap'],
-          ['sistem', 'Ikuti sistem'],
         ]}
         onPilih={(v) => ubah(v, teks)}
       />

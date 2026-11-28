@@ -10,6 +10,7 @@ import { useToast } from './Toast';
 import { langkahTur, type Langkah } from './langkah-tur';
 
 export const PERISTIWA_TUR = 'phm:tur';
+export const PERISTIWA_TUR_DRAWER = 'phm:tur-drawer';
 
 interface Kotak {
   top: number;
@@ -29,9 +30,12 @@ function cari(nama: string | undefined): HTMLElement | null {
   return null;
 }
 
+const KUNCI_ONBOARDING = (uid: string) => `phm_onboarding_done_${uid}`;
+
 /** Tur spotlight login pertama, isi per role (HELP-01, design.md §4.12). */
-export function Tour({ role, mulaiOtomatis }: { role: Role; mulaiOtomatis: boolean }) {
-  const [i, setI] = useState<number | null>(mulaiOtomatis ? 0 : null);
+export function Tour({ role, userId, mulaiOtomatis }: { role: Role; userId: string; mulaiOtomatis: boolean }) {
+  // Mulai dengan null saat SSR agar tidak terjadi hydration mismatch atau kedipan sebelum localStorage dibaca.
+  const [i, setI] = useState<number | null>(null);
   const [kotak, setKotak] = useState<Kotak | null>(null);
   const kartu = useRef<HTMLDivElement>(null);
   const path = usePathname();
@@ -39,6 +43,16 @@ export function Tour({ role, mulaiOtomatis }: { role: Role; mulaiOtomatis: boole
   const toast = useToast();
   const langkah = langkahTur(role);
   const l: Langkah | null = i === null ? null : langkah[i];
+
+  useEffect(() => {
+    if (!mulaiOtomatis) return;
+    try {
+      if (localStorage.getItem(KUNCI_ONBOARDING(userId))) return;
+    } catch {
+      /* abaikan bila storage tidak tersedia */
+    }
+    setI(0);
+  }, [mulaiOtomatis, userId]);
 
   useEffect(() => {
     const buka = () => setI(0);
@@ -59,7 +73,15 @@ export function Tour({ role, mulaiOtomatis }: { role: Role; mulaiOtomatis: boole
 
   // Gulir ke sasaran sekali per langkah, lalu ikuti posisinya.
   useEffect(() => {
-    if (!l) return;
+    if (!l) {
+      window.dispatchEvent(new CustomEvent(PERISTIWA_TUR_DRAWER, { detail: { open: false } }));
+      return;
+    }
+    setKotak(null);
+    if (l.path && l.path !== path) return;
+    const butuhDrawer = l.target?.split(',').some((t) => t.trim().startsWith('drawer-')) ?? false;
+    window.dispatchEvent(new CustomEvent(PERISTIWA_TUR_DRAWER, { detail: { open: butuhDrawer } }));
+
     let coba = 0;
     const t = setInterval(() => {
       const el = cari(l.target);
@@ -89,10 +111,12 @@ export function Tour({ role, mulaiOtomatis }: { role: Role; mulaiOtomatis: boole
   const akhiri = useCallback(async () => {
     setI(null);
     setKotak(null);
+    window.dispatchEvent(new CustomEvent(PERISTIWA_TUR_DRAWER, { detail: { open: false } }));
+    try { localStorage.setItem(KUNCI_ONBOARDING(userId), '1'); } catch { /* private/penuh */ }
     const h = await panggilAksi('tur.selesai');
     toast(h.ok ? 'Siap! Anda bisa mengulang tur di Menu › Bantuan.' : h.error, h.ok ? 'sukses' : 'galat');
     router.refresh();
-  }, [router, toast]);
+  }, [router, toast, userId]);
 
   if (l === null || i === null) return null;
   const akhir = i === langkah.length - 1;
