@@ -2,7 +2,7 @@ import 'server-only';
 import { assertCan, ForbiddenError } from '../auth/permissions';
 import { catatAudit } from '../data/repositories/audit';
 import { cariLaporan } from '../data/repositories/reports';
-import { db } from '../data/store';
+import { db, instans } from '../data/store';
 import { tidakDitemukan } from '../server/galat';
 import type { BeeshaSettings, SessionUser } from '../types';
 
@@ -29,6 +29,13 @@ export function langganan(u: SessionUser, id: string, picUserId: string): { akti
   if (i >= 0) d.subscriptions.splice(i, 1);
   else d.subscriptions.push({ subscriberId: u.id, picUserId });
   return { aktif: i < 0 };
+}
+
+/** FIX-11: kembalikan semua data ke seed. Dicatat di audit setelah reset. */
+export async function resetDataDemo(u: SessionUser): Promise<void> {
+  assertCan(u, 'admin.access');
+  await instans().reset();
+  catatAudit(u, 'RESET_DATA_DEMO', 'Pengaturan', 'data', { entityName: 'Seluruh data demo' });
 }
 
 /** ADM-04: simulasi. Tidak ada permintaan jaringan yang dikirim. */

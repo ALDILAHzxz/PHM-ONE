@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, FileUp, Info, Mail, Plus, Save, Send, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, FileUp, Info, Mail, Plus, Save, Send, Sparkles, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { panggilAksi } from '@/lib/client/api';
@@ -13,6 +13,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Combobox, type OpsiCombo } from '../ui/Combobox';
 import { Field } from '../ui/Field';
 import { Card, Catatan } from '../ui/Layout';
+import { TombolCetak } from '../ui/TombolCetak';
 import { useToast } from '../ui/Toast';
 import { SuratPo } from './SuratPo';
 
@@ -44,6 +45,18 @@ const itemBaru = (i?: AwalPo['items'][number]): ItemForm => ({
 
 const LANGKAH = ['Sumber email', 'Data PO', 'Pratinjau surat'];
 
+const NAMA_KOLOM: Record<string, string> = { supplierOrCustomer: 'Mitra', dueDate: 'Tenggat', items: 'Item' };
+
+/** Nama kolom yang salah, tanpa duplikat ("Item 2: jumlah"). */
+function ringkasGalat(g: Record<string, string>): string[] {
+  const out = Object.keys(g).map((k) => {
+    const [a, n, b] = k.split('.');
+    if (a === 'items' && n !== undefined) return `Item ${Number(n) + 1}${b ? ` (${{ name: 'nama', qty: 'jumlah', unit: 'satuan', price: 'harga' }[b] ?? b})` : ''}`;
+    return NAMA_KOLOM[a] ?? a;
+  });
+  return [...new Set(out)];
+}
+
 /**
  * Buat PO dari email (PO-02). Susunan kolom mengikuti form pesanan PHM One lama
  * (mitra → barang → jumlah → tenggat → catatan), PO-05.
@@ -64,6 +77,8 @@ export function FormPo({ awal, opsiDpr, pembuat }: { awal: AwalPo; opsiDpr: Opsi
   const [galat, setGalat] = useState<Record<string, string>>({});
   const [galatBerkas, setGalatBerkas] = useState('');
   const [simpan, setSimpan] = useState<'draf' | 'terbit' | null>(null);
+  const [tertahan, setTertahan] = useState(false);
+  const [besar, setBesar] = useState(false);
   const berkas = useRef<HTMLInputElement>(null);
   const atas = useRef<HTMLDivElement>(null);
 
@@ -141,7 +156,17 @@ export function FormPo({ awal, opsiDpr, pembuat }: { awal: AwalPo; opsiDpr: Opsi
   }
 
   function ke(n: number) {
-    if (n === 2 && !periksa()) return;
+    if (n === 2 && !periksa()) {
+      // FIX-12: tetap di langkah 2, tampilkan ringkasan dan arahkan ke kolom pertama.
+      setLangkah(1);
+      setTertahan(true);
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>('[data-po-form] [aria-invalid="true"], [data-po-form] [role="alert"]');
+        (document.getElementById('ringkasan-galat-po') ?? el)?.scrollIntoView({ block: 'center' });
+      });
+      return;
+    }
+    setTertahan(false);
     setLangkah(n);
     requestAnimationFrame(() => atas.current?.scrollIntoView({ block: 'start' }));
   }
@@ -170,7 +195,7 @@ export function FormPo({ awal, opsiDpr, pembuat }: { awal: AwalPo; opsiDpr: Opsi
 
   return (
     <div ref={atas} className="scroll-mt-20">
-      <ol className="mb-4 grid grid-cols-3 gap-2" aria-label="Langkah">
+      <ol className="tanpa-cetak mb-4 grid grid-cols-3 gap-2" aria-label="Langkah">
         {LANGKAH.map((l, n) => (
           <li key={l}>
             <button
@@ -249,7 +274,14 @@ export function FormPo({ awal, opsiDpr, pembuat }: { awal: AwalPo; opsiDpr: Opsi
       )}
 
       {langkah === 1 && (
-        <div className="max-w-form space-y-4">
+        <div className="max-w-form space-y-4" data-po-form>
+          {tertahan && Object.keys(galat).length > 0 && (
+            <div id="ringkasan-galat-po" role="alert" className="scroll-mt-24">
+              <Catatan icon={CircleAlert} nada="rejected">
+                <strong>Pratinjau surat belum bisa dibuka.</strong> Lengkapi dulu: {ringkasGalat(galat).join(', ')}.
+              </Catatan>
+            </div>
+          )}
           <Card title="Data PO">
             <div className="space-y-4">
               <Field id="po-mitra" label="Mitra" wajib galat={galat.supplierOrCustomer} bantuan={tanda('mitra')}>
@@ -341,17 +373,29 @@ export function FormPo({ awal, opsiDpr, pembuat }: { awal: AwalPo; opsiDpr: Opsi
 
       {langkah === 2 && (
         <div className="max-w-form space-y-4">
-          <SuratPo
-            pembuat={pembuat}
-            po={{
-              poNumber: awal.poNumber ?? 'PO-PHM-(nomor otomatis)', createdAt: awal.createdAt ?? new Date().toISOString(), supplierOrCustomer: mitra, dueDate: tenggat, notes: catatan,
-              items: data().items,
-            }}
-          />
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button variant="secondary" icon={ArrowLeft} onClick={() => ke(1)}>
-              Ubah data
+          <div className="tanpa-cetak flex flex-wrap items-center justify-between gap-2">
+            <p className="text-meta text-muted-foreground">Pratinjau surat. Nomor PO dibuat saat disimpan.</p>
+            <Button variant="secondary" size="sm" icon={besar ? ZoomOut : ZoomIn} aria-pressed={besar} className="desktop:hidden" onClick={() => setBesar((b) => !b)}>
+              {besar ? 'Perkecil' : 'Perbesar'}
             </Button>
+          </div>
+          {/* Di HP: gulir di dalam kotak saat diperbesar, tanpa menggulir halaman ke samping. */}
+          <div className="overflow-x-auto overscroll-x-contain rounded-kartu print:overflow-visible" data-testid="pratinjau-po">
+            <div className={besar ? 'min-w-[49.6rem] print:min-w-0' : undefined}>
+              <SuratPo
+                pembuat={pembuat}
+                po={{
+                  poNumber: awal.poNumber ?? 'PO-PHM-(nomor otomatis)', createdAt: awal.createdAt ?? new Date().toISOString(), supplierOrCustomer: mitra, dueDate: tenggat, notes: catatan,
+                  items: data().items,
+                }}
+              />
+            </div>
+          </div>
+          <div className="tanpa-cetak flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+            <Button variant="secondary" icon={ArrowLeft} onClick={() => ke(1)}>
+              Kembali ubah data
+            </Button>
+            <TombolCetak variant="secondary">Cetak/PDF</TombolCetak>
             <Button variant="outline-primary" icon={Save} loading={simpan === 'draf'} loadingText="Menyimpan…" disabled={simpan !== null} onClick={() => kirim(false)}>
               Simpan Draf
             </Button>

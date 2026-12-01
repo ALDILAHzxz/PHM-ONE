@@ -205,35 +205,40 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
             </div>
           </div>
         )}
-        {data.anggota && mode === 'baru' && (
-          <section className="kartu" aria-labelledby="dilaporkan" data-tour="lapor-atas-nama">
-            <h2 id="dilaporkan" className="mb-2 text-formlabel font-semibold">
-              Dilaporkan oleh
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              <Pil
-                on={!atasNama}
-                onClick={() => {
-                  setAtasNama(false);
-                  set('reportedForId', null);
-                }}
-              >
-                Saya
-              </Pil>
-              <Pil on={atasNama} onClick={() => setAtasNama(true)}>
-                Anggota tim
-              </Pil>
-            </div>
-            {atasNama && (
-              <Field id="reportedForId" label="Nama anggota tim" className="mt-3" galat={galat('reportedForId')} bantuan="Anggota aktif di departemen Anda. Ia akan diberi tahu bahwa laporannya sudah dicatat.">
-                <Combobox id="reportedForId" options={data.anggota} value={v.reportedForId ?? ''} placeholder="Cari nama…" onChange={(x) => set('reportedForId', x || null)} />
-              </Field>
-            )}
-          </section>
-        )}
         {bagian(
           0,
           <div className="grid gap-4 sm:grid-cols-2">
+            {data.anggota && mode === 'baru' && (
+              <fieldset className="sm:col-span-2" data-tour="lapor-atas-nama" id="f-dilaporkan">
+                <legend className="mb-1.5 text-formlabel font-semibold">Dilaporkan oleh</legend>
+                <div className="flex flex-wrap gap-2">
+                  <Pil
+                    on={!atasNama}
+                    onClick={() => {
+                      setAtasNama(false);
+                      set('reportedForId', null);
+                    }}
+                  >
+                    Saya sendiri
+                  </Pil>
+                  <Pil on={atasNama} onClick={() => setAtasNama(true)}>
+                    Anggota tim
+                  </Pil>
+                </div>
+                {atasNama && (
+                  <Field
+                    id="reportedForId"
+                    label="Nama anggota tim"
+                    wajib
+                    className="mt-3"
+                    galat={galat('reportedForId')}
+                    bantuan={data.anggota.length ? 'Anggota aktif di departemen Anda. Ia akan diberi tahu bahwa laporannya sudah dicatat.' : 'Belum ada anggota aktif lain di departemen Anda.'}
+                  >
+                    <Combobox id="reportedForId" options={data.anggota} value={v.reportedForId ?? ''} placeholder="Cari nama…" onChange={(x) => set('reportedForId', x || null)} />
+                  </Field>
+                )}
+              </fieldset>
+            )}
             <Field id="tanggal" label="Tanggal" wajib galat={galat('tanggal')}>
               <input id="tanggal" type="date" className="kontrol" value={v.tanggal} onChange={(e) => set('tanggal', e.target.value)} />
             </Field>

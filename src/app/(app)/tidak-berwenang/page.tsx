@@ -19,7 +19,11 @@ export default async function TidakBerwenang({ searchParams }: { searchParams: P
       </span>
       <h1 className="mt-4 text-h1-hp font-bold">Akses ditolak</h1>
       <p className="mt-2 text-body text-muted-foreground">
-        {khusus ? `Halaman ini khusus ${khusus}.` : 'Anda tidak berwenang membuka halaman atau data ini.'}
+        {sp1(sp, 'jenis') === 'laporan'
+          ? 'Anda tidak punya akses ke laporan ini.'
+          : khusus
+            ? `Halaman ini khusus ${khusus}.`
+            : 'Anda tidak berwenang membuka halaman atau data ini.'}
       </p>
       <ButtonLink href="/dashboard" icon={LayoutDashboard} className="mt-6">
         Kembali ke Dashboard

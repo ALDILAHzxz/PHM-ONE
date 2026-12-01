@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { pathAman } from '@/lib/auth/routes';
 import { mulaiSesi, wajibGantiSandi } from '@/lib/auth/session';
+import { tulisDb } from '@/lib/data/store';
 import { masuk } from '@/lib/services/auth';
 
 const skema = z.object({
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
   const isi = skema.safeParse(await req.json().catch(() => null));
   if (!isi.success) return NextResponse.json({ ok: false, error: 'Isi NIK dan kata sandi.' }, { status: 422 });
 
-  const hasil = masuk(isi.data.nik, isi.data.sandi);
+  const hasil = await tulisDb(() => masuk(isi.data.nik, isi.data.sandi));
   if (!hasil.ok) return NextResponse.json(hasil, { status: 401 });
 
   await mulaiSesi(hasil.user, isi.data.ingat);

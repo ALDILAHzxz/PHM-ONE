@@ -1,0 +1,16 @@
+[
+  { "nama": "masuk-akun-demo", "nik": null, "url": "/masuk", "klik": ["summary"], "penuh": true },
+  { "nama": "masuk-sesi-tidak-valid", "nik": null, "url": "/masuk?alasan=sesi" },
+  { "nama": "new-citra-atas-nama", "nik": "PHM-LDR-005", "url": "/reports/new", "klik": ["button:has-text('Anggota tim')"] },
+  { "nama": "my-problem-citra", "nik": "PHM-LDR-005", "url": "/my-problem?tab=ditugaskan" },
+  { "nama": "validasi-fajar", "nik": "PHM-KDP-003", "url": "/validasi", "penuh": true },
+  { "nama": "validasi-pimpinan", "nik": "PHM-PMP-001", "url": "/validasi" },
+  { "nama": "notifikasi", "nik": "PHM-KDP-001", "url": "/notifikasi" },
+  { "nama": "admin-section", "nik": "PHM-ADM-001", "url": "/admin/master?tab=section" },
+  { "nama": "admin-pengguna", "nik": "PHM-ADM-001", "url": "/admin/pengguna" },
+  { "nama": "admin-pengaturan-reset", "nik": "PHM-ADM-001", "url": "/admin/pengaturan", "penuh": true },
+  { "nama": "po-ringkasan-galat", "nik": "PHM-LDR-003", "url": "/purchasing/po/new", "klik": ["button:has-text('Lewati, isi manual')", "button:has-text('Lihat Pratinjau')"] },
+  { "nama": "po-langkah-3", "nik": "PHM-LDR-003", "url": "/purchasing/po/new", "klik": ["button:has-text('Permintaan material')", "button:has-text('Baca Email')", "button:has-text('Lihat Pratinjau')"], "penuh": true },
+  { "nama": "laporan-tidak-ada", "nik": "PHM-KRY-001", "url": "/reports/r-tidak-ada" },
+  { "nama": "laporan-tidak-berhak", "nik": "PHM-LDR-002", "url": "/reports/r-uji-validasi-1" }
+]

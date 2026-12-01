@@ -26,7 +26,9 @@ export default async function PoBaru({ searchParams }: { searchParams: Promise<S
   return (
     <>
       <TombolKembali ke={ubah ? `/purchasing/po/${ubah.id}` : r ? `/reports/${r.id}` : '/purchasing/po'} />
-      <PageHeader title={ubah ? `Ubah ${ubah.poNumber}` : 'Buat PO dari Email'} desc="Tiga langkah: sumber email, data PO, lalu pratinjau surat." />
+      <div className="tanpa-cetak">
+        <PageHeader title={ubah ? `Ubah ${ubah.poNumber}` : 'Buat PO dari Email'} desc="Tiga langkah: sumber email, data PO, lalu pratinjau surat." />
+      </div>
       <FormPo awal={awal} opsiDpr={opsiDpr(user)} pembuat={user.name} />
     </>
   );

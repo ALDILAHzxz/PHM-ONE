@@ -69,6 +69,7 @@ export const REGISTRI: Record<NamaAksi, DefAksi> = {
   'admin.user.unlock': aksi(z.object({ id: z.string() }), (u, i) => D.bukaKunci(u, i.id)),
   'admin.user.reset': aksi(z.object({ id: z.string() }), (u, i) => D.resetSandi(u, i.id)),
   'admin.settings.save': aksi(skemaPengaturan, (u, i) => S.simpanPengaturan(u, i)),
+  'admin.data.reset': aksi(z.object({ konfirmasi: z.literal('RESET') }), (u) => S.resetDataDemo(u)),
   'admin.settings.test': aksi(skemaPengaturan, (u, i) => S.ujiPengaturan(u, i)),
   'reaction.toggle': aksi(V.skemaId, (u, i) => S.apresiasi(u, i.id)),
   'subscription.toggle': aksi(V.skemaId.extend({ picUserId: z.string().max(60) }), (u, i) => S.langganan(u, i.id, i.picUserId)),

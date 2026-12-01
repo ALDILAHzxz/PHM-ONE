@@ -13,6 +13,10 @@ export default function WorkOrderManagerPage() {
   const { user } = useAuth();
   const { orders, workOrders, addWorkOrder } = useOperations();
 
+  // Pesan galat di halaman, menggantikan dialog bawaan browser (AGENTS.md §6.2).
+
+  const [galat, setGalat] = useState('');
+
   const [orderId, setOrderId] = useState<number>(orders[0]?.id || 1);
   const [targetQuantity, setTargetQuantity] = useState<number | ''>('');
   const [priority, setPriority] = useState<'low' | 'normal' | 'high' | 'urgent'>('normal');
@@ -25,7 +29,7 @@ export default function WorkOrderManagerPage() {
   const handleCreateWO = (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetQuantity || Number(targetQuantity) <= 0) {
-      alert('Target jumlah harus lebih besar dari 0.');
+      setGalat('Target jumlah harus lebih besar dari 0.');
       return;
     }
 
@@ -49,6 +53,11 @@ export default function WorkOrderManagerPage() {
 
   return (
     <AppLayout>
+      {galat && (
+        <p role="alert" className="phm-badge-kritis mb-4 block rounded-kontrol px-4 py-3 text-label font-semibold">
+          {galat}
+        </p>
+      )}
       <PageHeader
         title="Manajemen Work Order (Perintah Kerja)"
         description="Terbitkan work order resmi dari pesanan pelanggan untuk dialokasikan ke stasiun kerja pabrik."

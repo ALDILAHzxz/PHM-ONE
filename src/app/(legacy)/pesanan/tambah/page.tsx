@@ -14,6 +14,10 @@ export default function AddOrderPage() {
   const { user } = useAuth();
   const { partners, products, addOrder } = useOperations();
 
+  // Pesan galat di halaman, menggantikan dialog bawaan browser (AGENTS.md §6.2).
+
+  const [galat, setGalat] = useState('');
+
   const [partnerId, setPartnerId] = useState(partners[0]?.id || 1);
   const [productId, setProductId] = useState(products[0]?.id || 1);
   const [quantity, setQuantity] = useState<number | ''>('');
@@ -25,7 +29,7 @@ export default function AddOrderPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quantity || Number(quantity) <= 0) {
-      alert('Jumlah pesanan harus lebih besar dari 0.');
+      setGalat('Jumlah pesanan harus lebih besar dari 0.');
       return;
     }
 
@@ -53,6 +57,11 @@ export default function AddOrderPage() {
 
   return (
     <AppLayout>
+      {galat && (
+        <p role="alert" className="phm-badge-kritis mb-4 block rounded-kontrol px-4 py-3 text-label font-semibold">
+          {galat}
+        </p>
+      )}
       <PageHeader
         title="Input Pesanan Baru"
         description="Masukkan Purchase Order (PO) yang diterima dari perusahaan rekanan."

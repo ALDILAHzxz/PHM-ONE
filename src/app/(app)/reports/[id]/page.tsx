@@ -1,7 +1,8 @@
 import { Archive, Ban, FilePlus2, Undo2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { redirect } from 'next/navigation';
+import { LaporanTidakAda } from '@/components/reports/LaporanTidakAda';
 import { Galeri } from '@/components/media/Galeri';
 import { AksiSosial } from '@/components/reports/AksiSosial';
 import { PanelAksi } from '@/components/reports/PanelAksi';
@@ -16,6 +17,7 @@ import { pathAman } from '@/lib/auth/routes';
 import { requireUser } from '@/lib/auth/session';
 import { DAMPAK_LABEL, STATUS_LABEL } from '@/lib/constants';
 import { opsiKategori } from '@/lib/data/repositories/master';
+import { pastikanDb } from '@/lib/data/store';
 import { poTerkait } from '@/lib/data/repositories/po';
 import { cariLaporan, hariIni, keBaris, mediaLaporan, namaUser, riwayat, sosialLaporan } from '@/lib/data/repositories/reports';
 import { fmtBulanPendek, fmtTanggal, fmtWaktu, ym } from '@/lib/format';
@@ -31,12 +33,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function DetailProblem({ params, searchParams }: Props) {
   const { id } = await params;
+  await pastikanDb();
   const r = cariLaporan(id);
   if (!r) {
     await requireUser();
-    notFound();
+    return <LaporanTidakAda />;
   }
-  const user = await requireUser('report.view', { report: r });
+  const user = await requireUser();
+  if (!can(user, 'report.view', { report: r })) redirect('/tidak-berwenang?jenis=laporan');
   const sp = await searchParams;
   const dari = pathAman(sp1(sp, 'from'), '/reports');
   const b = keBaris(r);

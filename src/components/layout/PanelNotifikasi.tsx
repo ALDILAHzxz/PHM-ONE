@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, Check, CheckCheck, List, RotateCcw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Bell, CheckCheck, List, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
-import { panggilAksi } from '@/lib/client/api';
+import { panggilAksi, type HasilAksi } from '@/lib/client/api';
 import { fmtJam, fmtTanggalPendek, selisihHari } from '@/lib/format';
 import type { BarisNotif } from '@/lib/data/repositories/notifications';
 import { Button, ButtonLink } from '../ui/Button';
@@ -53,79 +53,69 @@ function kelompok(iso: string): string {
 export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif[]; onPilih?: () => void; onUbah?: () => void }) {
   const router = useRouter();
   const toast = useToast();
-  const [memproses, setMemproses] = useState(false);
-  const [selesai, setSelesai] = useState(false);
-  const [dibacaLokal, setDibacaLokal] = useState<Set<string>>(() => new Set());
+  // Status baca selalu dari jawaban server (FIX-09).
+  const [daftar, setDaftar] = useState(items);
+  const [memproses, setMemproses] = useState<string | null>(null);
   const [kabar, setKabar] = useState('');
+  const sedang = useRef(false);
 
-  useEffect(() => {
-    setDibacaLokal(new Set());
-  }, [items]);
+  useEffect(() => setDaftar(items), [items]);
 
-  const sudahDibaca = (n: BarisNotif) => Boolean(n.readAt) || dibacaLokal.has(n.id);
-  const adaBaru = items.some((n) => !sudahDibaca(n));
+  const adaBaru = daftar.some((n) => !n.readAt);
 
   async function baca(id?: string) {
-    if (memproses) return;
-    const targetIds = id ? [id] : items.filter((n) => !sudahDibaca(n)).map((n) => n.id);
-    if (targetIds.length === 0) return;
-
-    setMemproses(true);
-    const sebelum = new Set(dibacaLokal);
-    setDibacaLokal((prev) => new Set([...prev, ...targetIds]));
-
-    const h = await panggilAksi('notifikasi.baca', { id });
-    setMemproses(false);
+    // Penjaga sinkron: klik kedua di tick yang sama tidak mengirim permintaan lagi.
+    if (sedang.current) return;
+    sedang.current = true;
+    setMemproses(id ?? 'semua');
+    const h: HasilAksi<{ dibaca: { id: string; readAt: string }[]; belumDibaca: number }> =
+      typeof navigator !== 'undefined' && navigator.onLine === false
+        ? { ok: false, status: 0, error: '' }
+        : await panggilAksi('notifikasi.baca', { id });
+    sedang.current = false;
+    setMemproses(null);
 
     if (!h.ok) {
-      setDibacaLokal(sebelum);
-      toast(h.error, 'galat');
-      setKabar(h.error);
+      const pesan = 'Gagal menandai dibaca. Periksa koneksi lalu coba lagi.';
+      toast(pesan, 'galat', { label: 'Coba lagi', jalankan: () => void baca(id) });
+      setKabar(pesan);
       return;
     }
-
+    const peta = new Map(h.data.dibaca.map((x) => [x.id, x.readAt]));
+    setDaftar((d) => d.map((n) => (peta.has(n.id) ? { ...n, readAt: peta.get(n.id)! } : n)));
     if (!id) {
-      setSelesai(true);
-      toast('Semua notifikasi telah ditandai dibaca');
-      setKabar('Semua notifikasi telah ditandai dibaca');
-      setTimeout(() => setSelesai(false), 1200);
+      toast('Semua notifikasi ditandai dibaca');
+      setKabar('Semua notifikasi ditandai dibaca');
     }
     onUbah?.();
     if (!onUbah) router.refresh();
   }
 
-  if (items.length === 0)
+  if (daftar.length === 0)
     return <EmptyState icon={Bell} title="Belum ada notifikasi" desc="Anda akan diberi tahu bila ada laporan untuk departemen Anda atau laporan Anda berubah status." />;
 
-  const grup = ['Hari ini', 'Kemarin', 'Lebih lama'].map((g) => [g, items.filter((n) => kelompok(n.createdAt) === g)] as const).filter(([, a]) => a.length);
+  const grup = ['Hari ini', 'Kemarin', 'Lebih lama'].map((g) => [g, daftar.filter((n) => kelompok(n.createdAt) === g)] as const).filter(([, a]) => a.length);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline-primary"
-          size="sm"
-          icon={selesai ? Check : CheckCheck}
-          loading={memproses}
-          loadingText="Memproses…"
-          disabled={!adaBaru && !selesai}
-          aria-label={adaBaru ? 'Tandai semua notifikasi dibaca' : 'Tidak ada notifikasi baru'}
-          className="active:scale-[0.98] motion-reduce:active:scale-100"
-          onClick={() => void baca()}
-        >
-          {selesai ? 'Selesai' : 'Tandai semua dibaca'}
-        </Button>
-        {!adaBaru && !selesai && (
-          <span className="text-meta text-muted-foreground">Tidak ada notifikasi baru</span>
-        )}
-      </div>
+      <Button
+        variant="outline-primary"
+        size="sm"
+        icon={CheckCheck}
+        loading={memproses === 'semua'}
+        loadingText="Memproses…"
+        disabled={!adaBaru || memproses !== null}
+        onClick={() => void baca()}
+      >
+        {adaBaru ? 'Tandai semua dibaca' : 'Tidak ada notifikasi baru'}
+      </Button>
       <p aria-live="polite" className="sr-only">{kabar}</p>
       {grup.map(([g, arr]) => (
         <section key={g} aria-label={g}>
           <h3 className="mb-1 text-meta font-semibold uppercase text-muted-foreground">{g}</h3>
           <ul className="divide-y divide-border overflow-hidden rounded-kartu border border-border bg-card">
             {arr.map((n, idx) => {
-              const terbaca = sudahDibaca(n);
+              const terbaca = Boolean(n.readAt);
               const isi = (
                 <>
                   <span className="flex items-start justify-between gap-3">
@@ -172,7 +162,15 @@ export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif
                       {isi}
                       <span className="mt-1 block text-meta italic text-muted-foreground">Detail hanya bisa dibuka oleh PIC yang ditunjuk.</span>
                       {!terbaca && (
-                        <Button variant="ghost" size="sm" icon={CheckCheck} className="mt-1" loading={memproses} onClick={() => void baca(n.id)}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={CheckCheck}
+                          className="mt-1"
+                          loading={memproses === n.id}
+                          disabled={memproses !== null}
+                          onClick={() => void baca(n.id)}
+                        >
                           Tandai dibaca
                         </Button>
                       )}

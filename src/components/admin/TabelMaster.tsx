@@ -36,6 +36,12 @@ export function TabelMaster({ tipe, rows, opsiInduk }: { tipe: TipeMaster; rows:
     return h.ok;
   }
 
+  /** Enter atau tombol Simpan. Bila gagal, isian tetap terbuka dengan nilai yang diketik. */
+  async function simpanUbah(id: string) {
+    if (!ubah) return;
+    if (await jalan('admin.master.save', { id, name: ubah.name, induk: opsiInduk ? ubah.induk || null : undefined }, 'Disimpan')) setUbah(null);
+  }
+
   const pilihInduk = (id: string, nilai: string, set: (v: string) => void) =>
     opsiInduk && (
       <select id={id} aria-label={labelInduk[tipe]} className="kontrol" value={nilai} onChange={(e) => set(e.target.value)}>
@@ -81,7 +87,13 @@ export function TabelMaster({ tipe, rows, opsiInduk }: { tipe: TipeMaster; rows:
                 value={ubah.name}
                 maxLength={60}
                 onChange={(e) => setUbah({ ...ubah, name: e.target.value })}
-                onKeyDown={(e) => e.key === 'Escape' && setUbah(null)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setUbah(null);
+                  if (e.key === 'Enter' && ubah.name.trim().length >= 2 && !sibuk) {
+                    e.preventDefault();
+                    void simpanUbah(r.id);
+                  }
+                }}
               />
               {pilihInduk(`induk-${r.id}`, ubah.induk, (induk) => setUbah({ ...ubah, induk })) ?? <span className="hidden sm:block" />}
               <div className="flex gap-2">
@@ -89,9 +101,7 @@ export function TabelMaster({ tipe, rows, opsiInduk }: { tipe: TipeMaster; rows:
                   icon={Check}
                   loading={sibuk}
                   disabled={ubah.name.trim().length < 2}
-                  onClick={async () => {
-                    if (await jalan('admin.master.save', { id: r.id, name: ubah.name, induk: opsiInduk ? ubah.induk || null : undefined }, 'Disimpan')) setUbah(null);
-                  }}
+                  onClick={() => void simpanUbah(r.id)}
                 >
                   Simpan
                 </Button>

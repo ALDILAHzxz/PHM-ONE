@@ -99,7 +99,9 @@ test('(c) Kadept tidak bisa memvalidasi laporan sendiri → eskalasi Pimpinan', 
 
   await masuk(page, AKUN.KADEPT);
   await page.goto(`/validasi?q=${nomor}`);
-  await expect(kartu(page, nomor)).toHaveCount(0);
+  // FIX-08: tidak ada di antrean yang bisa divalidasi, tetapi tampil di bagian eskalasi dengan alasan.
+  await expect(page.getByRole('list', { name: 'Antrean validasi' }).locator(`[data-validasi="${nomor}"]`)).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Dieskalasi ke Pimpinan' }).locator(`[data-validasi="${nomor}"]`)).toContainText('Sudah dieskalasi ke Pimpinan.');
   await page.goto(`/reports/${id}`);
   await expect(page.getByText('Anda tidak bisa memvalidasi laporan yang Anda buat atau tangani sendiri.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Validasi Selesai' })).toHaveCount(0);

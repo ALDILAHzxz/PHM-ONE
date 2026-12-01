@@ -8,7 +8,7 @@ import { SimpanPosisi } from '@/components/reports/SimpanPosisi';
 import { KartuValidasi } from '@/components/validasi/KartuValidasi';
 import { requireUser } from '@/lib/auth/session';
 import { namaDepartemen } from '@/lib/data/repositories/master';
-import { antreanValidasi } from '@/lib/data/repositories/reports';
+import { antreanValidasi, eskalasiKadept } from '@/lib/data/repositories/reports';
 import { bacaHalaman, sp1, susunQuery, type SP } from '@/lib/report/query';
 
 export const metadata: Metadata = { title: 'Validasi' };
@@ -21,6 +21,7 @@ export default async function Validasi({ searchParams }: { searchParams: Promise
   const h = antreanValidasi(user, q, page, pageSize);
   const pimpinan = user.role === 'PIMPINAN';
   const dari = `/validasi${susunQuery(sp)}`;
+  const eskalasi = eskalasiKadept(user).filter((r) => !q || `${r.reportNumber} ${r.description}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
       <SimpanPosisi />
@@ -57,6 +58,26 @@ export default async function Validasi({ searchParams }: { searchParams: Promise
           </ul>
           <Pagination total={h.total} page={h.page} pageSize={h.pageSize} />
         </div>
+      )}
+
+      {eskalasi.length > 0 && (
+        <section aria-labelledby="judul-eskalasi" className="mt-8">
+          <h2 id="judul-eskalasi" className="text-h2 font-semibold">
+            Dieskalasi ke Pimpinan ({eskalasi.length})
+          </h2>
+          <p className="mb-3 mt-1 text-body text-muted-foreground">Laporan departemen PIC Anda yang tidak bisa Anda validasi sendiri. Pimpinan yang memvalidasinya.</p>
+          <ul className="space-y-4" aria-label="Dieskalasi ke Pimpinan">
+            {eskalasi.map((r) => (
+              <li key={r.id}>
+                <KartuValidasi
+                  r={r}
+                  dari={dari}
+                  alasanTidakBisa={`Tidak bisa Anda validasi karena Anda ${r.peran} laporan ini. Sudah dieskalasi ke Pimpinan.`}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </>
   );

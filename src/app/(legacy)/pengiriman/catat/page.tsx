@@ -17,6 +17,10 @@ export default function CreateShipmentPage() {
 
   const drivers = INITIAL_USERS.filter((u) => u.roles.includes('driver'));
 
+  // Pesan galat di halaman, menggantikan dialog bawaan browser (AGENTS.md §6.2).
+
+  const [galat, setGalat] = useState('');
+
   const [orderId, setOrderId] = useState<number>(orders[0]?.id || 1);
   const [driverId, setDriverId] = useState<number>(drivers[0]?.id || 6);
   const [quantity, setQuantity] = useState<number | ''>('');
@@ -32,7 +36,7 @@ export default function CreateShipmentPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quantity || Number(quantity) <= 0) {
-      alert('Jumlah barang harus lebih besar dari 0.');
+      setGalat('Jumlah barang harus lebih besar dari 0.');
       return;
     }
 
@@ -60,6 +64,11 @@ export default function CreateShipmentPage() {
 
   return (
     <AppLayout>
+      {galat && (
+        <p role="alert" className="phm-badge-kritis mb-4 block rounded-kontrol px-4 py-3 text-label font-semibold">
+          {galat}
+        </p>
+      )}
       <PageHeader
         title="Penerbitan Surat Jalan & Pengiriman"
         description="Buat dokumen ekspedisi resmi pengiriman komponen jadi yang telah lolos verifikasi QC."

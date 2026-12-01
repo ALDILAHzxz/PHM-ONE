@@ -62,7 +62,10 @@ function simpanMedia(u: SessionUser, r: ProblemReport, m: MediaInput): void {
   const peta = db().media;
   const a = peta.get(r.id) ?? [];
   if (a.some((x) => x.id === m.id)) return;
-  a.push({ ...m, reportId: r.id, url: `sim:${m.id}`, uploadedById: u.id, uploadedAt: sekarang() });
+  // Pratinjau disimpan terpisah dan dilayani lewat /api/media agar snapshot tetap ringan.
+  const { thumbnailUrl, ...isi } = m;
+  if (thumbnailUrl) db().thumbs.set(m.id, thumbnailUrl);
+  a.push({ ...isi, ...(thumbnailUrl ? { thumbnailUrl: `/api/media/${m.id}` } : {}), reportId: r.id, url: `sim:${m.id}`, uploadedById: u.id, uploadedAt: sekarang() });
   peta.set(r.id, a);
 }
 

@@ -23,18 +23,26 @@ export function PengaturanTampilan({ onSandi }: { onSandi?: () => void }) {
   const [teks, setTeks] = useState<Teks>('normal');
 
   useEffect(() => {
-    const t = localStorage.getItem('phm-tema');
-    const temaValid: Tema = t === 'gelap' ? 'gelap' : 'terang';
-    if (t === 'sistem') localStorage.setItem('phm-tema', 'terang');
-    setTema(temaValid);
-    setTeks((localStorage.getItem('phm-teks') as Teks) || 'normal');
+    // Semua akses localStorage dibungkus: mode privat/penuh tidak boleh memecah halaman (FIX-13).
+    try {
+      const t = localStorage.getItem('phm-tema');
+      if (t !== 'terang' && t !== 'gelap') localStorage.setItem('phm-tema', 'terang');
+      setTema(t === 'gelap' ? 'gelap' : 'terang');
+      setTeks(localStorage.getItem('phm-teks') === 'besar' ? 'besar' : 'normal');
+    } catch {
+      /* abaikan */
+    }
   }, []);
 
   function ubah(t: Tema, u: Teks) {
     setTema(t);
     setTeks(u);
-    localStorage.setItem('phm-tema', t);
-    localStorage.setItem('phm-teks', u);
+    try {
+      localStorage.setItem('phm-tema', t);
+      localStorage.setItem('phm-teks', u);
+    } catch {
+      /* tetap diterapkan untuk halaman ini */
+    }
     terapkanTampilan(t, u);
   }
 

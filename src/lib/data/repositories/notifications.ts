@@ -3,7 +3,7 @@ import { dalamLingkup, can } from '../../auth/permissions';
 import { penerima, WAJIB, type Peristiwa } from '../../notifications/recipients';
 import { isOverdue } from '../../report/status';
 import type { Notification, Page, SessionUser } from '../../types';
-import { db, idBaru, judulNotif } from '../store';
+import { db, idBaru, instans, judulNotif, tulisDb } from '../store';
 import { halamankan, hariIni } from './reports';
 
 export interface BarisNotif extends Notification {
@@ -35,16 +35,21 @@ export function beritahu(p: Peristiwa, now = new Date()): void {
 
 /**
  * Overdue harian 07.00. Prototipe tidak punya penjadwal, jadi pengecekan
- * dilakukan sekali per hari saat ada pengguna yang membuka notifikasi.
+ * dilakukan sekali per hari oleh permintaan pertama setelah 07.00 WIB. Kunci
+ * mencegah dua instance mengirim notifikasi yang sama.
  */
-function cekOverdue(): void {
-  const d = db();
+export async function cekOverdueHarian(): Promise<void> {
   const today = hariIni();
   const tujuh = new Date(`${today}T07:00:00+07:00`);
-  if (d.overdueChecked === today || Date.now() < tujuh.getTime()) return;
-  d.overdueChecked = today;
-  // Hanya yang baru lewat target, agar antrean lama tidak membanjiri pengguna.
-  for (const r of d.reports) if (!r.archived && isOverdue(r, today) && r.dueDate! >= geser(today, -2)) beritahu({ jenis: 'OVERDUE', report: r }, tujuh);
+  if (db().overdueChecked === today || Date.now() < tujuh.getTime()) return;
+  if (!(await instans().store.kunci(`overdue:${today}`, 300))) return;
+  await tulisDb(() => {
+    const d = db();
+    if (d.overdueChecked === today) return;
+    d.overdueChecked = today;
+    // Hanya yang baru lewat target, agar antrean lama tidak membanjiri pengguna.
+    for (const r of d.reports) if (!r.archived && isOverdue(r, today) && r.dueDate! >= geser(today, -2)) beritahu({ jenis: 'OVERDUE', report: r }, tujuh);
+  });
 }
 
 const geser = (t: string, n: number) => new Date(Date.parse(`${t}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -56,7 +61,6 @@ function href(u: SessionUser, n: Notification): string | null {
 }
 
 export function daftarNotifikasi(u: SessionUser, page = 1, pageSize = 20): Page<BarisNotif> & { belumDibaca: number } {
-  cekOverdue();
   const milik = db()
     .notifications.filter((n) => n.userId === u.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -65,13 +69,21 @@ export function daftarNotifikasi(u: SessionUser, page = 1, pageSize = 20): Page<
 }
 
 export function jumlahBelumDibaca(u: SessionUser): number {
-  cekOverdue();
   return db().notifications.reduce((n, x) => n + (x.userId === u.id && !x.readAt ? 1 : 0), 0);
 }
 
-export function tandaiDibaca(u: SessionUser, id?: string): void {
+/**
+ * Idempoten: menandai yang belum dibaca, lalu mengembalikan status terbaru dari
+ * server agar klien tidak menebak (FIX-09).
+ */
+export function tandaiDibaca(u: SessionUser, id?: string): { dibaca: { id: string; readAt: string }[]; belumDibaca: number } {
   const now = new Date().toISOString();
-  for (const n of db().notifications) if (n.userId === u.id && !n.readAt && (!id || n.id === id)) n.readAt = now;
+  const milik = db().notifications.filter((n) => n.userId === u.id);
+  for (const n of milik) if (!n.readAt && (!id || n.id === id)) n.readAt = now;
+  return {
+    dibaca: milik.filter((n) => n.readAt && (!id || n.id === id)).map((n) => ({ id: n.id, readAt: n.readAt! })),
+    belumDibaca: milik.filter((n) => !n.readAt).length,
+  };
 }
 
 export function preferensi(u: SessionUser): Notification['type'][] {

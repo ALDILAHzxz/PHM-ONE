@@ -12,7 +12,11 @@ export async function middleware(req: NextRequest) {
   const isApi = pathname.startsWith('/api/');
 
   // Publik: halaman masuk dan API masuk. /masuk memeriksa sesi sendiri.
-  if (pathname === '/masuk' || pathname === '/api/auth/masuk') return NextResponse.next();
+  if (pathname === '/masuk' || pathname === '/api/auth/masuk') {
+    const res = NextResponse.next();
+    if (req.nextUrl.searchParams.get('alasan') === 'sesi') res.cookies.delete(COOKIE_SESI);
+    return res;
+  }
 
   if (!klaim) {
     if (isApi) return NextResponse.json({ ok: false, error: 'Sesi berakhir. Silakan masuk lagi.' }, { status: 401 });

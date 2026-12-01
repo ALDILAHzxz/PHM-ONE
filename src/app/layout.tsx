@@ -9,12 +9,18 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
-/** Diterapkan sebelum render pertama agar tidak berkedip (UI-06). */
+/**
+ * Diterapkan sebelum render pertama agar tidak berkedip (UI-06). Nilai lama di
+ * luar terang/gelap (mis. 'sistem') dinormalkan ke 'terang' dan disimpan (FIX-13).
+ */
 const SKRIP_TAMPILAN = `
 (function(){try{
-var t=localStorage.getItem('phm-tema')||'terang';
+var t=localStorage.getItem('phm-tema');
+if(t!=='terang'&&t!=='gelap'){t='terang';localStorage.setItem('phm-tema',t);}
 if(t==='gelap')document.documentElement.classList.add('dark');
-document.documentElement.dataset.teks=localStorage.getItem('phm-teks')||'normal';
+var u=localStorage.getItem('phm-teks');
+if(u!=='normal'&&u!=='besar'){u='normal';localStorage.setItem('phm-teks',u);}
+document.documentElement.dataset.teks=u;
 }catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

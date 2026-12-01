@@ -163,6 +163,23 @@ function antrean(user: SessionUser): ProblemReport[] {
   });
 }
 
+/** FIX-08: tampil di bagian "Dieskalasi ke Pimpinan" milik Kadept, tanpa tombol. */
+export function eskalasiKadept(user: SessionUser): (BarisValidasi & { peran: string })[] {
+  if (user.role !== 'KADEPT') return [];
+  const d = db();
+  const now = new Date();
+  return d.reports
+    .filter((r) => r.status === 'PENDING_VALIDATION' && r.picDepartmentIds.includes(user.departmentId) && terlibatLangsung(user.id, r))
+    .sort((a, b) => (a.submittedForValidationAt ?? '').localeCompare(b.submittedForValidationAt ?? ''))
+    .map((r) => ({
+      ...keBaris(r),
+      alasan: alasanEskalasi(r, d.users, now),
+      diajukanOleh: namaUser(r.submittedForValidationById) ?? '–',
+      media: mediaLaporan(r.id),
+      peran: r.createdById === user.id ? 'pembuat' : r.submittedForValidationById === user.id ? 'pengaju' : 'PIC',
+    }));
+}
+
 export function jumlahAntrean(user: SessionUser): number {
   return user.role === 'KADEPT' || user.role === 'PIMPINAN' ? antrean(user).length : 0;
 }

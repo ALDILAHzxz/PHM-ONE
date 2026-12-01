@@ -32,4 +32,5 @@ export type NamaAksi =
   | 'admin.user.unlock'
   | 'admin.user.reset'
   | 'admin.settings.save'
-  | 'admin.settings.test';
+  | 'admin.settings.test'
+  | 'admin.data.reset';

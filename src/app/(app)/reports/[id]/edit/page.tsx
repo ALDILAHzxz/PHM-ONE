@@ -7,12 +7,14 @@ import { PageHeader } from '@/components/ui/Layout';
 import { pathAman } from '@/lib/auth/routes';
 import { requireUser } from '@/lib/auth/session';
 import { cariLaporan } from '@/lib/data/repositories/reports';
+import { pastikanDb } from '@/lib/data/store';
 import { hm, ymd } from '@/lib/format';
 import { sp1, type SP } from '@/lib/report/query';
 
 export const metadata: Metadata = { title: 'Ubah laporan' };
 
 export default async function UbahLaporan({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
+  await pastikanDb();
   const r = cariLaporan((await params).id);
   if (!r) {
     await requireUser();

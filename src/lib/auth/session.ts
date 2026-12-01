@@ -2,7 +2,8 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { db } from '../data/store';
+import { cekOverdueHarian } from '../data/repositories/notifications';
+import { db, pastikanDb } from '../data/store';
 import { isDemoMode } from '../env';
 import type { SessionUser, User } from '../types';
 import { check, type Aksi, type Sumber } from './permissions';
@@ -13,6 +14,8 @@ import { COOKIE_SESI, opsiCookie, tandaTangani, UMUR_INGAT_SEC, UMUR_SESI_SEC, v
 export const getUser = cache(async (): Promise<SessionUser | null> => {
   const klaim = await verifikasi((await cookies()).get(COOKIE_SESI)?.value);
   if (!klaim) return null;
+  await pastikanDb();
+  await cekOverdueHarian();
   const u = db().users.find((x) => x.id === klaim.uid);
   const kred = db().credentials.get(klaim.uid);
   if (!u || !kred || u.status === 'INACTIVE' || kred.sessionVersion !== klaim.ver) return null;
@@ -33,7 +36,7 @@ export function wajibGantiSandi(u: Pick<User, 'mustChangePassword'>): boolean {
 export async function requireUser(aksi?: Aksi, sumber?: Sumber): Promise<SessionUser> {
   const u = await getUser();
   const path = (await headers()).get('x-path') ?? '/dashboard';
-  if (!u) redirect(`/masuk?next=${encodeURIComponent(path)}`);
+  if (!u) redirect((await klaimSesi()) ? '/masuk?alasan=sesi' : `/masuk?next=${encodeURIComponent(path)}`);
   if (!bolehRute(path, u)) tolak(aturanUntuk(path)?.khusus);
   if (aksi) {
     const h = check(u, aksi, sumber);

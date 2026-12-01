@@ -103,12 +103,14 @@ const DAFTAR: Bahan[] = [
   ['PHM-KRY-013', 'Dodi Kurniawan', 'KARYAWAN', 'akunting-finance'],
   ['PHM-KRY-014', 'Fitri Melinda', 'KARYAWAN', 'hrd'],
   ['PHM-KRY-015', 'Seno Adiwibowo', 'KARYAWAN', 'general-affair'],
+  ['PHM-KRY-016', 'Hana Prameswari', 'KARYAWAN', 'engineering'],
 ];
 
 /** Hanya berlaku saat DEMO_MODE=true (lihat store.ts). */
 export const SANDI_DEMO = 'demo1234';
 
-export const NIK_DEMO = DAFTAR.slice(0, 9).map(([nik]) => nik);
+/** Akun di halaman masuk (PRD §4.3 + PHM-LDR-005 untuk panduan uji, FIX-04). */
+export const NIK_DEMO = [...DAFTAR.slice(0, 9).map(([nik]) => nik), 'PHM-LDR-005'];
 
 export const USERS: User[] = DAFTAR.map(([nik, name, role, departmentId]) => ({
   id: `u-${nik.slice(4).toLowerCase()}`,

@@ -1,16 +1,23 @@
 'use client';
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { CircleAlert, CircleCheck, X } from 'lucide-react';
+import { CircleAlert, CircleCheck, RotateCcw, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+
+export interface AksiToast {
+  label: string;
+  jalankan: () => void;
+}
 
 interface ItemToast {
   id: number;
   teks: string;
   nada: 'sukses' | 'galat';
+  aksi?: AksiToast;
 }
 
-const Ctx = createContext<(teks: string, nada?: ItemToast['nada']) => void>(() => {});
+type Tampil = (teks: string, nada?: ItemToast['nada'], aksi?: AksiToast) => void;
+const Ctx = createContext<Tampil>(() => {});
 export const useToast = () => useContext(Ctx);
 
 let urut = 0;
@@ -19,10 +26,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [daftar, setDaftar] = useState<ItemToast[]>([]);
   const tutup = useCallback((id: number) => setDaftar((d) => d.filter((x) => x.id !== id)), []);
   const tampil = useCallback(
-    (teks: string, nada: ItemToast['nada'] = 'sukses') => {
+    (teks: string, nada: ItemToast['nada'] = 'sukses', aksi?: AksiToast) => {
       const id = ++urut;
-      setDaftar((d) => [...d.slice(-2), { id, teks, nada }]);
-      setTimeout(() => tutup(id), 5000);
+      setDaftar((d) => [...d.slice(-2), { id, teks, nada, aksi }]);
+      setTimeout(() => tutup(id), aksi ? 10_000 : 5000);
     },
     [tutup],
   );
@@ -49,6 +56,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <CircleAlert className="size-5 shrink-0 text-status-overdue-strong" aria-hidden />
             )}
             <span className="min-w-0 flex-1 break-words">{t.teks}</span>
+            {t.aksi && (
+              <button
+                type="button"
+                onClick={() => {
+                  tutup(t.id);
+                  t.aksi!.jalankan();
+                }}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-kontrol border-[1.5px] border-primary px-3 text-meta font-semibold text-primary hover:bg-accent"
+              >
+                <RotateCcw className="size-4" aria-hidden />
+                {t.aksi.label}
+              </button>
+            )}
             <button
               type="button"
               aria-label="Tutup pemberitahuan"

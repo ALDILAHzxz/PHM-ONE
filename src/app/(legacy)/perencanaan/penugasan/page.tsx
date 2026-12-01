@@ -16,6 +16,10 @@ export default function AssignmentManagerPage() {
 
   const operators = INITIAL_USERS.filter((u) => u.roles.includes('operator'));
 
+  // Pesan galat di halaman, menggantikan dialog bawaan browser (AGENTS.md §6.2).
+
+  const [galat, setGalat] = useState('');
+
   const [workOrderId, setWorkOrderId] = useState<number>(workOrders[0]?.id || 1);
   const [operatorId, setOperatorId] = useState<number>(operators[0]?.id || 1);
   const [stageId, setStageId] = useState<number>(stages[0]?.id || 1);
@@ -33,7 +37,7 @@ export default function AssignmentManagerPage() {
   const handleCreateAssignment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetQuantity || Number(targetQuantity) <= 0) {
-      alert('Target jumlah harus lebih besar dari 0.');
+      setGalat('Target jumlah harus lebih besar dari 0.');
       return;
     }
 
@@ -63,6 +67,11 @@ export default function AssignmentManagerPage() {
 
   return (
     <AppLayout>
+      {galat && (
+        <p role="alert" className="phm-badge-kritis mb-4 block rounded-kontrol px-4 py-3 text-label font-semibold">
+          {galat}
+        </p>
+      )}
       <PageHeader
         title="Alokasi Penugasan Operator (Task Assignment)"
         description="Delegasikan target pengerjaan komponen ke masing-masing operator dan stasiun mesin pabrik."

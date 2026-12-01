@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ForbiddenError } from '@/lib/auth/permissions';
 import { getUser, wajibGantiSandi } from '@/lib/auth/session';
+import { tulisDb } from '@/lib/data/store';
 import { GalatLayanan } from '@/lib/server/galat';
 import type { NamaAksi } from '@/lib/server/nama-aksi';
 import { REGISTRI } from '@/lib/server/registri';
@@ -12,7 +13,7 @@ const gagal = (status: number, error: string, fields?: Record<string, string>) =
 export async function POST(req: Request, ctx: { params: Promise<{ nama: string }> }) {
   const { nama } = await ctx.params;
   const user = await getUser();
-  if (!user) return gagal(401, 'Sesi berakhir. Silakan masuk lagi.');
+  if (!user) return gagal(401, 'Sesi tidak valid, silakan masuk lagi.');
 
   const asal = req.headers.get('origin');
   if (asal && new URL(asal).host !== req.headers.get('host')) return gagal(403, 'Asal permintaan tidak dikenal.');
@@ -31,7 +32,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ nama: string }
       for (const i of hasil.error.issues) fields[i.path.join('.')] ??= i.message;
       return gagal(422, hasil.error.issues[0]?.message ?? 'Isian belum benar.', fields);
     }
-    const data = await def.jalan(user, hasil.data);
+    // Sinkron → jalankan → simpan ke DataStore sebelum menjawab (FIX-01, FIX-02).
+    const data = await tulisDb(() => def.jalan(user, hasil.data));
     return NextResponse.json({ ok: true, data: data ?? null });
   } catch (e) {
     if (e instanceof ForbiddenError) return gagal(403, e.message);

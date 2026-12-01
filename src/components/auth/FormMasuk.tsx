@@ -13,7 +13,7 @@ interface Akun {
   dept: string;
 }
 
-export function FormMasuk({ next, diam, akun, sandiDemo }: { next: string; diam: boolean; akun: Akun[]; sandiDemo: string }) {
+export function FormMasuk({ next, alasan, akun, sandiDemo }: { next: string; alasan: string; akun: Akun[]; sandiDemo: string }) {
   const [nik, setNik] = useState('');
   const [sandi, setSandi] = useState('');
   const [ingat, setIngat] = useState(false);
@@ -52,8 +52,13 @@ export function FormMasuk({ next, diam, akun, sandiDemo }: { next: string; diam:
   return (
     <>
       <form onSubmit={kirim} className="space-y-4" noValidate>
-        {diam && !galat && (
+        {alasan === 'diam' && !galat && (
           <Catatan icon={Info}>Anda keluar otomatis karena tidak beraktivitas selama 30 menit.</Catatan>
+        )}
+        {alasan === 'sesi' && !galat && (
+          <Catatan icon={Info} nada="progress">
+            Sesi tidak valid, silakan masuk lagi.
+          </Catatan>
         )}
         {galat && (
           <div role="alert" className="flex items-start gap-2 rounded-kontrol bg-status-overdue-soft px-3 py-2.5 text-meta font-medium text-status-overdue-strong">

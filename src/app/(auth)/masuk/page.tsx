@@ -5,6 +5,7 @@ import { Logo } from '@/components/layout/Logo';
 import { pathAman } from '@/lib/auth/routes';
 import { getUser } from '@/lib/auth/session';
 import { NIK_DEMO, SANDI_DEMO } from '@/lib/data/seed/master';
+import { pastikanDb } from '@/lib/data/store';
 import { namaDepartemen, semuaUser } from '@/lib/data/repositories/master';
 import { ROLE_LABEL } from '@/lib/constants';
 import { isDemoMode } from '@/lib/env';
@@ -16,6 +17,7 @@ export default async function Masuk({ searchParams }: { searchParams: Promise<SP
   const sp = await searchParams;
   const next = pathAman(sp1(sp, 'next'), '/dashboard');
   if (await getUser()) redirect(next);
+  await pastikanDb();
 
   // Daftar akun demo hanya dikirim ke klien saat DEMO_MODE=true.
   const demo = isDemoMode();
@@ -39,7 +41,7 @@ export default async function Masuk({ searchParams }: { searchParams: Promise<SP
             <h1 className="mt-3 text-h1-hp font-bold">DPR-MPR</h1>
             <p className="text-body text-muted-foreground">PT Putra Hatim Mandiri</p>
           </div>
-          <FormMasuk next={next} diam={sp1(sp, 'alasan') === 'diam'} akun={akun} sandiDemo={demo ? SANDI_DEMO : ''} />
+          <FormMasuk next={next} alasan={sp1(sp, 'alasan')} akun={akun} sandiDemo={demo ? SANDI_DEMO : ''} />
         </div>
       </main>
     </div>

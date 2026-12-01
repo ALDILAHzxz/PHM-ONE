@@ -12,6 +12,10 @@ export default function SupervisorQueuePage() {
   const { user } = useAuth();
   const { reports, reviewProductionReport } = useOperations();
 
+  // Pesan galat di halaman, menggantikan dialog bawaan browser (AGENTS.md §6.2).
+
+  const [galat, setGalat] = useState('');
+
   const [rejectingId, setRejectingId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
@@ -20,7 +24,7 @@ export default function SupervisorQueuePage() {
   const handleApprove = (id: number, reporterId: number) => {
     // Self-review protection (Architecture Rule 5)
     if (user?.id === reporterId && !user?.roles.includes('sysadmin')) {
-      alert('Anda tidak diperkenankan memverifikasi laporan produksi yang Anda buat sendiri.');
+      setGalat('Anda tidak diperkenankan memverifikasi laporan produksi yang Anda buat sendiri.');
       return;
     }
     reviewProductionReport(id, 'disetujui', user?.name || 'Siti Rahayu', 'Dimensi & visual lolos toleransi standar PHM.');
@@ -33,7 +37,7 @@ export default function SupervisorQueuePage() {
 
   const handleConfirmReject = (id: number) => {
     if (!rejectReason.trim()) {
-      alert('Harap masukkan alasan penolakan.');
+      setGalat('Harap masukkan alasan penolakan.');
       return;
     }
     reviewProductionReport(id, 'ditolak', user?.name || 'Siti Rahayu', rejectReason.trim());
@@ -42,6 +46,11 @@ export default function SupervisorQueuePage() {
 
   return (
     <AppLayout>
+      {galat && (
+        <p role="alert" className="phm-badge-kritis mb-4 block rounded-kontrol px-4 py-3 text-label font-semibold">
+          {galat}
+        </p>
+      )}
       <PageHeader
         title="Antrean Pemeriksaan Hasil Produksi"
         description="Verifikasi kesesuaian fisik dan dimensi hasil pengerjaan operator sebelum masuk ke stok terverifikasi."
