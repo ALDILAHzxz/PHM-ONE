@@ -50,64 +50,24 @@ function kelompok(iso: string): string {
   return s <= 0 ? 'Hari ini' : s === 1 ? 'Kemarin' : 'Lebih lama';
 }
 
-const KUNCI_DIBACA = 'phm_notif_dibaca_v1';
-
-function bacaCacheDibaca(): Record<string, string> {
-  try {
-    const raw = localStorage.getItem(KUNCI_DIBACA);
-    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
-
-function tulisCacheDibaca(entri: [string, string][]) {
-  try {
-    const gabung = { ...bacaCacheDibaca(), ...Object.fromEntries(entri) };
-    const terbatas = Object.fromEntries(Object.entries(gabung).slice(-200));
-    localStorage.setItem(KUNCI_DIBACA, JSON.stringify(terbatas));
-  } catch {
-    /* abaikan bila storage penuh / diblokir */
-  }
-}
-
 export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif[]; onPilih?: () => void; onUbah?: () => void }) {
   const router = useRouter();
   const toast = useToast();
-  // Status baca selalu dari jawaban server (FIX-09), dipertahankan terhadap refresh antar-instance.
+  // Status baca hanya dari jawaban server (FIX-09): `readAt` tersimpan di
+  // penyimpanan bersama, jadi tidak perlu ditambal cache di sisi browser.
   const [daftar, setDaftar] = useState(items);
   const [memproses, setMemproses] = useState<string | null>(null);
   const [kabar, setKabar] = useState('');
   const sedang = useRef(false);
-  const terkonfirmasi = useRef(new Map<string, string>());
 
-  useEffect(() => {
-    const cache = bacaCacheDibaca();
-    setDaftar(
-      items.map((n) => {
-        const k = `${n.id}|${n.createdAt}`;
-        const r = n.readAt ?? terkonfirmasi.current.get(k) ?? cache[k] ?? null;
-        return r && !n.readAt ? { ...n, readAt: r } : n;
-      }),
-    );
-  }, [items]);
+  useEffect(() => setDaftar(items), [items]);
 
   const adaBaru = daftar.some((n) => !n.readAt);
 
+  /** Terapkan status baca yang dikonfirmasi server; server tetap satu-satunya sumber. */
   function catatDibaca(dibaca: { id: string; readAt: string }[]) {
     const peta = new Map(dibaca.map((x) => [x.id, x.readAt]));
-    const baru: [string, string][] = [];
-    setDaftar((d) =>
-      d.map((n) => {
-        const r = peta.get(n.id);
-        if (!r) return n;
-        const k = `${n.id}|${n.createdAt}`;
-        terkonfirmasi.current.set(k, r);
-        baru.push([k, r]);
-        return { ...n, readAt: r };
-      }),
-    );
-    if (baru.length) tulisCacheDibaca(baru);
+    setDaftar((d) => d.map((n) => (peta.has(n.id) ? { ...n, readAt: peta.get(n.id)! } : n)));
   }
 
   async function baca(id?: string) {

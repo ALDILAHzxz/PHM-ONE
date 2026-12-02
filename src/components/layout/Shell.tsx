@@ -46,14 +46,20 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
   const [notif, setNotif] = useState(false);
   const [ringkasan, setRingkasan] = useState(awal);
   const terakhir = useRef(awal.notifikasi);
-  const baruBacaSampai = useRef(0);
+  // Hitungan notifikasi hanya diterima dari permintaan yang dimulai SETELAH
+  // penandaan dibaca terakhir. Jawaban yang sudah dalam perjalanan membawa
+  // angka lama dan akan membalik lencana; ini bukan soal penyimpanan, jadi
+  // penjaganya memakai nomor urut permintaan, bukan tenggat waktu.
+  const bacaKe = useRef(0);
 
   const segarkan = useCallback(async () => {
     try {
+      const sejak = bacaKe.current;
       const r = await fetch('/api/ringkasan', { cache: 'no-store' });
       if (!r.ok) return;
       const j = (await r.json()) as Ringkasan & { terbaru?: { id: string; title: string; reason: string }[] };
-      if (Date.now() < baruBacaSampai.current) {
+      if (bacaKe.current !== sejak) {
+        // Ada penandaan dibaca selagi permintaan ini berjalan: angkanya sudah basi.
         setRingkasan((prev) => ({ ...j, notifikasi: prev.notifikasi }));
         return;
       }
@@ -78,7 +84,7 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
     const aturNotif = (e: Event) => {
       const n = (e as CustomEvent<{ notifikasi?: number }>).detail?.notifikasi;
       if (typeof n === 'number') {
-        baruBacaSampai.current = Date.now() + 8000;
+        bacaKe.current += 1;
         terakhir.current = n;
         setRingkasan((r) => ({ ...r, notifikasi: n }));
       }
