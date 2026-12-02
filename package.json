@@ -9,7 +9,9 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "kv:seed": "node scripts/seed-kv.mjs",
+    "kv:reset": "node scripts/reset-kv.mjs"
   },
   "dependencies": {
     "@upstash/redis": "^1.41.1",

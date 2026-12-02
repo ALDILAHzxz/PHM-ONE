@@ -11,6 +11,10 @@ export async function middleware(req: NextRequest) {
   const klaim = await verifikasi(req.cookies.get(COOKIE_SESI)?.value);
   const isApi = pathname.startsWith('/api/');
 
+  // Cek penyimpanan: harus bisa diperiksa sebelum ada yang bisa masuk, mis.
+  // tepat setelah deploy. Jawabannya untuk tamu hanya driver dan ok.
+  if (pathname === '/api/health/storage') return NextResponse.next();
+
   // Publik: halaman masuk dan API masuk. /masuk memeriksa sesi sendiri.
   if (pathname === '/masuk' || pathname === '/api/auth/masuk') {
     const res = NextResponse.next();
