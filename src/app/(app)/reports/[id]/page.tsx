@@ -150,6 +150,7 @@ export default async function DetailProblem({ params, searchParams }: Props) {
               r={{
                 id: r.id, reportNumber: r.reportNumber, jenis: r.jenis, status: r.status, description: r.description, rootCause: r.rootCause,
                 actionDescription: r.actionDescription, completionDate: r.completionDate, waitingReason: r.waitingReason,
+                version: r.version,
               }}
               aksi={aksi}
               hariIni={hariIni()}
@@ -188,6 +189,7 @@ export default async function DetailProblem({ params, searchParams }: Props) {
               )}
               <AksiSosial
                 id={r.id}
+                versi={r.version ?? 0}
                 ringkasan={`${r.reportNumber} (${STATUS_LABEL[r.status]}${b.overdue ? ', OVERDUE' : ''})\n${r.description}\nPIC: ${[...b.picDepartments, ...b.picUsers.map((u) => u.name)].join(', ')}`}
                 apresiasi={{ boleh: aksi.apresiasi, aktif: sosial.sudahApresiasi, n: b.apresiasi }}
                 pic={b.picUsers.filter((u) => u.id !== user.id).map((u) => ({ ...u, aktif: sosial.langganan.includes(u.id) }))}

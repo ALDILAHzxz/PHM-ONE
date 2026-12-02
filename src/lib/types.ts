@@ -63,6 +63,13 @@ export interface ProblemReport {
   source: 'MANUAL' | 'JARWO';
   sourceId?: string;           // nomor Jarwo
   archived: boolean;
+  /**
+   * Naik satu setiap kali laporan berubah. Klien mengirimkannya kembali saat
+   * menyimpan; bila sudah tidak cocok, perubahan ditolak dengan pesan konflik
+   * alih-alih menimpa pekerjaan orang lain. Tidak ada pada data lama, jadi
+   * selalu dibaca sebagai `version ?? 0`.
+   */
+  version?: number;
 }
 
 export interface ReportMedia {

@@ -15,6 +15,8 @@ import { useToast } from '../ui/Toast';
 
 interface Props {
   id: string;
+  /** `version` laporan saat halaman dimuat; server menolak bila sudah berubah. */
+  versi: number;
   ringkasan: string;
   apresiasi: { boleh: boolean; aktif: boolean; n: number };
   pic: { id: string; name: string; aktif: boolean }[];
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** Bagikan, Apresiasi, Subscribe PIC, Arsip, Koreksi (DPR-DET-04/05, DPR-ARC-01, §5.1). */
-export function AksiSosial({ id, ringkasan, apresiasi, pic, arsip, koreksi, kategori }: Props) {
+export function AksiSosial({ id, versi, ringkasan, apresiasi, pic, arsip, koreksi, kategori }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [sibuk, setSibuk] = useState(false);
@@ -118,7 +120,7 @@ export function AksiSosial({ id, ringkasan, apresiasi, pic, arsip, koreksi, kate
         onClose={() => setDialog(null)}
         title="Arsipkan laporan ini?"
         aksi={
-          <Button icon={Archive} loading={sibuk} loadingText="Mengarsipkan…" onClick={() => jalan('report.archive', { id }, () => 'Diarsipkan')}>
+          <Button icon={Archive} loading={sibuk} loadingText="Mengarsipkan…" onClick={() => jalan('report.archive', { id, versi }, () => 'Diarsipkan')}>
             Arsipkan
           </Button>
         }
@@ -136,7 +138,7 @@ export function AksiSosial({ id, ringkasan, apresiasi, pic, arsip, koreksi, kate
             loading={sibuk}
             loadingText="Menyimpan…"
             disabled={alasan.trim().length < 3 || !k || k.description.trim().length < 10 || !k.actionDescription.trim()}
-            onClick={() => jalan('report.correct', { id, ...k, alasan }, () => 'Koreksi disimpan')}
+            onClick={() => jalan('report.correct', { id, versi, ...k, alasan }, () => 'Koreksi disimpan')}
           >
             Simpan Koreksi
           </Button>

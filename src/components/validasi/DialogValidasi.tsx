@@ -10,7 +10,7 @@ import { DialogKonfirmasi } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { useToast } from '../ui/Toast';
 
-type Lap = Pick<ProblemReport, 'id' | 'reportNumber' | 'description' | 'rootCause' | 'actionDescription'>;
+type Lap = Pick<ProblemReport, 'id' | 'reportNumber' | 'description' | 'rootCause' | 'actionDescription' | 'version'>;
 
 function useKirim(onClose: () => void) {
   const router = useRouter();
@@ -39,7 +39,7 @@ export function DialogValidasi({ open, onClose, r }: { open: boolean; onClose: (
       onClose={onClose}
       title={`Validasi ${r.reportNumber} sebagai selesai?`}
       aksi={
-        <Button icon={ShieldCheck} loading={sibuk} loadingText="Memvalidasi…" onClick={() => kirim('report.validate', { id: r.id, komentar }, 'Divalidasi')}>
+        <Button icon={ShieldCheck} loading={sibuk} loadingText="Memvalidasi…" onClick={() => kirim('report.validate', { id: r.id, versi: r.version ?? 0, komentar }, 'Divalidasi')}>
           Validasi Selesai
         </Button>
       }
@@ -69,7 +69,7 @@ export function DialogTolak({ open, onClose, r }: { open: boolean; onClose: () =
           disabled={n < 10}
           loading={sibuk}
           loadingText="Menolak…"
-          onClick={() => kirim('report.reject', { id: r.id, komentar }, 'Ditolak, dikembalikan ke PIC')}
+          onClick={() => kirim('report.reject', { id: r.id, versi: r.version ?? 0, komentar }, 'Ditolak, dikembalikan ke PIC')}
         >
           Tolak
         </Button>

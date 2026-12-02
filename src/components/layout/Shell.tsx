@@ -46,12 +46,17 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
   const [notif, setNotif] = useState(false);
   const [ringkasan, setRingkasan] = useState(awal);
   const terakhir = useRef(awal.notifikasi);
+  const baruBacaSampai = useRef(0);
 
   const segarkan = useCallback(async () => {
     try {
       const r = await fetch('/api/ringkasan', { cache: 'no-store' });
       if (!r.ok) return;
       const j = (await r.json()) as Ringkasan & { terbaru?: { id: string; title: string; reason: string }[] };
+      if (Date.now() < baruBacaSampai.current) {
+        setRingkasan((prev) => ({ ...j, notifikasi: prev.notifikasi }));
+        return;
+      }
       setRingkasan(j);
       // NOTIF-03: hanya notifikasi milik pengguna ini yang dimunculkan.
       if (j.notifikasi > terakhir.current && typeof Notification !== 'undefined' && Notification.permission === 'granted' && localStorage.getItem('phm-notif-browser') === '1')
@@ -70,12 +75,22 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
       const detail = (e as CustomEvent<{ open?: boolean }>).detail;
       if (typeof detail?.open === 'boolean') setDrawer(detail.open);
     };
+    const aturNotif = (e: Event) => {
+      const n = (e as CustomEvent<{ notifikasi?: number }>).detail?.notifikasi;
+      if (typeof n === 'number') {
+        baruBacaSampai.current = Date.now() + 8000;
+        terakhir.current = n;
+        setRingkasan((r) => ({ ...r, notifikasi: n }));
+      }
+    };
     window.addEventListener(PERISTIWA_SEGARKAN, segarkan);
     window.addEventListener(PERISTIWA_TUR_DRAWER, aturDrawer);
+    window.addEventListener('phm:notif-dibaca', aturNotif);
     return () => {
       clearInterval(t);
       window.removeEventListener(PERISTIWA_SEGARKAN, segarkan);
       window.removeEventListener(PERISTIWA_TUR_DRAWER, aturDrawer);
+      window.removeEventListener('phm:notif-dibaca', aturNotif);
     };
   }, [segarkan]);
 

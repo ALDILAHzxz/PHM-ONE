@@ -33,6 +33,8 @@ export interface DataForm {
 
 export interface AwalForm extends Partial<Isi> {
   id?: string;
+  /** `version` laporan saat form dibuka; hanya dipakai mode ubah. */
+  versi?: number;
 }
 
 export function isiAwal(awal: AwalForm = {}): Isi {
@@ -70,7 +72,10 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
     setGalatServer((g) => (g[k] ? { ...g, [k]: '' } : g));
   };
 
-  const kirim = useMemo(() => (mode === 'baru' ? { ...v, media: unggah.media } : { ...v, id: awal?.id ?? '' }), [v, unggah.media, mode, awal?.id]);
+  const kirim = useMemo(
+    () => (mode === 'baru' ? { ...v, media: unggah.media } : { ...v, id: awal?.id ?? '', versi: awal?.versi ?? 0 }),
+    [v, unggah.media, mode, awal?.id, awal?.versi],
+  );
   const kurang = useMemo(() => kolomKurang(mode === 'baru' ? skemaLaporanBaru : skemaLaporanUbah, kirim), [kirim, mode]);
   const galat = (f: string): string | undefined => galatServer[f] || (sentuh[f] ? kurang.find((k) => k.field === f)?.pesan : undefined) || undefined;
   const lengkap = (b: number) => !kurang.some((k) => (LETAK[k.field] ?? 4) === b) && (b !== 3 || !unggah.sibuk);

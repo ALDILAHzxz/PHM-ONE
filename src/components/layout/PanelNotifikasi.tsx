@@ -50,18 +50,65 @@ function kelompok(iso: string): string {
   return s <= 0 ? 'Hari ini' : s === 1 ? 'Kemarin' : 'Lebih lama';
 }
 
+const KUNCI_DIBACA = 'phm_notif_dibaca_v1';
+
+function bacaCacheDibaca(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(KUNCI_DIBACA);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function tulisCacheDibaca(entri: [string, string][]) {
+  try {
+    const gabung = { ...bacaCacheDibaca(), ...Object.fromEntries(entri) };
+    const terbatas = Object.fromEntries(Object.entries(gabung).slice(-200));
+    localStorage.setItem(KUNCI_DIBACA, JSON.stringify(terbatas));
+  } catch {
+    /* abaikan bila storage penuh / diblokir */
+  }
+}
+
 export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif[]; onPilih?: () => void; onUbah?: () => void }) {
   const router = useRouter();
   const toast = useToast();
-  // Status baca selalu dari jawaban server (FIX-09).
+  // Status baca selalu dari jawaban server (FIX-09), dipertahankan terhadap refresh antar-instance.
   const [daftar, setDaftar] = useState(items);
   const [memproses, setMemproses] = useState<string | null>(null);
   const [kabar, setKabar] = useState('');
   const sedang = useRef(false);
+  const terkonfirmasi = useRef(new Map<string, string>());
 
-  useEffect(() => setDaftar(items), [items]);
+  useEffect(() => {
+    const cache = bacaCacheDibaca();
+    setDaftar(
+      items.map((n) => {
+        const k = `${n.id}|${n.createdAt}`;
+        const r = n.readAt ?? terkonfirmasi.current.get(k) ?? cache[k] ?? null;
+        return r && !n.readAt ? { ...n, readAt: r } : n;
+      }),
+    );
+  }, [items]);
 
   const adaBaru = daftar.some((n) => !n.readAt);
+
+  function catatDibaca(dibaca: { id: string; readAt: string }[]) {
+    const peta = new Map(dibaca.map((x) => [x.id, x.readAt]));
+    const baru: [string, string][] = [];
+    setDaftar((d) =>
+      d.map((n) => {
+        const r = peta.get(n.id);
+        if (!r) return n;
+        const k = `${n.id}|${n.createdAt}`;
+        terkonfirmasi.current.set(k, r);
+        baru.push([k, r]);
+        return { ...n, readAt: r };
+      }),
+    );
+    if (baru.length) tulisCacheDibaca(baru);
+  }
 
   async function baca(id?: string) {
     // Penjaga sinkron: klik kedua di tick yang sama tidak mengirim permintaan lagi.
@@ -81,8 +128,8 @@ export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif
       setKabar(pesan);
       return;
     }
-    const peta = new Map(h.data.dibaca.map((x) => [x.id, x.readAt]));
-    setDaftar((d) => d.map((n) => (peta.has(n.id) ? { ...n, readAt: peta.get(n.id)! } : n)));
+    catatDibaca(h.data.dibaca);
+    window.dispatchEvent(new CustomEvent('phm:notif-dibaca', { detail: { notifikasi: h.data.belumDibaca } }));
     if (!id) {
       toast('Semua notifikasi ditandai dibaca');
       setKabar('Semua notifikasi ditandai dibaca');
@@ -119,7 +166,7 @@ export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif
               const isi = (
                 <>
                   <span className="flex items-start justify-between gap-3">
-                    <span className={cn('text-body transition-colors duration-300 motion-reduce:transition-none', terbaca ? 'font-medium' : 'font-bold')}>
+                    <span className={cn('text-body transition-colors duration-300 motion-reduce:transition-none', terbaca ? 'font-normal text-muted-foreground' : 'font-bold text-foreground')}>
                       {!terbaca && (
                         <span
                           className="mr-2 inline-block size-2 rounded-pil bg-brand align-middle transition-opacity duration-300 motion-reduce:transition-none"
@@ -151,7 +198,11 @@ export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif
                       href={n.href}
                       className="block px-4 py-3 hover:bg-muted"
                       onClick={() => {
-                        if (!terbaca) void panggilAksi('notifikasi.baca', { id: n.id });
+                        if (!terbaca) {
+                          void panggilAksi<{ dibaca: { id: string; readAt: string }[]; belumDibaca: number }>('notifikasi.baca', { id: n.id }).then((h) => {
+                            if (h.ok) catatDibaca(h.data.dibaca);
+                          });
+                        }
                         onPilih?.();
                       }}
                     >

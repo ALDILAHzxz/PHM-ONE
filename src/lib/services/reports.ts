@@ -13,14 +13,25 @@ import type { MediaKind, ProblemReport, ReportHistory, ReportStatus, SessionUser
 
 const sekarang = () => new Date().toISOString();
 
-function ambil(id: string): ProblemReport {
+export const versiLaporan = (r: ProblemReport): number => r.version ?? 0;
+
+/**
+ * Mengambil laporan, dan bila pemanggil menyertakan `versi`, menolak perubahan
+ * atas laporan yang sudah berubah sejak form dibuka (perintah §2.2). Snapshot
+ * selalu disegarkan lebih dulu oleh `Instans.tulis()`, jadi versi yang dibaca di
+ * sini sudah yang terbaru dari penyimpanan bersama.
+ */
+function ambil(id: string, versi?: number): ProblemReport {
   const r = cariLaporan(id);
   if (!r) throw tidakDitemukan('Laporan');
+  if (versi !== undefined && versiLaporan(r) !== versi)
+    throw konflik('Laporan ini baru saja diubah orang lain. Muat ulang halaman untuk melihat versi terbaru, lalu ulangi perubahan Anda.');
   return r;
 }
 
-/** Riwayat selalu memakai identitas sesi. */
+/** Riwayat selalu memakai identitas sesi. Sekaligus satu-satunya tempat versi laporan naik. */
 function catat(u: SessionUser, r: ProblemReport, isi: Pick<ReportHistory, 'action' | 'fromStatus' | 'toStatus' | 'note'>): void {
+  r.version = versiLaporan(r) + 1;
   const m = db().history;
   const h: ReportHistory = {
     id: idBaru('h'), reportId: r.id, actorId: u.id, actorName: u.name, actorRole: u.role, createdAt: sekarang(), ...isi,
@@ -172,7 +183,7 @@ function nilaiTampil(k: keyof ProblemReport, v: unknown): string {
 
 /** DPR-FORM-05: perubahan tercatat nilai lama → baru. */
 export function ubahLaporan(u: SessionUser, i: LaporanUbah): void {
-  const r = ambil(i.id);
+  const r = ambil(i.id, i.versi);
   assertCan(u, 'report.edit', { report: r });
   periksaRujukan(i, r);
   if (i.priority === 'CRITICAL' && !mediaLaporan(r.id).some((m) => m.kind === 'FOTO_BEFORE'))
@@ -203,8 +214,8 @@ export function ubahLaporan(u: SessionUser, i: LaporanUbah): void {
 
 // --- Penanganan ----------------------------------------------------------------
 
-export function mulaiTangani(u: SessionUser, id: string): void {
-  const r = ambil(id);
+export function mulaiTangani(u: SessionUser, id: string, versi?: number): void {
+  const r = ambil(id, versi);
   assertCan(u, 'report.handle', { report: r });
   if (r.status !== 'OPEN') throw konflik('Laporan ini sudah mulai ditangani.');
   const dari = pindah(r, 'ON_PROGRESS');
@@ -212,8 +223,8 @@ export function mulaiTangani(u: SessionUser, id: string): void {
   beritahu({ jenis: 'STATUS_BERUBAH', report: r, actorId: u.id });
 }
 
-export function tandaiMenunggu(u: SessionUser, id: string, alasan: string): void {
-  const r = ambil(id);
+export function tandaiMenunggu(u: SessionUser, id: string, alasan: string, versi?: number): void {
+  const r = ambil(id, versi);
   assertCan(u, 'report.handle', { report: r });
   const dari = pindah(r, 'WAITING');
   r.waitingReason = alasan;
@@ -221,8 +232,8 @@ export function tandaiMenunggu(u: SessionUser, id: string, alasan: string): void
   beritahu({ jenis: 'STATUS_BERUBAH', report: r, actorId: u.id });
 }
 
-export function lanjutkan(u: SessionUser, id: string): void {
-  const r = ambil(id);
+export function lanjutkan(u: SessionUser, id: string, versi?: number): void {
+  const r = ambil(id, versi);
   assertCan(u, 'report.handle', { report: r });
   if (r.status !== 'WAITING') throw konflik('Laporan tidak sedang menunggu.');
   const dari = pindah(r, 'ON_PROGRESS');
@@ -233,6 +244,7 @@ export function lanjutkan(u: SessionUser, id: string): void {
 
 interface IsiPenanganan {
   id: string;
+  versi?: number;
   rootCause?: string;
   actionDescription?: string;
   completionDate?: string;
@@ -247,7 +259,7 @@ function terapkanPenanganan(r: ProblemReport, i: IsiPenanganan): boolean {
 }
 
 export function simpanPenanganan(u: SessionUser, i: IsiPenanganan): void {
-  const r = ambil(i.id);
+  const r = ambil(i.id, i.versi);
   assertCan(u, 'report.handle', { report: r });
   if (r.status !== 'ON_PROGRESS') throw konflik('Isian penanganan hanya bisa diubah saat ON PROGRESS.');
   if (terapkanPenanganan(r, i)) catat(u, r, { action: 'UPDATED', note: 'Isian penanganan diperbarui' });
@@ -255,7 +267,7 @@ export function simpanPenanganan(u: SessionUser, i: IsiPenanganan): void {
 
 /** DPR-DET-03: syarat diperiksa server terhadap data dan media tersimpan. */
 export function ajukanSelesai(u: SessionUser, i: IsiPenanganan): { validator: string } {
-  const r = ambil(i.id);
+  const r = ambil(i.id, i.versi);
   assertCan(u, 'report.submit', { report: r });
   if (!canTransition(r.status, 'PENDING_VALIDATION')) throw konflik('Status laporan sudah berubah. Muat ulang halaman, lalu coba lagi.');
   const kurang = syaratAjukanSelesai(
@@ -288,8 +300,8 @@ export function ajukanSelesai(u: SessionUser, i: IsiPenanganan): { validator: st
 
 // --- Validasi (VAL-02…04) --------------------------------------------------------
 
-export function validasi(u: SessionUser, id: string, komentar?: string): void {
-  const r = ambil(id);
+export function validasi(u: SessionUser, id: string, komentar?: string, versi?: number): void {
+  const r = ambil(id, versi);
   assertCan(u, 'report.validate', { report: r, users: db().users });
   const dari = pindah(r, 'COMPLETED');
   r.verificationResult = 'VALID';
@@ -301,8 +313,8 @@ export function validasi(u: SessionUser, id: string, komentar?: string): void {
   beritahu({ jenis: 'DIVALIDASI', report: r, actorId: u.id });
 }
 
-export function tolak(u: SessionUser, id: string, komentar: string): void {
-  const r = ambil(id);
+export function tolak(u: SessionUser, id: string, komentar: string, versi?: number): void {
+  const r = ambil(id, versi);
   assertCan(u, 'report.validate', { report: r, users: db().users });
   if (r.status !== 'PENDING_VALIDATION') throw konflik('Laporan tidak sedang menunggu validasi.');
   const dari = pindah(r, 'ON_PROGRESS');
@@ -316,8 +328,8 @@ export function tolak(u: SessionUser, id: string, komentar: string): void {
 
 // --- Batal, arsip, koreksi ---------------------------------------------------------
 
-export function batalkan(u: SessionUser, id: string, alasan: string): void {
-  const r = ambil(id);
+export function batalkan(u: SessionUser, id: string, alasan: string, versi?: number): void {
+  const r = ambil(id, versi);
   assertCan(u, 'report.cancel', { report: r });
   const dari = pindah(r, 'CANCELLED');
   r.cancelReason = alasan;
@@ -326,8 +338,8 @@ export function batalkan(u: SessionUser, id: string, alasan: string): void {
   beritahu({ jenis: 'STATUS_BERUBAH', report: r, actorId: u.id });
 }
 
-export function arsipkan(u: SessionUser, id: string): void {
-  const r = ambil(id);
+export function arsipkan(u: SessionUser, id: string, versi?: number): void {
+  const r = ambil(id, versi);
   assertCan(u, 'report.archive', { report: r, closedAt: waktuTutup(r) });
   r.archived = true;
   catat(u, r, { action: 'ARCHIVED' });
@@ -335,6 +347,7 @@ export function arsipkan(u: SessionUser, id: string): void {
 
 export interface IsiKoreksi {
   id: string;
+  versi?: number;
   description: string;
   rootCause?: string;
   actionDescription: string;
@@ -345,7 +358,7 @@ export interface IsiKoreksi {
 
 /** §5.1: COMPLETED final; koreksi data oleh Admin, status tidak berubah, masuk audit. */
 export function koreksi(u: SessionUser, i: IsiKoreksi): void {
-  const r = ambil(i.id);
+  const r = ambil(i.id, i.versi);
   assertCan(u, 'report.correct', { report: r });
   if (i.categoryId && !db().categories.some((c) => c.id === i.categoryId)) throw tidakSah('Kategori tidak dikenal.');
   const ambilNilai = () => ({

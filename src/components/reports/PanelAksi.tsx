@@ -23,7 +23,7 @@ import { BagianTab } from './TabDetail';
 
 type Lap = Pick<
   ProblemReport,
-  'id' | 'reportNumber' | 'jenis' | 'status' | 'description' | 'rootCause' | 'actionDescription' | 'completionDate' | 'waitingReason'
+  'id' | 'reportNumber' | 'jenis' | 'status' | 'description' | 'rootCause' | 'actionDescription' | 'completionDate' | 'waitingReason' | 'version'
 >;
 
 /** Aksi sesuai role & status (DPR-DET-02). Keputusan boleh/tidak dihitung server. */
@@ -46,7 +46,8 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
 
   async function jalankan(nama: NamaAksi, isi: object, teks: string) {
     setSibuk(nama);
-    const h = await panggilAksi(nama, { id: r.id, ...isi });
+    // `versi` menolak perubahan bila laporan sudah diubah orang lain sejak halaman ini dimuat.
+    const h = await panggilAksi(nama, { id: r.id, versi: r.version ?? 0, ...isi });
     setSibuk(null);
     if (!h.ok) {
       toast(h.error, 'galat');

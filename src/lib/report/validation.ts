@@ -80,7 +80,9 @@ export const skemaLaporanBaru = dasar
   .refine((v) => !v.media.some((m) => m.kind.endsWith('AFTER')), { path: ['media'], message: 'Bukti After diunggah saat penanganan.' });
 
 /** DPR-FORM-05: foto CRITICAL diperiksa server terhadap media tersimpan. */
-export const skemaLaporanUbah = dasar.extend({ id: z.string() }).refine(target.cek, target.opsi);
+export const skemaLaporanUbah = dasar
+  .extend({ id: z.string(), versi: z.number().int().nonnegative().optional() })
+  .refine(target.cek, target.opsi);
 
 export type LaporanBaru = z.output<typeof skemaLaporanBaru>;
 export type LaporanUbah = z.output<typeof skemaLaporanUbah>;
@@ -125,7 +127,12 @@ export function kalimatKurang(k: { label: string }[]): string {
 
 // --- Aksi pada laporan ---------------------------------------------------------
 
-export const skemaId = z.object({ id: z.string().max(60) });
+/**
+ * `versi` = `version` laporan saat form dibuka. Server menolak bila laporan
+ * sudah berubah sejak itu. Opsional supaya pemanggil lama (dan aksi yang
+ * sifatnya menambah, seperti unggah media) tetap jalan tanpa mengirimnya.
+ */
+export const skemaId = z.object({ id: z.string().max(60), versi: z.number().int().nonnegative().optional() });
 export const skemaPenanganan = skemaId.extend({
   rootCause: teks(2000).optional(),
   actionDescription: teks(2000).optional(),

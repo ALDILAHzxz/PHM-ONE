@@ -32,7 +32,7 @@ export default async function UbahLaporan({ params, searchParams }: { params: Pr
         kembali={detail}
         data={dataForm(r.departmentId)}
         awal={{
-          id: r.id, tanggal: ymd(r.reportedAt), jam: hm(r.reportedAt), section: r.section ?? '', locationId: r.locationId, machineId: r.machineId,
+          id: r.id, versi: r.version ?? 0, tanggal: ymd(r.reportedAt), jam: hm(r.reportedAt), section: r.section ?? '', locationId: r.locationId, machineId: r.machineId,
           categoryId: r.categoryId, dampak: r.dampak, description: r.description, priority: r.priority, jenis: r.jenis, dueDate: r.dueDate ?? '',
           picDepartmentIds: r.picDepartmentIds, picUserIds: r.picUserIds, temporaryAction: r.temporaryAction ?? '',
         }}
