@@ -3,7 +3,7 @@ import { assertCan, dalamLingkup } from '../auth/permissions';
 import { catatAudit } from '../data/repositories/audit';
 import { beritahu } from '../data/repositories/notifications';
 import { hariIni } from '../data/repositories/reports';
-import { db, idBaru } from '../data/store';
+import { db, idBaru, instans } from '../data/store';
 import { PO_TRANSISI, type PoInput, type PoUbah } from '../po/validation';
 import { konflik, tidakDitemukan, tidakSah } from '../server/galat';
 import type { PurchaseOrder, SessionUser } from '../types';
@@ -14,10 +14,12 @@ function ambil(id: string): PurchaseOrder {
   return p;
 }
 
-function nomorPo(): string {
-  const awalan = `PO-PHM-${hariIni().slice(0, 4)}-`;
-  const maks = db().pos.reduce((n, p) => (p.poNumber.startsWith(awalan) ? Math.max(n, Number(p.poNumber.slice(awalan.length))) : n), 0);
-  return awalan + String(maks + 1).padStart(4, '0');
+/** Sama seperti nomor DPR: counter atomik, nilai awal dari nomor terbesar yang sudah ada. */
+async function nomorPo(): Promise<string> {
+  const tahun = hariIni().slice(0, 4);
+  const awalan = `PO-PHM-${tahun}-`;
+  const maks = db().pos.reduce((n, p) => (p.poNumber.startsWith(awalan) ? Math.max(n, Number(p.poNumber.slice(awalan.length)) || 0) : n), 0);
+  return awalan + String(await instans().store.nomorUrut(`po:${tahun}`, maks)).padStart(4, '0');
 }
 
 /** DPR yang ditautkan harus ada dan dalam ruang lingkup pengguna. */
@@ -28,14 +30,14 @@ function periksaTautan(u: SessionUser, ids: string[], lama: string[] = []): void
   }
 }
 
-export function buatPo(u: SessionUser, i: PoInput): { id: string; poNumber: string } {
+export async function buatPo(u: SessionUser, i: PoInput): Promise<{ id: string; poNumber: string }> {
   assertCan(u, 'po.manage');
   periksaTautan(u, i.linkedReportIds);
   const { terbitkan, ...isi } = i;
   const po: PurchaseOrder = {
     ...isi,
     id: idBaru('po'),
-    poNumber: nomorPo(),
+    poNumber: await nomorPo(),
     notes: isi.notes || undefined,
     linkedReportIds: [...new Set(isi.linkedReportIds)],
     status: terbitkan ? 'DIKIRIM' : 'DRAFT',

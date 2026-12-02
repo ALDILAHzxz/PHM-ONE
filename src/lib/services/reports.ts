@@ -4,7 +4,7 @@ import { MAX_FOTO, MEDIA_LABEL } from '../constants';
 import { catatAudit } from '../data/repositories/audit';
 import { beritahu } from '../data/repositories/notifications';
 import { cariLaporan, hariIni, mediaLaporan, penjelasanValidator, waktuTutup } from '../data/repositories/reports';
-import { db, idBaru } from '../data/store';
+import { db, idBaru, instans } from '../data/store';
 import { isoWib, hm, ym, ymd } from '../format';
 import { canTransition, syaratAjukanSelesai } from '../report/status';
 import type { LaporanBaru, LaporanUbah, MediaInput } from '../report/validation';
@@ -69,16 +69,24 @@ function simpanMedia(u: SessionUser, r: ProblemReport, m: MediaInput): void {
   peta.set(r.id, a);
 }
 
-export function nomorBaru(iso: string): string {
-  const awalan = `DPR-${ym(iso).replace('-', '')}-`;
+/**
+ * Nomor DPR dari counter atomik (INCR), bukan `maks + 1` atas data yang dibaca:
+ * dua laporan yang dibuat bersamaan di dua instance dulu bisa mendapat nomor
+ * kembar (perintah §2.2). Nomor terbesar yang sudah dipakai bulan ini hanya
+ * menjadi nilai awal counter, dan hanya dipasang sekali (SET NX), supaya nomor
+ * baru tidak bertabrakan dengan data seed.
+ */
+export async function nomorBaru(iso: string): Promise<string> {
+  const bulan = ym(iso).replace('-', '');
+  const awalan = `DPR-${bulan}-`;
   let maks = 0;
-  for (const r of db().reports) if (r.reportNumber.startsWith(awalan)) maks = Math.max(maks, Number(r.reportNumber.slice(awalan.length)));
-  return awalan + String(maks + 1).padStart(4, '0');
+  for (const r of db().reports) if (r.reportNumber.startsWith(awalan)) maks = Math.max(maks, Number(r.reportNumber.slice(awalan.length)) || 0);
+  return awalan + String(await instans().store.nomorUrut(`dpr:${bulan}`, maks)).padStart(4, '0');
 }
 
 // --- Buat & ubah ---------------------------------------------------------------
 
-export function buatLaporan(u: SessionUser, i: LaporanBaru): { id: string; reportNumber: string } {
+export async function buatLaporan(u: SessionUser, i: LaporanBaru): Promise<{ id: string; reportNumber: string }> {
   const d = db();
   assertCan(u, 'report.create');
   periksaRujukan(i);
@@ -105,7 +113,7 @@ export function buatLaporan(u: SessionUser, i: LaporanBaru): { id: string; repor
 
   const r: ProblemReport = {
     id: idBaru('r'),
-    reportNumber: nomorBaru(reportedAt),
+    reportNumber: await nomorBaru(reportedAt),
     reportedAt,
     createdAt: sekarang(),
     createdById: u.id,
