@@ -4,7 +4,7 @@ import { assertCan } from '../auth/permissions';
 import type { PenggunaInput, TipeMaster } from '../admin/validation';
 import { MASTER_LABEL } from '../admin/validation';
 import { catatAudit } from '../data/repositories/audit';
-import { db, idBaru } from '../data/store';
+import { db, idBaru, instans } from '../data/store';
 import { slug } from '../format';
 import { konflik, tidakDitemukan, tidakSah } from '../server/galat';
 import type { SessionUser, User } from '../types';
@@ -130,7 +130,26 @@ function jagaAdminTerakhir(x: User): void {
     throw konflik('Tidak bisa: ini Administrator aktif terakhir. Tambahkan Administrator lain terlebih dahulu.');
 }
 
-export function simpanPengguna(u: SessionUser, i: PenggunaInput): { id: string; sandi: string | null } {
+/**
+ * Klaim NIK secara atomik lewat indeks `uniq:nik` (HSETNX), supaya dua
+ * permintaan bersamaan di dua instance tidak sama-sama lolos — pemeriksaan
+ * terhadap snapshot saja tidak cukup (perintah §2.2).
+ *
+ * Klaim yang pemegangnya sudah tidak ada dianggap kedaluwarsa dan diambil alih;
+ * itu terjadi setelah reset data demo, karena `isiUlang` mengosongkan indeksnya
+ * sementara NIK milik data seed belum pernah diklaim.
+ */
+async function klaimNik(nik: string, userId: string): Promise<void> {
+  const pemegang = await instans().store.klaimUnik('nik', nik.toLowerCase(), userId);
+  if (pemegang === null) return;
+  if (!db().users.some((x) => x.id === pemegang)) {
+    await instans().store.lepasUnik('nik', nik.toLowerCase());
+    if ((await instans().store.klaimUnik('nik', nik.toLowerCase(), userId)) === null) return;
+  }
+  throw tidakSah('NIK sudah dipakai pengguna lain.', { nik: 'NIK sudah dipakai.' });
+}
+
+export async function simpanPengguna(u: SessionUser, i: PenggunaInput): Promise<{ id: string; sandi: string | null }> {
   assertCan(u, 'admin.access');
   const d = db();
   if (!d.departments.some((x) => x.id === i.departmentId)) throw tidakSah('Departemen tidak dikenal.', { departmentId: 'Pilih departemen.' });
@@ -140,6 +159,10 @@ export function simpanPengguna(u: SessionUser, i: PenggunaInput): { id: string; 
   if (i.id) {
     const x = ambilUser(i.id);
     if (x.role === 'ADMIN' && i.role !== 'ADMIN') jagaAdminTerakhir(x);
+    if (x.nik !== i.nik) {
+      await klaimNik(i.nik, x.id);
+      await instans().store.lepasUnik('nik', x.nik.toLowerCase());
+    }
     const lama = { nik: x.nik, nama: x.name, role: x.role, departemen: namaDept(x.departmentId), canManagePo: x.canManagePo };
     const hakBerubah = x.role !== i.role || x.departmentId !== i.departmentId || x.canManagePo !== i.canManagePo;
     if (x.departmentId !== i.departmentId) x.section = undefined;
@@ -157,6 +180,8 @@ export function simpanPengguna(u: SessionUser, i: PenggunaInput): { id: string; 
     id: idBaru('u'), nik: i.nik, name: i.name, role: i.role, departmentId: i.departmentId, canManagePo: i.canManagePo, status: 'ACTIVE',
     mustChangePassword: true, onboardingCompletedAt: null,
   };
+  // Klaim dulu: bila NIK sudah dipegang pihak lain, pengguna tidak jadi dibuat.
+  await klaimNik(baru.nik, baru.id);
   d.users.push(baru);
   d.credentials.set(baru.id, { userId: baru.id, ...hashSandi(sandi), failedCount: 0, lockedUntil: null, sessionVersion: 1 });
   catatAudit(u, 'TAMBAH_PENGGUNA', 'User', baru.id, { entityName: baru.nik, newValue: { nama: baru.name, role: baru.role, departemen: namaDept(baru.departmentId) } });
