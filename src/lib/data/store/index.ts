@@ -14,7 +14,7 @@ import { buatJarwo, buatPo } from '../seed/lain';
 import { tambahDataUji } from '../seed/uji';
 import { Redis } from '@upstash/redis';
 import { KOLEKSI, type DataMentah, type DataStore, type Koleksi, type Operasi } from './driver';
-import { kredensialKv, StoreKv, type KlienRedis } from './kv';
+import { kredensialKv, kvSeparuh, prefiksKv, StoreKv, type KlienRedis } from './kv';
 import { StoreMemory } from './memory';
 
 /**
@@ -349,15 +349,87 @@ export class Instans {
 
 // --- Instance global proses ini --------------------------------------------------
 
+/** Driver yang diminta eksplisit. `PHM_STORE` dipertahankan sebagai nama lama. */
+export function driverDiminta(): 'kv' | 'memory' | null {
+  const v = (process.env.STORAGE_DRIVER || process.env.PHM_STORE || '').trim().toLowerCase();
+  return v === 'kv' || v === 'memory' ? v : null;
+}
+
+/** Production & preview wajib memakai penyimpanan bersama. */
+export const wajibKv = () => process.env.VERCEL_ENV === 'production' || process.env.VERCEL_ENV === 'preview';
+
+export class GalatPenyimpanan extends Error {
+  constructor(pesan: string) {
+    super(pesan);
+    this.name = 'GalatPenyimpanan';
+  }
+}
+
+function galatKvHilang(): GalatPenyimpanan {
+  const separuh = kvSeparuh();
+  return new GalatPenyimpanan(
+    'Penyimpanan belum dikonfigurasi: set KV_REST_API_URL dan KV_REST_API_TOKEN ' +
+      '(atau UPSTASH_REDIS_REST_URL dan UPSTASH_REDIS_REST_TOKEN) di Vercel, lalu redeploy. ' +
+      (separuh.length ? `Terdeteksi setengah terisi: ${separuh.join('; ')}. ` : '') +
+      'Untuk sengaja memakai memori, set STORAGE_DRIVER=memory.',
+  );
+}
+
+let sudahMemperingatkan = false;
+
+/**
+ * Aturan (perintah §2.4, direvisi untuk satu database Upstash paket Free):
+ *
+ * - `STORAGE_DRIVER=memory` → selalu memori, termasuk di production. Ini satu-
+ *   satunya jalan keluar yang eksplisit.
+ * - `STORAGE_DRIVER=kv` → wajib KV; melempar error bila kredensialnya kosong.
+ * - Tanpa `STORAGE_DRIVER`: production/preview **wajib** KV dan melempar error
+ *   bila kosong; di luar itu (lokal, `vercel dev`, uji otomatis) memakai memori
+ *   **walaupun `.env.local` memuat variabel KV**, supaya pekerjaan sehari-hari
+ *   tidak pernah menyentuh database yang dipakai production.
+ */
 function pilihStore(): DataStore {
+  const diminta = driverDiminta();
+  if (diminta === 'memory') {
+    if (wajibKv()) console.warn('[penyimpanan] STORAGE_DRIVER=memory di production/preview: data tidak dibagi antar instance.');
+    return new StoreMemory();
+  }
+
   const k = kredensialKv();
-  if (process.env.PHM_STORE !== 'memory' && k) return new StoreKv(new Redis({ url: k.url, token: k.token, automaticDeserialization: false, enableTelemetry: false }) as unknown as KlienRedis);
+  if (diminta === 'kv' || wajibKv()) {
+    if (!k) throw galatKvHilang();
+    return new StoreKv(klienRedis(k), prefiksKv());
+  }
+
+  if (!sudahMemperingatkan) {
+    sudahMemperingatkan = true;
+    console.warn(
+      k
+        ? `[penyimpanan] Driver memori (bawaan di luar production/preview). Variabel KV terdeteksi lewat ${k.dari} tetapi sengaja tidak dipakai; set STORAGE_DRIVER=kv bila memang ingin memakainya.`
+        : '[penyimpanan] Driver memori: data hilang saat proses berhenti dan tidak dibagi antar instance.',
+    );
+  }
   return new StoreMemory();
 }
+
+const klienRedis = (k: { url: string; token: string }) =>
+  new Redis({ url: k.url, token: k.token, automaticDeserialization: false, enableTelemetry: false }) as unknown as KlienRedis;
 
 // globalThis: satu salinan walau modul dimuat ulang oleh HMR atau bundle berbeda.
 const g = globalThis as typeof globalThis & { __phmInstans?: Instans };
 export const instans = () => (g.__phmInstans ??= new Instans(pilihStore()));
+
+/** Diagnosis untuk /api/health/storage. Tidak pernah memuat URL atau token. */
+export function diagnosaPenyimpanan(): { driver: 'memory' | 'kv'; diminta: string | null; env: string | null; prefiks: string | null } {
+  const s = instans().store;
+  const k = kredensialKv();
+  return {
+    driver: s.jenis,
+    diminta: driverDiminta(),
+    env: k?.dari ?? null,
+    prefiks: s instanceof StoreKv ? s.awalan : null,
+  };
+}
 
 /** Dipanggil sekali di awal setiap permintaan (lewat getUser / route handler). */
 export const pastikanDb = () => instans().pastikan();

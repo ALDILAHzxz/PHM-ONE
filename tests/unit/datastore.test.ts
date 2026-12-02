@@ -26,6 +26,12 @@ class RedisPalsu implements KlienRedis {
     this.str.set(k, v);
     return 'OK';
   }
+  async incr(k: string) {
+    this.perintah++;
+    const n = Number(this.str.get(k) ?? 0) + 1;
+    this.str.set(k, String(n));
+    return n;
+  }
   async del(...ks: string[]) {
     this.perintah++;
     for (const k of ks) {
@@ -37,6 +43,18 @@ class RedisPalsu implements KlienRedis {
   async hget(k: string, f: string) {
     this.perintah++;
     return this.hash.get(k)?.get(f) ?? null;
+  }
+  async hsetnx(k: string, f: string, v: string) {
+    this.perintah++;
+    if (this.h(k).has(f)) return 0;
+    this.h(k).set(f, v);
+    return 1;
+  }
+  async hdel(k: string, ...fs: string[]) {
+    this.perintah++;
+    let n = 0;
+    for (const f of fs) if (this.h(k).delete(f)) n++;
+    return n;
   }
   multi(): Antrean {
     const antre: (() => unknown)[] = [];

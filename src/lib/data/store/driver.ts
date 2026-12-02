@@ -22,6 +22,12 @@ export interface Operasi {
 
 export type DataMentah = Record<Koleksi, Record<string, string>>;
 
+/**
+ * Ruang nama indeks unik. Dikosongkan oleh `isiUlang` supaya reset data demo
+ * tidak meninggalkan klaim milik entitas yang sudah tidak ada.
+ */
+export const RUANG_UNIK = ['nik'] as const;
+
 export interface DataStore {
   readonly jenis: 'memory' | 'kv';
   /** Nomor revisi; naik setiap kali ada penulisan. 0 bila belum pernah diisi. */
@@ -36,6 +42,19 @@ export interface DataStore {
   kunci(nama: string, detik: number): Promise<boolean>;
   lepas(nama: string): Promise<void>;
   bacaThumb(id: string): Promise<string | null>;
+  /**
+   * Nomor urut berikutnya, naik secara atomik (INCR). `mulai` menyetel nilai
+   * awal hanya bila counter belum pernah ada, supaya nomor tidak bertabrakan
+   * dengan data seed. Jangan pernah menghitung `maks + 1` dari data yang dibaca.
+   */
+  nomorUrut(nama: string, mulai?: number): Promise<number>;
+  /**
+   * Klaim nilai unik (mis. NIK) secara atomik. Mengembalikan `null` bila
+   * berhasil atau bila pemegangnya memang `nilai` itu sendiri; mengembalikan
+   * pemegang lama bila sudah dipakai pihak lain.
+   */
+  klaimUnik(ruang: string, kunci: string, nilai: string): Promise<string | null>;
+  lepasUnik(ruang: string, kunci: string): Promise<void>;
 }
 
 export const kosong = (): DataMentah => Object.fromEntries(KOLEKSI.map((k) => [k, {}])) as DataMentah;

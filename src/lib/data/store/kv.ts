@@ -1,4 +1,4 @@
-import { KOLEKSI, kosong, type DataMentah, type DataStore, type KoleksiTulis, type Operasi } from './driver';
+import { KOLEKSI, kosong, RUANG_UNIK, type DataMentah, type DataStore, type KoleksiTulis, type Operasi } from './driver';
 
 /**
  * Bagian kecil dari klien `@upstash/redis` yang dipakai. Dipisah agar driver bisa
@@ -18,18 +18,28 @@ export interface Antrean {
 export interface KlienRedis {
   get(key: string): Promise<string | number | null>;
   set(key: string, value: string, opts?: { nx?: boolean; ex?: number }): Promise<string | null>;
+  incr(key: string): Promise<number>;
   del(...keys: string[]): Promise<number>;
   hget(key: string, field: string): Promise<string | null>;
+  hsetnx(key: string, field: string, value: string): Promise<number>;
+  hdel(key: string, ...fields: string[]): Promise<number>;
   multi(): Antrean;
 }
 
-const AWALAN = 'phm:v1';
-const K = {
-  rev: `${AWALAN}:rev`,
-  seed: `${AWALAN}:seed:version`,
-  koleksi: (k: KoleksiTulis) => `${AWALAN}:k:${k}`,
-  kunci: (n: string) => `${AWALAN}:lock:${n}`,
-};
+/** Prefiks bawaan data sungguhan. Uji otomatis memakai `phm:test:…` (lihat `prefiksKv`). */
+export const AWALAN_BAWAAN = 'phm:v1';
+
+/** Semua key yang dipakai driver, diturunkan dari satu prefiks. */
+export function kunciKv(awalan: string) {
+  return {
+    rev: `${awalan}:rev`,
+    seed: `${awalan}:seed:version`,
+    koleksi: (k: KoleksiTulis) => `${awalan}:k:${k}`,
+    kunci: (n: string) => `${awalan}:lock:${n}`,
+    urut: (n: string) => `${awalan}:seq:${n}`,
+    unik: (r: string) => `${awalan}:uniq:${r}`,
+  };
+}
 
 /** Batas kasar isi satu transaksi agar aman terhadap batas ukuran permintaan Upstash. */
 const MAKS_BYTE = 700_000;
@@ -37,13 +47,21 @@ const MAKS_BYTE = 700_000;
 /** Driver Upstash Redis (REST). Satu hash per koleksi, satu field per entitas. */
 export class StoreKv implements DataStore {
   readonly jenis = 'kv' as const;
-  constructor(private r: KlienRedis) {}
+  private readonly K: ReturnType<typeof kunciKv>;
+
+  constructor(
+    private r: KlienRedis,
+    readonly awalan: string = AWALAN_BAWAAN,
+  ) {
+    this.K = kunciKv(awalan);
+  }
 
   async bacaRev() {
-    return Number((await this.r.get(K.rev)) ?? 0);
+    return Number((await this.r.get(this.K.rev)) ?? 0);
   }
 
   async bacaSemua() {
+    const K = this.K;
     const m = this.r.multi().get(K.rev);
     for (const k of KOLEKSI) m.hgetall(K.koleksi(k));
     const [rev, ...isi] = await m.exec<[string | number | null, ...unknown[]]>();
@@ -54,6 +72,7 @@ export class StoreKv implements DataStore {
 
   /** Dikelompokkan per koleksi; dipecah bila terlalu besar, revisi naik di potongan terakhir. */
   async tulis(ops: Operasi[]) {
+    const K = this.K;
     const potongan: Operasi[][] = [[]];
     let ukuran = 0;
     for (const o of ops) {
@@ -85,12 +104,14 @@ export class StoreKv implements DataStore {
   }
 
   async versiSeed() {
-    const v = await this.r.get(K.seed);
+    const v = await this.r.get(this.K.seed);
     return v === null ? null : String(v);
   }
 
   async isiUlang(data: DataMentah, versi: string) {
-    await this.r.del(...[...KOLEKSI, 'thumbs' as const].map(K.koleksi));
+    const K = this.K;
+    // Klaim unik milik entitas lama tidak boleh bertahan setelah reset.
+    await this.r.del(...[...KOLEKSI, 'thumbs' as const].map(K.koleksi), ...RUANG_UNIK.map(K.unik));
     const ops: Operasi[] = KOLEKSI.flatMap((k) => Object.entries(data[k]).map(([id, nilai]) => ({ koleksi: k, id, nilai })));
     const rev = await this.tulis(ops);
     await this.r.set(K.seed, versi);
@@ -98,15 +119,39 @@ export class StoreKv implements DataStore {
   }
 
   async kunci(nama: string, detik: number) {
-    return (await this.r.set(K.kunci(nama), String(Date.now()), { nx: true, ex: detik })) === 'OK';
+    return (await this.r.set(this.K.kunci(nama), String(Date.now()), { nx: true, ex: detik })) === 'OK';
   }
 
   async lepas(nama: string) {
-    await this.r.del(K.kunci(nama));
+    await this.r.del(this.K.kunci(nama));
   }
 
   async bacaThumb(id: string) {
-    return this.r.hget(K.koleksi('thumbs'), id);
+    return this.r.hget(this.K.koleksi('thumbs'), id);
+  }
+
+  /**
+   * Nomor urut lewat INCR, bukan `maks + 1` dari data yang dibaca (perintah §2.2).
+   * `mulai` hanya dipakai sekali per counter, lewat SET NX, agar nomor tidak
+   * bertabrakan dengan data seed yang sudah memakai nomor tertentu.
+   */
+  async nomorUrut(nama: string, mulai = 0) {
+    const k = this.K.urut(nama);
+    if (mulai > 0) await this.r.set(k, String(mulai), { nx: true });
+    return Number(await this.r.incr(k));
+  }
+
+  /** HSETNX: pemenang pertama memegang kunci. Mengembalikan pemegang lama bila sudah terisi. */
+  async klaimUnik(ruang: string, kunci: string, nilai: string) {
+    const k = this.K.unik(ruang);
+    if ((await this.r.hsetnx(k, kunci, nilai)) === 1) return null;
+    const lama = await this.r.hget(k, kunci);
+    // Pemegangnya ternyata dirinya sendiri (mis. permintaan diulang): bukan konflik.
+    return lama === nilai ? null : lama;
+  }
+
+  async lepasUnik(ruang: string, kunci: string) {
+    await this.r.hdel(this.K.unik(ruang), kunci);
   }
 }
 
@@ -124,9 +169,50 @@ export function keObjek(v: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, String(x)]));
 }
 
-/** URL/token dari integrasi Vercel (KV_*) atau Upstash langsung (UPSTASH_*). */
-export function kredensialKv(): { url: string; token: string } | null {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  return url && token ? { url, token } : null;
+/**
+ * Pasangan nama env yang dikenali, berurutan. Integrasi Upstash di Vercel
+ * Marketplace memakai salah satunya tergantung cara database dihubungkan, jadi
+ * keduanya diterima dan tidak perlu diseragamkan di dashboard.
+ */
+export const NAMA_ENV_KV = [
+  ['KV_REST_API_URL', 'KV_REST_API_TOKEN'],
+  ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+] as const;
+
+/**
+ * URL/token Upstash beserta **nama** env yang terpakai. Nama itu dilaporkan
+ * `/api/health/storage` untuk diagnosis; nilainya tidak pernah dikembalikan ke
+ * luar modul ini.
+ */
+export function kredensialKv(): { url: string; token: string; dari: string } | null {
+  for (const [namaUrl, namaToken] of NAMA_ENV_KV) {
+    const url = process.env[namaUrl];
+    const token = process.env[namaToken];
+    if (url && token) return { url, token, dari: `${namaUrl} + ${namaToken}` };
+  }
+  return null;
 }
+
+/** Nama env KV yang terisi separuh — penyebab salah konfigurasi yang paling sering. */
+export function kvSeparuh(): string[] {
+  return NAMA_ENV_KV.flatMap(([u, t]) => {
+    const adaU = Boolean(process.env[u]);
+    const adaT = Boolean(process.env[t]);
+    return adaU !== adaT ? [adaU ? `${u} ada tetapi ${t} kosong` : `${t} ada tetapi ${u} kosong`] : [];
+  });
+}
+
+/**
+ * Prefiks key. Uji dan simulasi multi-instance memakai `KV_PREFIX` agar tidak
+ * menyentuh data sungguhan — satu database Upstash dipakai bersama (paket Free),
+ * jadi pemisahan hanya lewat prefiks. Titik dua di ujung dibuang supaya
+ * `phm:test:` dan `phm:test` menghasilkan key yang sama bentuknya.
+ */
+export function prefiksKv(): string {
+  const p = (process.env.KV_PREFIX ?? '').trim().replace(/:+$/, '');
+  return p || AWALAN_BAWAAN;
+}
+
+/** Prefiks yang disediakan untuk data buangan: boleh dihapus `kv:reset`. */
+export const AWALAN_UJI = 'phm:test';
+export const prefiksUji = (p: string) => p === AWALAN_UJI || p.startsWith(`${AWALAN_UJI}:`);
