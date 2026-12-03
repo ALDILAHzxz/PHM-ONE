@@ -41,3 +41,4 @@ Thumbs.db
 /playwright-report/
 /screenshots/
 .next-*/
+/qa-audit-*/

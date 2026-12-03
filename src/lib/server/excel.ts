@@ -26,4 +26,14 @@ export async function buatExcel<T>(sheet: string, kolom: Kolom<T>[], baris: T[],
   });
 }
 
-export const namaAman = (s: string) => s.replace(/[^A-Za-z0-9-]+/g, '-').replace(/(^-|-$)/g, '');
+/**
+ * Nama berkas yang aman. Tanda hubung berulang dirapatkan dan ujungnya dibuang
+ * seluruhnya: pola lama hanya membuang satu tanda hubung di tiap ujung, sehingga
+ * masukan dengan tanda hubung berurutan masih menghasilkan nama seperti
+ * `-DPR-.xlsx`. Nama departemen yang nyata hasilnya tidak berubah.
+ */
+export const namaAman = (s: string) =>
+  s
+    .replace(/[^A-Za-z0-9-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');

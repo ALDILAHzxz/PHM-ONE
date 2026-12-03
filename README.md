@@ -57,9 +57,12 @@ Berikut adalah daftar akun dummy yang dapat digunakan untuk evaluasi & demonstra
 
 ## 📦 Menjalankan di Komputer Lokal
 
+Butuh **Node.js 22.12+, 24, atau 26**. Node 25 (dan versi ganjil lain) tidak
+didukung Vitest 5 / Vite 8.
+
 ```bash
-# Instal dependensi
-npm install
+# Instal dependensi sesuai lockfile (dianjurkan daripada `npm install`)
+npm ci
 
 # Jalankan server pengembangan (port 3000)
 npm run dev
@@ -71,19 +74,67 @@ npm run build
 npm start
 ```
 
-Buka [http://localhost:3000](http://localhost:3000) di browser Anda.
+Buka [http://localhost:3000](http://localhost:3000). Kredensial demo ada di
+bagian atas berkas ini.
+
+**Penyimpanan di lokal selalu driver memori**, walaupun `.env.local` memuat
+kredensial Upstash. Itu disengaja: hanya ada satu database Upstash dan dipakai
+production, jadi pekerjaan sehari-hari tidak menyentuhnya. Rinciannya di
+[`docs/setup-storage.md`](docs/setup-storage.md).
+
+### Gerbang mutu
+
+```bash
+npm run lint        # ESLint (flat config)
+npm run typecheck   # tsc --noEmit
+npm test            # unit test (Vitest)
+npm run test:e2e    # end-to-end (Playwright, memakai Edge bawaan Windows)
+```
+
+`npm run test:e2e` membuat build produksi sendiri dan menjalankan server di port
+3100. Jalankan `npm run build` lebih dulu bila belum pernah.
+
+Menguji terhadap Upstash sungguhan bersifat opsional dan memakai prefiks
+`phm:test:` yang dibersihkan sendiri:
+
+```bash
+KV_TEST=1 npm test
+```
+
+### Kalau ada yang tidak jalan
+
+| Gejala | Sebab dan penyelesaian |
+| --- | --- |
+| `npm test` gagal memuat seluruh berkas uji dengan "Vitest failed to find the runner" | Sudah ditangani `scripts/test.mjs`, yang menormalkan huruf drive Windows. Kalau masih terjadi, pastikan menjalankannya lewat `npm test`, bukan `npx vitest` langsung. |
+| `npm ci` menolak dengan `EUSAGE` / lockfile tidak sinkron | `git checkout -- package-lock.json` lalu ulangi. |
+| Peringatan `EBADENGINE` saat install | Versi Node tidak didukung. Pakai Node 24 LTS atau 26. |
+| Halaman memberi 500 sesudah deploy, log menyebut `GalatPenyimpanan` | Kredensial Upstash belum lengkap di environment itu. Lihat [`docs/setup-storage.md`](docs/setup-storage.md). |
+| Semua pengguna logout setiap deploy | `SESSION_SECRET` belum diset sebagai environment variable di Vercel. |
 
 ---
 
 ## ☁️ Panduan Deploy ke Vercel
 
-Proyek ini telah dikonversi secara penuh ke Next.js sehingga dapat di-deploy ke Vercel dalam 1 langkah mudah:
-
 1. Buka [https://vercel.com/new](https://vercel.com/new)
-2. Hubungkan repository GitHub Anda: `https://github.com/ALDILAHzxz/PHM-ONE`
-3. Pilih framework **Next.js** (terdeteksi otomatis).
-4. Klik **Deploy**.
-5. Aplikasi akan aktif secara online dalam ~1 menit tanpa memerlukan setup server PHP, Apache, atau database eksternal!
+2. Hubungkan repository: `https://github.com/ALDILAHzxz/PHM-ONE`
+3. Framework **Next.js** terdeteksi otomatis.
+4. **Sebelum deploy, siapkan environment variable berikut** —
+   langkah lengkapnya di [`docs/setup-storage.md`](docs/setup-storage.md):
+
+   | Variabel | Guna |
+   | --- | --- |
+   | `KV_REST_API_URL` + `KV_REST_API_TOKEN` | Penyimpanan Upstash Redis. **Wajib** di Production dan Preview; tanpa ini aplikasi gagal dengan pesan jelas, bukan jatuh diam-diam ke memori. |
+   | `SESSION_SECRET` | Kunci penanda tangan cookie sesi, minimal 32 karakter acak dan **tetap**. Bila tidak diset, nilainya dibuat acak setiap build sehingga semua pengguna logout setiap deploy. |
+   | `DEMO_MODE` | `true` menyalakan banner demo dan kredensial demo. |
+
+5. Klik **Deploy**, lalu buka `/api/health/storage` untuk memastikan jawabannya
+   `{"driver":"kv","ok":true}`.
+
+> Koreksi dokumen: versi sebelumnya berkas ini menyatakan deploy tidak
+> memerlukan database eksternal. Itu sudah tidak benar. Tanpa Upstash, setiap
+> *instance* Vercel menyimpan datanya sendiri di memori, sehingga akun dan
+> laporan yang baru dibuat tampak hilang. Latar belakangnya di
+> [`docs/storage-audit.md`](docs/storage-audit.md).
 
 ---
 

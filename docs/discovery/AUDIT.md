@@ -328,29 +328,76 @@ sepadan: `db()` memberi akses **seluruh** snapshot tanpa filter. Jadi aturan
 kerasnya harus diterjemahkan: **tool asisten tidak boleh memanggil `db()`
 langsung**, selalu lewat repository yang menerima `user`.
 
-### 8.7 `npm run lint` tidak berfungsi
+### 8.7 `npm run lint` tidak berfungsi — **sudah diperbaiki**
 
-ESLint belum dikonfigurasi dan `next lint` sudah deprecated; perintahnya berhenti
-meminta input interaktif. Gerbang mutu yang nyata: `npm run typecheck`,
-`npm test`, `npm run build`. Disebut di sini supaya §A11.7 ("jalankan build, lint,
-dan tes") tidak dilaporkan seolah lint lulus.
+Saat audit ditulis: ESLint belum pernah dikonfigurasi dan `next lint` sudah
+deprecated, sehingga perintahnya berhenti meminta input interaktif.
 
-### 8.8 Catatan menjalankan tes di Windows
+**Sudah dibereskan.** ESLint 9 dengan flat config (`eslint.config.mjs`), memakai
+`eslint-config-next` lewat `FlatCompat`, dan skripnya menjadi `eslint .`. ESLint
+dipatok `^9` karena `eslint-config-next@15.1.7` hanya mendukung
+`^7 || ^8 || ^9`; ESLint 10 akan bentrok peer-dependency.
 
-`npm test` harus dijalankan dari path berhuruf drive **besar**
-(`C:\xampp\htdocs\PHM-ONE`). Dari `c:` huruf kecil, `vitest` memuat dirinya dua
-kali dan 11 berkas uji gagal sebelum satu tes pun jalan. Rinciannya di
-[`storage-audit.md`](../storage-audit.md) §10.1.
+Hasil lint pertama hanya menemukan **tiga** temuan, dan ketiganya pada kode yang
+ditambahkan pekerjaan ini sendiri — codebase lamanya bersih. Semuanya sudah
+diperbaiki dan `npm run lint` sekarang keluar dengan kode 0.
 
-## 9. Keadaan gerbang mutu saat audit
+`src/legacy/`, `src/app/(legacy)/`, dan `legacy-laravel/` dikecualikan: dua yang
+pertama ada di belakang feature flag yang mati, yang ketiga arsip PHP yang tidak
+boleh disentuh.
+
+### 8.8 Tes gagal dari path berhuruf drive kecil — **sudah diperbaiki**
+
+Saat audit ditulis: `npm test` hanya jalan dari path berhuruf drive besar. Dari
+`c:` huruf kecil, `vitest` memuat dirinya dua kali dan 11 berkas uji gagal
+sebelum satu tes pun jalan, dengan pesan yang menyesatkan ("Vitest failed to
+find the runner"). Rinciannya di [`storage-audit.md`](../storage-audit.md) §10.1.
+
+**Sudah dibereskan.** `npm test` kini melewati `scripts/test.mjs`, yang
+menormalkan huruf drive menjadi besar lalu menjalankan vitest dengan direktori
+kerja itu. Terverifikasi lulus dari huruf kecil maupun besar, dengan argumen
+tambahan, dan dengan `KV_TEST=1`. Di Linux dan macOS tidak berefek karena tidak
+ada huruf drive — termasuk di CI.
+
+Mengatur `root` di `vitest.config.mts` saja **tidak cukup** dan sudah dicoba:
+resolusi paket `vitest` mengikuti direktori kerja proses, bukan `root` Vite.
+
+### 8.9 Kerentanan dependensi — **sudah diperbaiki**
+
+`npm audit` sebelumnya melaporkan 4 kerentanan (3 sedang, 1 tinggi):
+
+- **postcss 8.4.31** (tinggi) di dalam `node_modules/next/`. Diselesaikan dengan
+  `overrides: { "postcss": "$postcss" }` plus menaikkan dependensi langsungnya,
+  sehingga salinan bersarang memakai versi yang sama dengan akar.
+- **uuid 8.3.2** (sedang) lewat `exceljs`, advisory GHSA-w5hq-g745-h8pq.
+  Diselesaikan dengan `overrides: { "uuid": "^11.1.1" }`.
+
+Catatan kejujuran soal uuid: `exceljs` hanya memakai `uuid.v4()`, sedangkan
+advisory itu mengenai v3/v5/v6 saat argumen `buf` diberikan — jadi praktis tidak
+tereksploitasi di sini. Memaksa mayor baru tetap berisiko memecah ekspor Excel,
+karena itu ditambahkan `tests/unit/excel.test.ts` yang **benar-benar membuat
+berkas xlsx** dan memeriksa tanda tangan zip-nya, bukan sekadar memeriksa tipe.
+
+Tes itu sekaligus mengungkap cacat laten di `namaAman()`: ia hanya membuang satu
+tanda hubung di tiap ujung, sehingga masukan bertanda hubung berulang bisa
+menghasilkan nama seperti `-DPR-.xlsx`. Sudah diperbaiki; nama departemen nyata
+hasilnya tidak berubah.
+
+`npm audit` sekarang: **0 kerentanan**.
+
+## 9. Keadaan gerbang mutu
+
+Setelah perbaikan §8.7–§8.9, seluruh gerbang hijau:
 
 | Perintah | Hasil |
 | --- | --- |
+| `npm run lint` | **Lulus** (sebelumnya tidak berfungsi sama sekali) |
 | `npm run typecheck` | Lulus |
-| `npm test` | **267 lulus, 1 dilewati** (11 berkas) |
-| `KV_TEST=1 npm test` | 278 lulus (termasuk 11 uji terhadap Upstash sungguhan) |
-| `npm run build` | Lulus, 31 rute |
-| `npm run lint` | Tidak berfungsi (§8.7) |
+| `npm test` | **328 lulus, 1 dilewati** (13 berkas) |
+| `KV_TEST=1 npm test` | Lulus, termasuk uji terhadap Upstash sungguhan |
+| `npm run test:e2e` | Lulus (Playwright, memakai Edge bawaan Windows) |
+| `npm run build` | Lulus |
+| `npm audit` | **0 kerentanan** |
 
 ## 10. Yang tidak saya lakukan
 

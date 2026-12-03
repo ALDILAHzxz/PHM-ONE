@@ -15,7 +15,7 @@ import { analisis } from '@/lib/analysis';
 import { statDashboard } from '@/lib/data/repositories/dashboard';
 import { daftarJarwo } from '@/lib/data/repositories/jarwo';
 import { sumberMpr } from '@/lib/data/repositories/mpr';
-import { saring, urutkan, hariIni, keBaris } from '@/lib/data/repositories/reports';
+import { saring, urutkan } from '@/lib/data/repositories/reports';
 import { Instans, seedDb } from '@/lib/data/store';
 import { StoreMemory } from '@/lib/data/store/memory';
 import { kpiDuaBulan, perKunci, terbaikUser, tervalidasi } from '@/lib/mpr';

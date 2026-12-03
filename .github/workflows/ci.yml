@@ -25,6 +25,11 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
+      # Sebelumnya `next lint` deprecated dan ESLint belum dikonfigurasi, jadi
+      # lint tidak pernah benar-benar jalan. Sekarang jadi gerbang sungguhan.
+      - name: Run ESLint
+        run: npm run lint
+
       - name: Run TypeScript Typecheck
         run: npx tsc --noEmit
 
