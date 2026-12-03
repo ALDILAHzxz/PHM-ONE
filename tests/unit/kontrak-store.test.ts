@@ -13,6 +13,7 @@
  * prefiks data sungguhan (`phm:v1:`).
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { kosong, type DataStore } from '@/lib/data/store/driver';
 import { AWALAN_UJI, prefiksUji, StoreKv, type KlienRedis } from '@/lib/data/store/kv';
@@ -23,9 +24,30 @@ import { RedisPalsu } from './redis-palsu';
 
 // --- Pemilihan driver ------------------------------------------------------------
 
+/**
+ * Vitest tidak memuat `.env.local` ke `process.env`, jadi kredensial dibaca
+ * sendiri — **hanya kunci KV**. Sengaja tidak memuat seluruh berkas: `DEMO_MODE`
+ * dan kawan-kawannya mengubah hasil `seedDb()` dan bisa menggagalkan uji lain.
+ */
+function dariEnvLocal(nama: string[]): Record<string, string> {
+  const keluar: Record<string, string> = {};
+  try {
+    const isi = readFileSync('.env.local', 'utf8');
+    for (const baris of isi.split('\n')) {
+      const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(baris);
+      if (m && nama.includes(m[1])) keluar[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+    }
+  } catch {
+    /* tidak ada .env.local: biarkan kosong */
+  }
+  return keluar;
+}
+
 const kredensial = () => {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  const lokal = dariEnvLocal(['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']);
+  const ambil = (k: string) => process.env[k] || lokal[k];
+  const url = ambil('KV_REST_API_URL') || ambil('UPSTASH_REDIS_REST_URL');
+  const token = ambil('KV_REST_API_TOKEN') || ambil('UPSTASH_REDIS_REST_TOKEN');
   return url && token ? { url, token } : null;
 };
 
