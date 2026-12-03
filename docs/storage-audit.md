@@ -303,25 +303,47 @@ Sesuai aturan kerja butir 7, ini dilaporkan sebelum kode diubah.
 | Perintah | Hasil |
 | --- | --- |
 | `npm run typecheck` | **Lulus**, tanpa galat. |
-| `npm run test` (`vitest run`) | **Tidak bisa berjalan.** 10 berkas uji gagal dimuat sebelum satu tes pun jalan. |
+| `npm run build` | **Lulus.** |
+| `npm test` (`vitest run`) | **Lulus** — bila dijalankan dari path berhuruf drive besar (lihat di bawah). |
+| `npm run lint` | **Tidak berfungsi**, sejak sebelum pekerjaan ini. ESLint belum dikonfigurasi di proyek dan `next lint` sudah deprecated; perintahnya berhenti meminta input interaktif. Gerbang mutu yang nyata adalah typecheck, build, dan `npm test`. |
 
-Kegagalan tes itu **bukan** dari kode aplikasi. Berkas uji minimal
-(`expect(1 + 1).toBe(2)`) juga gagal, dengan
-`TypeError: Cannot read properties of undefined (reading 'config')`. Penyebabnya
-versi Node: mesin ini memakai **Node v25.2.1**, sementara Vite 8 / Vitest 5.1.2
-menuntut `^22.12.0 || ^24.0.0 || >=26.0.0` (npm memperingatkannya sebagai
-`EBADENGINE`). Node 25 adalah rilis bernomor ganjil dan tidak didukung.
+### 10.1 Koreksi: kenapa vitest sempat tidak bisa jalan
 
-Bahwa ini regresi lingkungan dan bukan regresi kode terbukti dari
-`qa-audit-2026-12-01/unit-lokal.json` (1 Desember 2026): **179 tes lulus, 13
-suite, 0 gagal**.
+Audit versi pertama menyimpulkan penyebabnya **versi Node** — bahwa Node v25.2.1
+di luar daftar engine Vite 8 / Vitest 5 (`^22.12.0 || ^24.0.0 || >=26.0.0`).
+**Kesimpulan itu salah.** Setelah Node dinaikkan ke v26.12.1, galatnya persis
+sama:
 
-> **Ini memblokir aturan kerja butir 8** ("jalankan lint, typecheck, dan test
-> sebelum menyatakan satu fase selesai"). Perlu Node 24 LTS (atau 22.12+)
-> dipasang sebelum Fase 2 bisa dinyatakan lulus. Saya tidak memasang runtime
-> tanpa izin Anda. CI (`.github/workflows`) memakai Node 20 dan **tidak**
-> menjalankan unit test sama sekali — hanya `tsc --noEmit` dan `next build`;
-> menambahkan `npm test` ke CI ada baiknya, tapi di luar lingkup perintah ini.
+```
+TypeError: Cannot read properties of undefined (reading 'config')
+Error: Vitest failed to find the runner.
+```
+
+Penyebab sebenarnya: **kapitalisasi huruf drive pada direktori kerja.**
+
+| Direktori kerja | `npm test` |
+| --- | --- |
+| `c:\xampp\htdocs\PHM-ONE` (huruf kecil) | gagal, 11 berkas tidak termuat |
+| `C:\xampp\htdocs\PHM-ONE` (huruf besar) | **267 lulus, 1 dilewati** |
+
+Node dan Vite memperlakukan `file:///c:/…` dan `file:///C:/…` sebagai dua URL
+modul berbeda, sehingga paket `vitest` dimuat **dua kali**: satu salinan dipakai
+worker untuk memasang runner, satu lagi diimpor berkas uji. Berkas uji lalu
+melihat state yang belum terisi — karena itu "failed to find the runner".
+
+Yang membuktikan ini bukan soal konfigurasi proyek: berkas uji sepele
+(`expect(1 + 1).toBe(2)`) dengan config minimal **tanpa alias apa pun** juga
+gagal dari path huruf kecil, dan lulus dari path huruf besar.
+
+Peringatan `EBADENGINE` dari npm memang nyata dan ikut membuat diagnosis pertama
+terdengar masuk akal, tetapi ia bukan penyebabnya. Node v26.12.1 sekarang
+terpasang dan memenuhi daftar engine, jadi peringatan itu hilang — tetapi itu
+rapi-rapi saja, bukan perbaikannya.
+
+**Cara menjalankan tes:** pakai `C:` huruf besar. Dari PowerShell dan dari
+Explorer memang sudah begitu; beberapa shell POSIX di Windows memulai di `c:`
+huruf kecil, dan di situlah masalahnya muncul. CI tidak terkena karena Linux
+tidak punya huruf drive.
 
 ## 11. Catatan keamanan
 
