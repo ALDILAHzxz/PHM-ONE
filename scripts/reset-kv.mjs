@@ -38,13 +38,11 @@ if (!prefiksBuangan(prefiks)) {
   console.warn(`PERINGATAN: menghapus DATA SUNGGUHAN pada "${pola}". ${PERINGATAN_SATU_DB}`);
 }
 
-let total = 0;
-for await (const kunci of k.telusuri(pola)) {
-  // DEL beberapa key sekaligus, tetapi dibatasi agar permintaannya tidak raksasa.
-  for (let i = 0; i < kunci.length; i += 100) {
-    const potong = kunci.slice(i, i + 100);
-    total += Number(await k.jalan('DEL', ...potong)) || 0;
-  }
-}
+const total = await k.hapusSemua(pola);
+const sisa = await k.kumpulkan(pola);
 
 console.log(total ? `Terhapus ${total} key pada "${pola}".` : `Tidak ada key yang cocok "${pola}". Tidak ada yang diubah.`);
+if (sisa.length) {
+  console.error(`Masih ada ${sisa.length} key pada "${pola}" setelah beberapa lintasan. Jalankan ulang perintah ini.`);
+  process.exit(1);
+}

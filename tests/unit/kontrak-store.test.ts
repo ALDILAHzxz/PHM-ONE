@@ -105,25 +105,42 @@ function storeKvAsli(nama: string): StoreKv {
   const awalan = `${AWALAN_PROSES}:${nama}`;
   expect(prefiksUji(awalan)).toBe(true); // penjaga: jangan pernah keluar dari phm:test:
   const r = klienAsli(k);
-  bersihkan.push(async () => {
-    let kursor = '0';
-    do {
-      const [berikut, kunci] = (await (
+
+  const scan = async (kursor: string) =>
+    (
+      await (
         await fetch(k.url, {
           method: 'POST',
           headers: { authorization: `Bearer ${k.token}`, 'content-type': 'application/json' },
           body: JSON.stringify(['SCAN', kursor, 'MATCH', `${awalan}:*`, 'COUNT', '200']),
         })
-      ).json()).result as [string, string[]];
-      kursor = String(berikut);
-      if (kunci?.length) await r.del(...kunci);
-    } while (kursor !== '0');
+      ).json()
+    ).result as [string, string[]];
+
+  bersihkan.push(async () => {
+    // Kumpulkan dulu, hapus kemudian: menghapus selagi SCAN berjalan bisa
+    // membuat kursor melewati key lain sehingga ada sisa yang lolos. Diulang
+    // sampai satu lintasan bersih.
+    for (let lintasan = 0; lintasan < 5; lintasan++) {
+      const kunci = new Set<string>();
+      let kursor = '0';
+      do {
+        const [berikut, ketemu] = await scan(kursor);
+        kursor = String(berikut);
+        for (const x of ketemu ?? []) kunci.add(x);
+      } while (kursor !== '0');
+      if (!kunci.size) return;
+      await r.del(...kunci);
+    }
   });
   return new StoreKv(r, awalan);
 }
 
 afterAll(async () => {
-  for (const f of bersihkan) await f();
+  // Satu pembersihan yang gagal tidak boleh membatalkan sisanya.
+  const galat: unknown[] = [];
+  for (const f of bersihkan) await f().catch((e) => galat.push(e));
+  if (galat.length) throw new Error(`${galat.length} pembersihan gagal: ${galat.map(String).join('; ')}`);
 });
 
 type Buat = (nama: string) => DataStore;

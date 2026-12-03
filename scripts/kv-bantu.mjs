@@ -61,6 +61,34 @@ export function klien({ url, token }) {
         if (kunci?.length) yield kunci;
       } while (kursor !== '0');
     },
+
+    /** Semua key yang cocok, dikumpulkan lebih dulu (tanpa menghapus apa pun). */
+    async kumpulkan(pola) {
+      const semua = new Set();
+      let kursor = '0';
+      do {
+        const [berikut, kunci] = await jalan('SCAN', kursor, 'MATCH', pola, 'COUNT', '200');
+        kursor = String(berikut);
+        for (const k of kunci ?? []) semua.add(k);
+      } while (kursor !== '0');
+      return [...semua];
+    },
+
+    /**
+     * Hapus semua key yang cocok. Mengumpulkan dulu lalu menghapus, **tidak**
+     * menghapus selagi SCAN berjalan: mengubah keyspace di tengah iterasi bisa
+     * membuat kursor melewati key lain, sehingga ada sisa yang lolos. Diulang
+     * sampai satu lintasan tidak menemukan apa pun lagi.
+     */
+    async hapusSemua(pola, maksLintasan = 5) {
+      let total = 0;
+      for (let i = 0; i < maksLintasan; i++) {
+        const kunci = await this.kumpulkan(pola);
+        if (!kunci.length) break;
+        for (let j = 0; j < kunci.length; j += 100) total += Number(await jalan('DEL', ...kunci.slice(j, j + 100))) || 0;
+      }
+      return total;
+    },
   };
 }
 
