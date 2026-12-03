@@ -282,6 +282,26 @@ Tambahan yang tidak ada di §A5 tapi ada di kode dan harus dihormati:
   diberikan Admin. Ikuti kode.
 - `validation.view` khusus KADEPT dan PIMPINAN.
 
+### 8.3.1 Dua repository yang **tidak** menyaring per baris
+
+Ditemukan saat mengerjakan Fase 1; penting untuk desain otorisasi Fase 2, karena
+tidak semua repository berperilaku seperti `saring()`.
+
+| Fungsi | Perilaku sebenarnya |
+| --- | --- |
+| `sumberMpr(user, f)` | Menyaring **per departemen** lewat `cocokMpr`, **bukan** `dalamLingkup`. Untuk role sempit, `deptMpr` mengunci ke departemen pengguna, lalu seluruh laporan departemen itu masuk agregat. Jadi KARYAWAN melihat agregat MPR **departemennya**, bukan hanya laporannya sendiri. |
+| `daftarPo(u, f, …)` | **Tidak menyaring baris sama sekali.** Semua PO dikembalikan; `u` hanya dipakai menutup detail DPR tertaut yang di luar lingkup. Pintunya adalah izin `po.view` di tingkat halaman. |
+
+Keduanya **konsisten dengan layar yang sudah ada**: `/mpr` ada di menu dasar
+untuk semua role tanpa penjaga rute, dan `/purchasing` dijaga `po.view`. Jadi
+asisten harus meniru itu, bukan memperketatnya — kalau diperketat, angka MPR di
+asisten akan berbeda dari halaman MPR untuk pengguna yang sama.
+
+Implikasi untuk Fase 2: pintu `get_monthly_report` dan `get_top_performers`
+adalah `analysis.view` (yang menolak KARYAWAN), **bukan** penyaringan baris; dan
+pintu `get_po_summary` adalah `po.view`. Ini ditulis di sini supaya tidak
+disalahpahami sebagai kebocoran saat tes otorisasi dibaca orang lain.
+
 ### 8.4 "Domain departemennya saja (Produksi/PPIC/QC)" belum punya padanan
 
 §A5 membatasi data gaya Jarwo per departemen Leader/Kadept. Di codebase tidak ada
