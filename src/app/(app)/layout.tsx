@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { Bheesa } from '@/components/asisten/Bheesa';
+import { BheesaProvider } from '@/components/asisten/konteks';
 import { Shell } from '@/components/layout/Shell';
 import { ToastProvider } from '@/components/ui/Toast';
 import { Tour } from '@/components/ui/Tour';
@@ -19,16 +21,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const klaim = await klaimSesi();
   return (
     <ToastProvider>
-      <Shell
-        user={user}
-        departemen={namaDepartemen(user.departmentId)}
-        demo={isDemoMode()}
-        peringatanPenyimpanan={user.role === 'ADMIN' && penyimpananBersamaHilang()}
-        ingat={klaim?.ingat ?? false}
-        ringkasan={{ notifikasi: jumlahBelumDibaca(user), validasi: jumlahAntrean(user) }}
-      >
-        {children}
-      </Shell>
+      <BheesaProvider user={user}>
+        <Shell
+          user={user}
+          departemen={namaDepartemen(user.departmentId)}
+          demo={isDemoMode()}
+          peringatanPenyimpanan={user.role === 'ADMIN' && penyimpananBersamaHilang()}
+          ingat={klaim?.ingat ?? false}
+          ringkasan={{ notifikasi: jumlahBelumDibaca(user), validasi: jumlahAntrean(user) }}
+        >
+          {children}
+        </Shell>
+        {/* Satu kali untuk seluruh grup: panel tetap terbuka saat pindah halaman. */}
+        <Bheesa user={user} demo={isDemoMode()} />
+      </BheesaProvider>
       <Tour role={user.role} userId={user.id} mulaiOtomatis={user.onboardingCompletedAt === null && !wajibGantiSandi(user)} />
     </ToastProvider>
   );

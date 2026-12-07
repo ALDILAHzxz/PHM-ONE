@@ -1,5 +1,5 @@
 import {
-  BarChart3, CalendarRange, CirclePlus, ClipboardList, FileText, LayoutDashboard, LifeBuoy, Radio, Settings, ShieldCheck, UserCheck,
+  BarChart3, Bot, CalendarRange, CirclePlus, ClipboardList, FileText, LayoutDashboard, LifeBuoy, Radio, Settings, ShieldCheck, UserCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { can } from '@/lib/auth/permissions';
@@ -23,6 +23,9 @@ export function menuUntuk(u: SessionUser): ItemMenu[] {
     { key: 'mpr', label: 'MPR', href: '/mpr', icon: CalendarRange },
     { key: 'reports', label: 'Problem Report', pendek: 'Problem', href: '/reports', icon: ClipboardList },
     { key: 'jarwo', label: 'Laporan Jarwo', pendek: 'Jarwo', href: '/jarwo', icon: Radio },
+    // Bheesa terbuka untuk semua role: penyaringan terjadi per domain dan per
+    // baris di dalam jawabannya, bukan dengan menyembunyikan menunya.
+    { key: 'bheesa', label: 'Bheesa', pendek: 'Bheesa', href: '/bheesa', icon: Bot },
   ];
   if (can(u, 'report.create')) m.push({ key: 'new', label: 'New Problem', pendek: 'New', href: '/reports/new', icon: CirclePlus });
   if (can(u, 'myproblem.view')) m.push({ key: 'my', label: 'My Problem', href: '/my-problem', icon: UserCheck });

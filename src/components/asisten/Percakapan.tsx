@@ -1,0 +1,160 @@
+'use client';
+
+/**
+ * Utas percakapan: sambutan, gelembung pertanyaan, jawaban terstruktur, dan
+ * kondisi memuat / galat / luring.
+ *
+ * Jawaban baru diumumkan lewat `aria-live="polite"` supaya pengguna pembaca
+ * layar tahu ada isi baru tanpa harus menjelajah ulang.
+ */
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { LoaderCircle, WifiOff } from 'lucide-react';
+import { AvatarBheesa } from './AvatarBheesa';
+import { fmtJam } from '@/lib/format';
+import { CONTOH_DOMAIN } from '@/lib/asisten/niat/parse';
+import { domainTersedia, LABEL_DOMAIN } from '@/lib/asisten/kebijakan';
+import type { Putaran } from '@/lib/asisten/jawaban';
+import type { SessionUser } from '@/lib/types';
+import { Chip, DaftarBlok } from './Balok';
+
+const TAHAP = ['Memahami pertanyaan…', 'Memeriksa izin akses…', 'Membaca data Proto…', 'Menghitung…', 'Menyusun jawaban…'];
+
+export function Percakapan({
+  user,
+  utas,
+  sibuk,
+  galat,
+  luring,
+  onChip,
+  ringkas,
+}: {
+  user: SessionUser;
+  utas: Putaran[];
+  sibuk: boolean;
+  galat: string | null;
+  luring: boolean;
+  onChip: (teks: string) => void;
+  /** Panel sempit: sambutan ditulis lebih pendek. */
+  ringkas?: boolean;
+}) {
+  const bawah = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    bawah.current?.scrollIntoView({ block: 'end' });
+  }, [utas.length, sibuk]);
+
+  const tersedia = domainTersedia(user);
+
+  return (
+    <div className="space-y-4">
+      {luring && (
+        <p className="flex items-center gap-2 rounded-kontrol border border-status-overdue bg-status-overdue-soft px-3 py-2 text-meta font-semibold text-status-overdue-strong">
+          <WifiOff className="size-4 shrink-0" aria-hidden />
+          Anda sedang offline. Bheesa membaca data dari server, jadi pertanyaan belum bisa dikirim.
+        </p>
+      )}
+
+      {utas.length === 0 && <Sambutan user={user} tersedia={tersedia} onChip={onChip} ringkas={ringkas} />}
+
+      {utas.map((p) => (
+        <article key={p.id} className="space-y-2">
+          <p className="ml-auto w-fit max-w-[85%] rounded-kartu rounded-br-sm bg-primary-solid px-3 py-2 text-body text-primary-foreground">
+            {p.tanya}
+          </p>
+          {p.jawaban && (
+            <div className="space-y-2">
+              <p className="flex items-center gap-1.5 text-th text-muted-foreground">
+                <AvatarBheesa className="size-5 text-primary" />
+                Bheesa · {fmtJam(p.jawaban.dibuatPada)} WIB
+              </p>
+              <DaftarBlok blok={p.jawaban.blok} onChip={onChip} />
+            </div>
+          )}
+        </article>
+      ))}
+
+      {sibuk && <Memuat />}
+
+      {galat && (
+        <p role="alert" className="rounded-kontrol border border-status-overdue bg-status-overdue-soft px-3 py-2 text-meta font-semibold text-status-overdue-strong">
+          {galat}
+        </p>
+      )}
+
+      <div ref={bawah} aria-hidden />
+      <div aria-live="polite" className="sr-only">
+        {sibuk ? 'Bheesa sedang menyiapkan jawaban.' : utas.at(-1)?.jawaban ? 'Jawaban Bheesa sudah siap.' : ''}
+      </div>
+    </div>
+  );
+}
+
+function Memuat() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => (x + 1) % TAHAP.length), 900);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div className="space-y-2">
+      <p className="flex items-center gap-2 text-meta text-muted-foreground">
+        <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden />
+        {TAHAP[i]}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {[0, 1, 2, 3].map((k) => (
+          <div key={k} className="kerangka h-20" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Sambutan({
+  user,
+  tersedia,
+  onChip,
+  ringkas,
+}: {
+  user: SessionUser;
+  tersedia: ReturnType<typeof domainTersedia>;
+  onChip: (teks: string) => void;
+  ringkas?: boolean;
+}) {
+  const nama = user.name.split(' ')[0];
+  return (
+    <div className="rounded-kartu border border-border bg-card p-4 shadow-kartu">
+      <p className="flex items-center gap-2 text-h3 font-semibold">
+        <span className="inline-flex size-9 items-center justify-center rounded-pil bg-accent text-primary">
+          <AvatarBheesa className="size-6" />
+        </span>
+        Halo, {nama}.
+      </p>
+      <p className="mt-1.5 text-body">
+        Saya Bheesa. Saya bisa merangkum {tersedia.map((d) => LABEL_DOMAIN[d]).join(', ')} sesuai akses Anda. Saya hanya membaca —
+        tidak mengubah DPR, tidak memetakan laporan Jarwo, dan tidak mengirim apa pun.
+      </p>
+      {!ringkas && (
+        <p className="mt-1.5 text-meta text-muted-foreground">
+          Setiap jawaban menyertakan periode yang dipakai, lingkup data Anda, sumbernya, waktu pengambilan, dan definisi metriknya.
+        </p>
+      )}
+      <ul className="mt-3 flex flex-wrap gap-1.5">
+        {tersedia.map((d) => (
+          <li key={d}>
+            <Chip onClick={() => onChip(CONTOH_DOMAIN[d])}>{CONTOH_DOMAIN[d]}</Chip>
+          </li>
+        ))}
+        <li>
+          <Chip onClick={() => onChip('/bantuan')}>Apa saja yang bisa ditanyakan?</Chip>
+        </li>
+      </ul>
+      <p className="mt-3 text-th text-muted-foreground">
+        Butuh penjelasan fitur lain?{' '}
+        <Link href="/bantuan" className="font-semibold text-primary underline underline-offset-2">
+          Bantuan &amp; Tur
+        </Link>
+      </p>
+    </div>
+  );
+}

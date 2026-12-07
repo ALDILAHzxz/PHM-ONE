@@ -1,409 +1,101 @@
-# AUDIT — Asisten Analitik PHM One Proto
-
-Fase 0 dari `SPEC_ASISTEN_ANALITIK_PHM_FINAL.md` §A10. **Tidak ada kode aplikasi
-yang diubah.** Tanggal: 3 Desember 2026. Branch: `feat/asisten-analitik`.
-
-> **Temuan nomor nol: berkas spesifikasinya tidak ada di repo.**
-> `docs/SPEC_ASISTEN_ANALITIK_PHM_FINAL.md` tidak ada — isinya dikirim lewat chat.
-> Saya **tidak** menyalin ulang isinya ke repo dengan tangan: itu dokumen normatif,
-> dan salinan hasil pengetikan ulang berisiko berbeda halus dari aslinya, yang
-> justru berbahaya untuk dokumen yang menjadi sumber kebenaran. Simpan berkas
-> aslinya sendiri ke `docs/SPEC_ASISTEN_ANALITIK_PHM_FINAL.md`. Semua rujukan
-> §A… dan §B… di dokumen ini menunjuk ke berkas itu.
-
----
-
-## 1. Stack dan router
-
-| Hal | Kenyataan |
-| --- | --- |
-| Framework | Next.js **15.1.7**, App Router, React 19 |
-| Bahasa | TypeScript 5.7, `strict: true`, alias `@/*` → `src/*` |
-| Styling | Tailwind 3.4 + token CSS kustom di `src/app/globals.css` |
-| Ikon | `lucide-react` |
-| Validasi | **Zod 4** (dipakai klien *dan* server) |
-| Uji | Vitest 5 (unit), Playwright (e2e) |
-| Penyimpanan | Upstash Redis via `DataStore` (lihat §4) |
-| Runtime | Node; di-deploy ke Vercel (`phmoneproto`) |
-
-**Tidak ada database SQL dan tidak ada ORM.** Aturan §A6 "tanpa SQL bebas" jadi
-otomatis terpenuhi — tidak ada jalur SQL yang bisa dipakai model. Risiko yang
-sepadan di arsitektur ini adalah akses langsung ke snapshot `db()`, yang harus
-dicegah dengan cara lain (lihat §9.2).
-
-**Route group:**
-
-- `src/app/(app)/…` — aplikasi sebenarnya, 20 halaman, semua `requireUser()`.
-- `src/app/(legacy)/…` — modul manufaktur lama di belakang
-  `NEXT_PUBLIC_FEATURE_MANUFAKTUR=false`. **Jangan disentuh.**
-- `src/app/api/…` — 11 route handler.
-
-Rute `(app)` yang ada: `/dashboard`, `/mpr`, `/reports`, `/reports/[id]`,
-`/reports/[id]/edit`, `/reports/new`, `/my-problem`, `/validasi`, `/analysis`,
-`/jarwo`, `/purchasing/po`, `/purchasing/po/[id]`, `/purchasing/po/new`,
-`/notifikasi`, `/bantuan`, `/tidak-berwenang`, `/admin/{master,pengguna,audit,pengaturan}`.
-
-## 2. Autentikasi dan sesi
-
-- **Cookie bertanda tangan HMAC-SHA256**, nama `phm_sesi`
-  ([`src/lib/auth/token.ts`](../../src/lib/auth/token.ts)). Klaim: `uid`, `role`,
-  `canManagePo`, `mcp`, `ver`, `ingat`, `exp`, `seen`. Tidak ada sesi di store.
-- `getUser()` ([`session.ts`](../../src/lib/auth/session.ts)) memverifikasi ulang
-  klaim terhadap data terbaru: pengguna harus ada, tidak `INACTIVE`, dan
-  `credentials.sessionVersion` harus cocok. Dibungkus `cache()` React, jadi satu
-  kali per permintaan.
-- `requireUser(aksi?, sumber?)` dipakai setiap halaman: sesi → penjaga rute →
-  izin tambahan.
-- Tiga lapis penjagaan: `middleware.ts` (prefix rute) → halaman
-  (`requireUser`) → aksi tulis (`assertCan`).
-
-**Untuk asisten:** `getUser()` adalah satu-satunya sumber identitas yang sah.
-Role dan departemen **tidak boleh** diambil dari isi percakapan atau parameter
-tool — §A5 terpenuhi secara alami bila tool memanggil `getUser()` sendiri.
-
-## 3. Role dan otorisasi
-
-Lima role: `KARYAWAN`, `LEADER`, `KADEPT`, `PIMPINAN`, `ADMIN`
-([`src/lib/types.ts`](../../src/lib/types.ts)).
-
-**[`src/lib/auth/permissions.ts`](../../src/lib/auth/permissions.ts) adalah satu-satunya
-tempat keputusan boleh/tidak.** 22 aksi ber-enum, fungsi murni, dengan dua
-fungsi kunci:
-
-```ts
-isLintasDepartemen(u)        // PIMPINAN atau ADMIN → lihat semua
-dalamLingkup(u, report)      // otorisasi tingkat BARIS
-```
-
-`dalamLingkup()`:
-
-| Role | Lingkup nyata di kode |
-| --- | --- |
-| KARYAWAN | laporan yang dia buat, dilaporkan atas namanya, **atau** dia PIC-nya |
-| LEADER / KADEPT | laporan departemennya **atau** yang departemennya jadi PIC |
-| PIMPINAN / ADMIN | semua |
-
-**Temuan paling berguna untuk fitur ini:** `saring()` di
-[`repositories/reports.ts:55`](../../src/lib/data/repositories/reports.ts#L55)
-menerapkan otorisasi **di dalam kuerinya**:
-
-```ts
-const dept = isLintasDepartemen(user) ? f.dept : '';   // filter dept diabaikan untuk role sempit
-...
-if (!dalamLingkup(user, r)) return false;              // saring per baris
-```
-
-Jadi tool asisten yang memakai `saring(user, …)` mendapat otorisasi baris
-**gratis dan konsisten** dengan layar yang sudah ada. Pola yang sama ada di
-`daftarJarwo(u, …)`, `daftarPo(u, …)`, `sumberMpr(user, …)`, dan `statDashboard(user, …)`.
-
-Penjaga rute ada di [`auth/routes.ts`](../../src/lib/auth/routes.ts) (`ATURAN_RUTE`),
-dan menu digerakkan `can()` di [`components/layout/menu.ts`](../../src/components/layout/menu.ts).
-Menambah "Asisten Analitik" = satu baris di `menu.ts` + satu aturan rute + satu
-aksi izin baru.
-
-## 4. Skema dan lapisan data
-
-Tidak ada migrasi. Bentuk data didefinisikan di
-[`src/lib/types.ts`](../../src/lib/types.ts) dan diserialisasi sebagai JSON per
-entitas.
-
-**Lapisan:**
-
-```
-Redis (Upstash)  →  DataStore (driver.ts)  →  Instans (snapshot RAM per proses)
-                 →  db(): Db               →  repositories/*  →  halaman
-                                           →  services/*      →  /api/aksi/[nama]
-```
-
-- `DataStore` ([`store/driver.ts`](../../src/lib/data/store/driver.ts)): 11 method,
-  semua `async`. Dua driver: `StoreMemory` (lokal/uji) dan `StoreKv` (Upstash).
-- `Instans` ([`store/index.ts`](../../src/lib/data/store/index.ts)) memegang
-  snapshot seluruh basis data di RAM dan menulis **selisih per entitas**.
-- `db()` sinkron, wajib didahului `pastikanDb()` pada permintaan yang sama.
-- Koleksi: `departments, sections, locations, machines, categories, users,
-  credentials, attempts, reports, history, media, reactions, subscriptions,
-  jarwo, pos, audit, notifPrefs, meta, notifications` (+ `thumbs` terpisah).
-
-**Volume data nyata di production (3 Des 2026):**
-
-| Koleksi | Jumlah |
-| --- | --- |
-| reports | 468 |
-| history | 1.322 |
-| reactions | 327 |
-| users | 37 |
-| jarwo | 34 |
-| pos | 8 |
-| departments / categories / locations | 11 / 11 / 11 |
-| sections / machines | 16 / 24 |
-
-Implikasi untuk asisten: **seluruh data sudah ada di RAM** saat permintaan
-berjalan. Tool tidak perlu kueri; cukup fungsi murni atas array. Agregasi 468
-laporan itu murah. Tidak ada alasan menambah cache, dan cache justru berisiko
-melewati `dalamLingkup`.
-
-## 5. Sumber data per modul
-
-Semua sudah ada dan bisa dipakai ulang. **Tidak ada endpoint yang perlu ditebak.**
-
-| Modul | Berkas | Fungsi yang relevan |
-| --- | --- | --- |
-| Dashboard | [`repositories/dashboard.ts`](../../src/lib/data/repositories/dashboard.ts) | `statDashboard(user, f)` → status, prioritas, overdue, per-dept, per-kategori, tren 30 hari; `jumlahTugasPic(user)` |
-| DPR daftar/detail | [`repositories/reports.ts`](../../src/lib/data/repositories/reports.ts) | `saring`, `urutkan`, `halamankan`, `daftarLaporan`, `cariLaporan`, `keBaris`, `riwayat`, `mediaLaporan`, `waktuTutup` |
-| Analysis | [`src/lib/analysis.ts`](../../src/lib/analysis.ts) | `analisis(arr, dari, sampai)` → tren, kategori, corrective/preventive, **`Berulang`** per equipment, performa dept |
-| MPR | [`repositories/mpr.ts`](../../src/lib/data/repositories/mpr.ts) + [`src/lib/mpr/index.ts`](../../src/lib/mpr/index.ts) | `sumberMpr(user, f)`, `kpi`, `kpiDuaBulan`, `terbaikUser`, `terbaikDept`, `palingResponsif`, `peringkatDept`, `penyelesai`, `perKunci`, `MIN_PROBLEM = 3`, `tervalidasi()` |
-| Laporan Jarwo | [`repositories/jarwo.ts`](../../src/lib/data/repositories/jarwo.ts) | `daftarJarwo(u, f, …)`, `sebaranJarwo(f)`, `jarwoTerbuka(dept)`, `belumDitangani` |
-| Purchase Order | [`repositories/po.ts`](../../src/lib/data/repositories/po.ts) | `daftarPo(u, f, …)`, `cariPo(u, id)`, `poTerkait(reportId)` |
-| Master data | [`repositories/master.ts`](../../src/lib/data/repositories/master.ts) | `opsiDepartemen`, `opsiKategori`, `opsiMesin`, `namaDepartemen`, `anggotaDepartemen` |
-| Audit | [`repositories/audit.ts`](../../src/lib/data/repositories/audit.ts) | `catatAudit(…)` — **sudah ada**, bisa dipakai untuk audit asisten (§A7.8) |
-
-**Periode sudah distandarkan.** [`src/lib/report/query.ts`](../../src/lib/report/query.ts)
-punya `PRESET_PERIODE` dengan nilai `hari-ini`, `7-hari`, `bulan-ini`,
-`bulan-lalu` — **sama persis** dengan chip yang diminta §A8, dan `bacaPeriode()`
-mengubahnya menjadi `{dari, sampai, label}`. Jangan membuat sistem periode kedua.
-
-**Definisi metrik yang sudah terkunci di kode** (jadi metric catalog `demo-1`
-harus mengutip ini, bukan mengarang):
-
-- `tervalidasi(r)` = `status === 'COMPLETED'` **dan** ada `verifiedById` **dan**
-  ada `verifiedAt` **dan** validatornya bukan orang yang terlibat langsung
-  (`!terlibatLangsung(verifiedById, r)`). Jadi "selesai tervalidasi" lebih ketat
-  daripada sekadar COMPLETED — ini yang dipakai seluruh MPR.
-- `tertutupSendiri(arr)` = COMPLETED tanpa validator lain. Di prototipe selalu 0.
-- `MIN_PROBLEM = 3` untuk kelayakan leaderboard, tie-break median penyelesaian.
-- `isOverdue(r, today)` = `dueDate !== null && dueDate < today && status bukan
-  COMPLETED/CANCELLED` ([`report/status.ts:21`](../../src/lib/report/status.ts#L21)).
-  **Dimensi terpisah**, tidak ikut dijumlahkan ke status (sesuai §A6).
-- `agingHari(r, today)` dihitung sampai `verifiedAt` bila COMPLETED, selain itu
-  sampai hari ini.
-- `waktuTutup`, `alasanEskalasi`, `terlibatLangsung` di modul yang sama.
-
-## 6. Konfigurasi lingkungan
-
-Env yang **benar-benar dibaca kode**:
-
-```
-SESSION_SECRET  DEMO_MODE  SEED_PASSWORD  SEED_TODAY
-STORAGE_DRIVER  PHM_STORE  KV_PREFIX  KV_REST_API_URL  KV_REST_API_TOKEN
-NEXT_PUBLIC_FEATURE_MANUFAKTUR  VERCEL_ENV  NODE_ENV
-```
-
-Yang **belum ada** dan dibutuhkan spesifikasi:
-
-| Diminta | Keadaan |
-| --- | --- |
-| `DATA_MODE=demo\|production` (§A4) | **Belum ada.** Yang ada `DEMO_MODE=true\|false`, dipakai untuk banner demo, sandi demo, dan bypass wajib-ganti-sandi — **bukan** untuk memilih sumber data. Keduanya berbeda guna dan tidak boleh disatukan. |
-| `LLM_PROVIDER`, `LLM_API_KEY` (§A7.5) | **Belum ada.** |
-
-Di Vercel saat ini terpasang: `KV_REST_API_URL`, `KV_REST_API_TOKEN`,
-`SESSION_SECRET`, `DEMO_MODE`, `SEED_PASSWORD` (Production + Preview).
-
-## 7. Design system
-
-[`src/app/globals.css`](../../src/app/globals.css) memuat token lengkap:
-`--brand*`, `--primary*`, `--card`, `--muted*`, `--border*`, `--accent`,
-`--ring`, `--sidebar*`, `--overlay`, `--shadow-{card,modal,pop}`, `--demo*`,
-`--status-{open,completed,cancelled,…}{,-soft,-strong}`, `--chart-*`,
-`--h-header`, `--h-bottomnav`. Mode terang dan gelap, plus ukuran teks
-normal/besar. Konvensi proyek: **jangan memakai nilai mentah di komponen**.
-
-Primitif yang bisa dipakai ulang untuk UI asisten (§A8):
-
-| Butuh | Sudah ada |
-| --- | --- |
-| Kartu, judul halaman | `Layout.tsx`: `PageHeader`, `Card`, `Info`, `Catatan` |
-| State kosong/galat/loading | `Layout.tsx`: `EmptyState`, `KartuGalat`, `SkeletonDaftar`, `SkeletonHalaman` |
-| Kartu KPI | `KpiCard.tsx` |
-| Grafik kecil | `Charts.tsx`: `BarH` (batang horizontal — cocok untuk pareto), `Donat`, `Garis` |
-| Lencana status | `Badge.tsx` |
-| Dialog / lembar | `Dialog.tsx` |
-| Tombol, field, combobox, paginasi | `Button.tsx`, `Field.tsx`, `Combobox.tsx`, `Pagination.tsx` |
-| Toast | `Toast.tsx` |
-
-Pola panel sisi + drawer mobile sudah dipakai `PanelNotifikasi` di dalam
-`Shell.tsx` (state `drawer`, `aside` untuk desktop). **Pola ini yang harus
-ditiru** untuk panel asisten, bukan tampilan baru.
-
-Satu batasan keras yang mudah dilanggar: `InterfaceContractTest` versi Next —
-kontrol aksi di navbar **tidak boleh punya teks terlihat**. Tombol asisten di
-navbar harus ikon saja, nama aksesibelnya di atribut.
-
-## 8. Yang berbeda dari spesifikasi
-
-Dicatat sesuai perintah "sebutkan dengan jujur hal-hal di codebase yang berbeda".
-
-### 8.1 Angka di Bagian B tidak cocok dengan data sekarang
-
-| Bagian B | Sekarang | Sebab |
-| --- | --- | --- |
-| 447 DPR | **468** | Seed bergantung tanggal (`SEED_TODAY`), dan data kini menetap di Upstash sejak 3 Des sehingga bertambah |
-| Inbox Jarwo 23 | **34** | idem |
-| PO 8 | 8 | cocok |
-| Analysis total 60 | bergantung filter | benar, itu total pada filter Analysis |
-
-**Konsekuensi penting:** sejak penyimpanan permanen aktif (3 Des 2026), data
-Proto **tidak lagi kembali ke seed** setiap cold start. Angka di Bagian B adalah
-snapshot mati, **bukan** nilai yang boleh dijadikan ekspektasi tes. Tes golden
-question (§A9.1) harus membandingkan jawaban asisten dengan hasil kueri langsung
-pada filter yang sama — jangan menuliskan angka tetap di dalam tes.
-
-### 8.2 Nama "Beesha" sudah terpakai untuk hal lain
-
-`BeeshaSettings` di [`types.ts:140`](../../src/lib/types.ts#L140) **bukan** asisten
-analitik: isinya `webhookUrl`, `groupTarget`, `baseUrl`, `kritisH2Jarwo` —
-pengaturan notifikasi keluar, dikelola di `/admin/pengaturan`. Fitur baru ini
-harus memakai nama lain (mis. `Asisten`, `asisten.*`) agar tidak tertukar.
-
-Ada juga `src/legacy/components/assistant/BeeshaAssistant.tsx` dan
-`BeeshaFab.tsx`, tetapi keduanya **hanya** dipakai `src/legacy/.../AppLayout.tsx`
-di route group `(legacy)` yang mati di belakang feature flag. Kode itu memakai
-`localStorage` dan context klien — **tidak boleh** dijadikan dasar. Mulai bersih.
-
-### 8.3 Lingkup role di kode lebih luas dari tabel §A5
-
-| §A5 | Kenyataan `dalamLingkup()` |
-| --- | --- |
-| Karyawan: "record milik sendiri" | juga laporan yang **dia PIC-nya** |
-| Leader/Kadept: "departemen sendiri" | juga laporan yang **departemennya jadi PIC** |
-
-Ini bukan cacat — justru konsisten dengan layar yang sudah ada, dan §A9.1
-mewajibkan angka asisten identik dengan layar sumber. **Rekomendasi: ikuti
-kode**, dan catat definisi lingkup ini di metric catalog. Menyempitkan lingkup
-khusus untuk asisten akan membuat jawabannya berbeda dari halaman DPR, yang
-justru melanggar semangat §A9.
-
-Tambahan yang tidak ada di §A5 tapi ada di kode dan harus dihormati:
-
-- `analysis.view` **menolak KARYAWAN**. Jadi `get_repeat_problems` dan
-  `get_department_performance` tidak boleh dijawab untuk Karyawan.
-- `po.view` bergantung pada flag per-pengguna `canManagePo`, **bukan** departemen
-  Purchasing. §A5 menulis "Hanya jika Purchasing"; di kode itu flag yang
-  diberikan Admin. Ikuti kode.
-- `validation.view` khusus KADEPT dan PIMPINAN.
-
-### 8.3.1 Dua repository yang **tidak** menyaring per baris
-
-Ditemukan saat mengerjakan Fase 1; penting untuk desain otorisasi Fase 2, karena
-tidak semua repository berperilaku seperti `saring()`.
-
-| Fungsi | Perilaku sebenarnya |
-| --- | --- |
-| `sumberMpr(user, f)` | Menyaring **per departemen** lewat `cocokMpr`, **bukan** `dalamLingkup`. Untuk role sempit, `deptMpr` mengunci ke departemen pengguna, lalu seluruh laporan departemen itu masuk agregat. Jadi KARYAWAN melihat agregat MPR **departemennya**, bukan hanya laporannya sendiri. |
-| `daftarPo(u, f, …)` | **Tidak menyaring baris sama sekali.** Semua PO dikembalikan; `u` hanya dipakai menutup detail DPR tertaut yang di luar lingkup. Pintunya adalah izin `po.view` di tingkat halaman. |
-
-Keduanya **konsisten dengan layar yang sudah ada**: `/mpr` ada di menu dasar
-untuk semua role tanpa penjaga rute, dan `/purchasing` dijaga `po.view`. Jadi
-asisten harus meniru itu, bukan memperketatnya — kalau diperketat, angka MPR di
-asisten akan berbeda dari halaman MPR untuk pengguna yang sama.
-
-Implikasi untuk Fase 2: pintu `get_monthly_report` dan `get_top_performers`
-adalah `analysis.view` (yang menolak KARYAWAN), **bukan** penyaringan baris; dan
-pintu `get_po_summary` adalah `po.view`. Ini ditulis di sini supaya tidak
-disalahpahami sebagai kebocoran saat tes otorisasi dibaca orang lain.
-
-### 8.4 "Domain departemennya saja (Produksi/PPIC/QC)" belum punya padanan
-
-§A5 membatasi data gaya Jarwo per departemen Leader/Kadept. Di codebase tidak ada
-pemetaan "domain → departemen". Ini **konsep baru** yang harus dibuat di konfigurasi
-asisten, bukan ditemukan. Sebelas departemen yang ada (id = slug dari namanya):
-`akunting-finance`, `produksi`, `ppic`, `qc-proses`, `engineering`, `maintenance`,
-`q-gate`, `purchasing`, `hrd`, `management`, `general-affair`.
-
-Catatan: §A5 menyebut "Produksi/PPIC/QC" saja. Delapan departemen lain — termasuk
-Engineering dan Maintenance yang justru paling sering jadi PIC — tidak kebagian
-domain apa pun. Usul saya di `PLAN.md`: domain gaya Jarwo dipetakan eksplisit di
-konfigurasi, departemen tanpa pemetaan mendapat `forbidden`, bukan diam-diam kosong.
-
-### 8.5 `DATA_MODE` berbeda guna dari `DEMO_MODE`
-
-Lihat §6. Keduanya harus tetap terpisah: `DEMO_MODE` mengatur banner dan sandi
-demo; `DATA_MODE` mengatur apakah domain fixture gaya Jarwo menjawab atau
-`unavailable`. Menyatukannya akan mematikan banner demo atau membocorkan fixture.
-
-### 8.6 Tidak ada SQL, jadi risikonya bergeser
-
-§A6 dan §A11 melarang "SQL bebas". Tidak ada SQL sama sekali. Risiko yang
-sepadan: `db()` memberi akses **seluruh** snapshot tanpa filter. Jadi aturan
-kerasnya harus diterjemahkan: **tool asisten tidak boleh memanggil `db()`
-langsung**, selalu lewat repository yang menerima `user`.
-
-### 8.7 `npm run lint` tidak berfungsi — **sudah diperbaiki**
-
-Saat audit ditulis: ESLint belum pernah dikonfigurasi dan `next lint` sudah
-deprecated, sehingga perintahnya berhenti meminta input interaktif.
-
-**Sudah dibereskan.** ESLint 9 dengan flat config (`eslint.config.mjs`), memakai
-`eslint-config-next` lewat `FlatCompat`, dan skripnya menjadi `eslint .`. ESLint
-dipatok `^9` karena `eslint-config-next@15.1.7` hanya mendukung
-`^7 || ^8 || ^9`; ESLint 10 akan bentrok peer-dependency.
-
-Hasil lint pertama hanya menemukan **tiga** temuan, dan ketiganya pada kode yang
-ditambahkan pekerjaan ini sendiri — codebase lamanya bersih. Semuanya sudah
-diperbaiki dan `npm run lint` sekarang keluar dengan kode 0.
-
-`src/legacy/`, `src/app/(legacy)/`, dan `legacy-laravel/` dikecualikan: dua yang
-pertama ada di belakang feature flag yang mati, yang ketiga arsip PHP yang tidak
-boleh disentuh.
-
-### 8.8 Tes gagal dari path berhuruf drive kecil — **sudah diperbaiki**
-
-Saat audit ditulis: `npm test` hanya jalan dari path berhuruf drive besar. Dari
-`c:` huruf kecil, `vitest` memuat dirinya dua kali dan 11 berkas uji gagal
-sebelum satu tes pun jalan, dengan pesan yang menyesatkan ("Vitest failed to
-find the runner"). Rinciannya di [`storage-audit.md`](../storage-audit.md) §10.1.
-
-**Sudah dibereskan.** `npm test` kini melewati `scripts/test.mjs`, yang
-menormalkan huruf drive menjadi besar lalu menjalankan vitest dengan direktori
-kerja itu. Terverifikasi lulus dari huruf kecil maupun besar, dengan argumen
-tambahan, dan dengan `KV_TEST=1`. Di Linux dan macOS tidak berefek karena tidak
-ada huruf drive — termasuk di CI.
-
-Mengatur `root` di `vitest.config.mts` saja **tidak cukup** dan sudah dicoba:
-resolusi paket `vitest` mengikuti direktori kerja proses, bukan `root` Vite.
-
-### 8.9 Kerentanan dependensi — **sudah diperbaiki**
-
-`npm audit` sebelumnya melaporkan 4 kerentanan (3 sedang, 1 tinggi):
-
-- **postcss 8.4.31** (tinggi) di dalam `node_modules/next/`. Diselesaikan dengan
-  `overrides: { "postcss": "$postcss" }` plus menaikkan dependensi langsungnya,
-  sehingga salinan bersarang memakai versi yang sama dengan akar.
-- **uuid 8.3.2** (sedang) lewat `exceljs`, advisory GHSA-w5hq-g745-h8pq.
-  Diselesaikan dengan `overrides: { "uuid": "^11.1.1" }`.
-
-Catatan kejujuran soal uuid: `exceljs` hanya memakai `uuid.v4()`, sedangkan
-advisory itu mengenai v3/v5/v6 saat argumen `buf` diberikan — jadi praktis tidak
-tereksploitasi di sini. Memaksa mayor baru tetap berisiko memecah ekspor Excel,
-karena itu ditambahkan `tests/unit/excel.test.ts` yang **benar-benar membuat
-berkas xlsx** dan memeriksa tanda tangan zip-nya, bukan sekadar memeriksa tipe.
-
-Tes itu sekaligus mengungkap cacat laten di `namaAman()`: ia hanya membuang satu
-tanda hubung di tiap ujung, sehingga masukan bertanda hubung berulang bisa
-menghasilkan nama seperti `-DPR-.xlsx`. Sudah diperbaiki; nama departemen nyata
-hasilnya tidak berubah.
-
-`npm audit` sekarang: **0 kerentanan**.
-
-## 9. Keadaan gerbang mutu
-
-Setelah perbaikan §8.7–§8.9, seluruh gerbang hijau:
-
-| Perintah | Hasil |
-| --- | --- |
-| `npm run lint` | **Lulus** (sebelumnya tidak berfungsi sama sekali) |
-| `npm run typecheck` | Lulus |
-| `npm test` | **328 lulus, 1 dilewati** (13 berkas) |
-| `KV_TEST=1 npm test` | Lulus, termasuk uji terhadap Upstash sungguhan |
-| `npm run test:e2e` | Lulus (Playwright, memakai Edge bawaan Windows) |
-| `npm run build` | Lulus |
-| `npm audit` | **0 kerentanan** |
-
-## 10. Yang tidak saya lakukan
-
-- Tidak mengakses, memanggil, atau men-scrape Jarwo (Netlify) maupun
-  `phmlaporanharian.tech`. Tidak meminta atau menyimpan kredensial apa pun.
-- Tidak mengubah satu baris kode aplikasi.
-- Tidak menyentuh `legacy-laravel/` maupun `src/legacy/`.
-- Tidak mengarang angka: semua jumlah di §4 dibaca langsung dari penyimpanan,
-  dan semua rujukan baris berasal dari berkas yang benar-benar dibaca.
+# Audit Bheesa di PHM One Proto
+
+**Fase 0 · 5 Desember 2026 WIB · branch `main` · commit `c0f6277`.** Sumber kebutuhan adalah [spesifikasi v1.1 di root](../../SPEC_ASISTEN_ANALITIK_PHM.md), termasuk brief layar, §1–9 dan kedua lampiran. Audit ini memeriksa kode lokal. Angka observasi 3 Desember, isi deployment, pemilik data dan konfigurasi Upstash yang aktif memiliki tingkat bukti berbeda. Tidak ada permintaan ke situs Jarwo, deployment Proto, atau database jarak jauh dalam audit sumber.
+
+**Kesimpulan.** Lima modul Proto mempunyai sumber baca lokal. Bheesa sudah memiliki lapisan data untuk kelimanya di `main`, tetapi pengguna belum dapat membuka chat. Tiga persoalan yang harus diselesaikan sebelum menayangkan jawaban adalah efek tulis saat memeriksa sesi, perbedaan cakupan antarjenis data, dan objek hasil yang memuat kolom sensitif. [Rencana Fase 1–4](PLAN.md) memuat urutan pekerjaan dan uji penerimaannya.
+
+## 1. Baseline dan inventaris rute
+
+Pada awal pemeriksaan, `git status --short --branch` menghasilkan `## main...origin/main` dan `?? SPEC_ASISTEN_ANALITIK_PHM.md`. Referensi lokal `main`, `origin/main` dan `feat/asisten-analitik` menunjuk `c0f6277`. Audit tidak melakukan fetch. Commit `8034188` menambahkan dokumen discovery terdahulu, `adf29e8` menambahkan adapter, fixture dan tes, kemudian `c0f6277` memperbaiki gerbang mutu. Nama “Fase 1” pada commit lama mengacu pada rencana terdahulu. Kriteria UX Fase 1 pada §7 spesifikasi saat ini masih terbuka.
+
+Versi yang terkunci adalah Next.js **15.5.29** (App Router), React **19.3.1**, TypeScript **5.9.3** dengan `strict: true`, Tailwind **3.4.19**, Zod **4.6.7**, Upstash Redis **1.41.1**, Vitest **5.1.2** dan Playwright **1.65.1**. Skrip aktual ialah `typecheck` → `tsc --noEmit`, `lint` → `eslint .`, `test` → peluncur Vitest dan `build` → `ensure-env.mjs` lalu `next build`. Hasil QA historis tidak dipakai sebagai hasil audit ini. [Manifest](../../package.json) · [Lockfile](../../package-lock.json) · [TypeScript](../../tsconfig.json) · [CI](../../.github/workflows/ci.yml)
+
+| Permukaan | Seluruh rute yang diperiksa | Pemeriksaan yang relevan |
+|---|---|---|
+| Halaman operasional | `/dashboard`, `/reports`, `/reports/new`, `/reports/[id]`, `/reports/[id]/edit`, `/analysis`, `/mpr`, `/jarwo`, `/purchasing/po`, `/purchasing/po/new`, `/purchasing/po/[id]` | Sesi di server, penjaga halaman/record sesuai modul. Halaman detail merupakan tujuan tautan pengguna. |
+| Halaman Proto lainnya | `/my-problem`, `/validasi`, `/notifikasi`, `/bantuan`, `/tidak-berwenang`, `/admin/master`, `/admin/pengguna`, `/admin/audit`, `/admin/pengaturan` | Bersama baris pertama ada 20 halaman di `(app)`. Layout dinamis membaca ulang identitas. Admin punya penjaga tambahan. |
+| API POST | `/api/auth/masuk`, `/api/auth/keluar`, `/api/auth/ping`, `/api/aksi/[nama]` | Handler aksi memeriksa sesi, origin, jenis isi, skema Zod dan izin layanan, kemudian menjalankan `tulisDb`. Registri ini menjalankan mutasi domain dan harus terpisah dari tool Bheesa. |
+| API GET | `/api/ringkasan`, `/api/notifikasi`, `/api/media/[id]`, `/api/export/reports`, `/api/export/mpr`, `/api/export/audit`, `/api/health/storage` | Ringkasan melayani penghitung notifikasi/validasi. Endpoint kesehatan membuat dan melepas kunci uji. Ekspor, media dan diagnostik tidak menjadi tool chat. |
+
+Root mengalihkan ke `/dashboard`. Grup `(auth)` berisi `/masuk` dan `/ganti-sandi`. Grup `(legacy)` memerlukan `NEXT_PUBLIC_FEATURE_MANUFAKTUR=true`. Chat React lama (`BeeshaAssistant`/`BeeshaFab`) memakai state/context klien di modul manufaktur. `BeeshaSettings` di admin Proto mengatur simulasi notifikasi grup. Arsitektur, matriks delapan peran, komponen Blade dan tes PHP pada dokumen lama menjelaskan aplikasi yang diarsipkan. [Router](../../src/app) · [Menu Proto](../../src/components/layout/menu.ts) · [Matriks historis](../ROLE_PERMISSION_MATRIX.md) · [Arsitektur historis](../ARCHITECTURE.md)
+
+## 2. Sesi dan dampak membuka halaman
+
+Cookie `phm_sesi` ditandatangani HMAC-SHA256, `HttpOnly`, `SameSite=Lax`, dan `Secure` di produksi. Masa berlaku delapan jam atau tujuh hari untuk “ingat”, dengan batas diam 30 menit pada sesi biasa. Middleware memeriksa tanda tangan, waktu, keharusan ganti sandi dan aturan prefix halaman. `getUser()` memeriksa pengguna di store, keberadaan kredensial, status `INACTIVE` dan kecocokan `sessionVersion`, lalu mengembalikan role, departemen dan `canManagePo` terbaru. Status `LOCKED` ditangani saat login, sedangkan pemeriksaan sesi ini menyebut `INACTIVE` secara eksplisit. `requireUser(aksi?, sumber?)` menambahkan pemeriksaan rute dan izin. Cache React dipakai untuk pembacaan dalam permintaan. [Token](../../src/lib/auth/token.ts) · [Sesi](../../src/lib/auth/session.ts) · [Middleware](../../src/middleware.ts) · [Aturan rute](../../src/lib/auth/routes.ts)
+
+**Pemeriksaan sesi dapat menulis.** Setelah memverifikasi cookie, `getUser()` memanggil `pastikanDb()` dan `cekOverdueHarian()` sebelum menyelesaikan pemeriksaan akun. Pada permintaan pertama yang memenuhi syarat setelah pukul 07.00 WIB, fungsi kedua dapat mencatat hari pemeriksaan dan membuat notifikasi overdue. Pada store kosong, `Instans.sinkron()` juga dapat memanggil `isiSeedSekali()`. Layout `(app)` memanggil `getUser()` dan Shell melakukan polling `/api/ringkasan` setiap 45 detik saat terlihat. Kontrak baca-saja harus diuji mulai dari kunjungan halaman dan polling hingga API dan riwayat. Pemeriksaan tool saja tidak menjangkau efek ini. [Notifikasi](../../src/lib/data/repositories/notifications.ts) · [Store](../../src/lib/data/store/index.ts) · [Layout](../../src/app/%28app%29/layout.tsx) · [Shell](../../src/components/layout/Shell.tsx)
+
+## 3. Matriks hak akses aktual
+
+`User` memiliki satu `role`, satu `departmentId`, dan flag `canManagePo`. Model aktif belum memiliki `tenantId` atau kebijakan kolom umum. “Relasi pribadi” dalam tabel berarti membuat DPR, dilaporkan atas namanya, atau tercantum di `picUserIds`. Pada MPR, “dept” mencakup departemen pelapor atau salah satu departemen PIC. Semua angka dan tautan di jawaban harus memakai kebijakan domain masing-masing. [Model](../../src/lib/types.ts) · [Seluruh aksi dan predikat](../../src/lib/auth/permissions.ts)
+
+| Role | Baris DPR | Analysis | Agregat MPR | Inbox Jarwo Proto | Baris PO | Kolom dan tautan |
+|---|---|---|---|---|---|---|
+| `KARYAWAN` | Relasi pribadi | Ditolak | Dept sendiri, termasuk arsip | Inbox seluruh dept | Semua PO jika `canManagePo` | Agregat MPR bisa lebih luas dari hak detail. Tautan DPR hanya untuk relasi pribadi. |
+| `LEADER` | Relasi pribadi, dept pelapor atau dept PIC miliknya | Cakupan DPR | Dept sendiri | Inbox seluruh dept | Semua PO jika flag | Batas detail mengikuti baris DPR, termasuk sebagai anggota tim PIC. |
+| `KADEPT` | Sama dengan Leader | Cakupan DPR | Dept sendiri | Inbox seluruh dept | Semua PO jika flag | Hak validasi bergantung record. Hak itu tidak memberi tambahan kolom chat. |
+| `PIMPINAN` | Semua | Semua, dapat memfilter dept | Lintas dept | Inbox seluruh dept | Semua, hanya baca | Dapat melihat lintas dept di layar. Izin untuk mengirim nama/bukti/nilai ke chat atau model belum didefinisikan. |
+| `ADMIN` | Semua | Semua, dapat memfilter dept | Lintas dept | Inbox seluruh dept | Semua | Akses admin mencakup pengelolaan aplikasi. Daftar kolom yang boleh ditampilkan Bheesa tetap harus ditetapkan. |
+
+**23 aksi di `Aksi`** berikut juga menunjukkan hak operasi yang harus tetap berada di luar chat.
+
+| Kelompok | Aturan di kode |
+|---|---|
+| Baca dan filter | `department.filter` hanya Pimpinan/Admin. `report.view` memerlukan record dalam `dalamLingkup`. `myproblem.view` untuk Karyawan/Leader/Kadept. `validation.view` untuk Kadept/Pimpinan. `analysis.view` dan `report.export` untuk semua kecuali Karyawan. `po.view` untuk pemegang flag, Pimpinan atau Admin. `admin.access` hanya Admin. |
+| Buat dan tangani DPR | `report.create` untuk semua kecuali Pimpinan. `report.createOnBehalf` bagi Leader/Kadept di dept sendiri atau Admin. `report.edit` saat OPEN oleh pembuat yang berhak, pengelola dept pelapor atau Admin. `report.handle` bagi PIC yang berhak atau Admin. `report.submit` hanya PIC yang berhak. `isPic` mencakup Leader/Kadept dept PIC serta PIC bernama, mengecualikan Admin/Pimpinan. |
+| Validasi dan penutupan | `report.validate` untuk Kadept dept PIC atau Pimpinan pada eskalasi, dengan larangan memvalidasi keterlibatan sendiri. `report.cancel` untuk pengelola dept pelapor atau Admin pada OPEN/ON_PROGRESS/WAITING. `report.archive` untuk Kadept dalam lingkup atau Admin pada laporan tertutup lebih dari 30 hari. `report.correct` untuk Admin pada COMPLETED. |
+| Media, sosial, Jarwo, PO | `media.upload` Before mengikuti edit, After memerlukan status ON_PROGRESS serta PIC/Admin. `reaction.toggle` perlu COMPLETED dan lingkup, `subscription.toggle` perlu lingkup. `jarwo.map` dan `jarwo.createReport` untuk Admin atau pengelola dept sesuai record/tujuan. `po.manage` bagi Admin/pemegang flag selain Pimpinan. |
+
+Tidak ada aksi `asisten.view`, `mpr.view` atau `jarwo.view`. MPR dan inbox membutuhkan sesi. Untuk semua role, kode saat ini hanya membatasi **sebagian kolom** melalui proyeksi per layar. Di PO, deskripsi DPR di luar lingkup menjadi `null`, tetapi nomor, ID dan status masih ada di objek. Di inbox, `boleh` mengendalikan tautan DPR, sedangkan ID/nomor/status masih terbawa. Objek `BarisPo` juga memuat sumber email, catatan, serta `items[].price` bila terisi. Detail DPR mengembalikan identitas, riwayat beserta catatan, dan URL media. Akses layar tidak mendefinisikan izin per kolom untuk chat, penyimpanan atau LLM. Usulan awal hingga §8.8 diputuskan adalah agregat dan tautan yang lolos pemeriksaan ulang, dengan proyeksi eksplisit sebelum rendering, penyimpanan, logging dan pemanggilan model. [PO](../../src/lib/data/repositories/po.ts) · [Inbox](../../src/lib/data/repositories/jarwo.ts) · [DPR](../../src/lib/data/repositories/reports.ts)
+
+## 4. Sumber, definisi metrik dan tautan
+
+| Sumber | Data dan rumus yang dapat ditelusuri ke layar | Perbedaan yang harus diperbaiki di adapter |
+|---|---|---|
+| Dashboard dan DPR | `statDashboard` dan `saring` memakai `reports`, `reportedAt` WIB, status, prioritas, kategori, dept, PIC, mesin dan arsip. Overdue berarti `dueDate < hariIni` dengan target terisi dan status selain COMPLETED/CANCELLED. Overdue dapat beririsan dengan status. Aging dihitung dari kejadian hingga verifikasi untuk COMPLETED atau hari ini. | Dashboard memaksa `arsip:false`. `ringkasanProblem` mewarisi `arsip:'semua'`. Tren Dashboard selalu 30 hari berakhir hari ini atas data tersaring. Label periode, semantik “overdue saat ini” dan filter tanggal kejadian harus dibedakan agar backlog lama tidak hilang. `daftarProblem` hanya memberi halaman pertama. [Dashboard](../../src/lib/data/repositories/dashboard.ts) · [Halaman Dashboard](../../src/app/%28app%29/dashboard/page.tsx) · [Status DPR](../../src/lib/report/status.ts) |
+| Analysis | `saring` sesuai baris DPR termasuk arsip. Layar memakai tujuh hari hingga hari ini atau awal bulan hingga hari ini. `analisis` menghitung selesai tervalidasi/semua laporan pada periode, rata-rata jam `createdAt → verifiedAt`, serta tren jenis MASALAH/IMPROVEMENT. Pengulangan dihitung pada mesin atau deskripsi yang dinormalisasi, minimal dua, dan anggota gabungan dihitung sekali. | Pada opsi equipment, daftar mengikuti `minCount`, tetapi `nBerulang` tetap menghitung gabungan mesin/deskripsi dengan ambang dua. Frekuensi kategori perlu dilabeli sesuai definisinya. Bulan kalender pada helper periode dapat berakhir setelah batas layar Analysis. Panggilan adapter langsung belum menegakkan `analysis.view`. [Rumus](../../src/lib/analysis.ts) · [Halaman Analysis](../../src/app/%28app%29/analysis/page.tsx) |
+| MPR | `sumberMpr` menyaring dept pelapor/PIC, jenis dan prioritas, termasuk arsip. Masuk berdasarkan bulan `reportedAt`, selesai berdasarkan bulan `verifiedAt`, terbuka dari kohor masuk yang kini terbuka. Tanggap adalah waktu `createdAt` hingga transisi OPEN → ON_PROGRESS pertama. Penyelesaian dihitung hingga verifikasi. Keduanya diringkas sebagai median. | `tervalidasi` mensyaratkan COMPLETED, `verifiedById`, `verifiedAt`, dan validator di luar pembuat, pengaju dan PIC bernama. Fungsi agregasi tidak memeriksa jabatan validator. Layanan memperbolehkan eskalasi Pimpinan. Podium mensyaratkan minimal tiga selesai tervalidasi, lalu urut jumlah, median tercepat, apresiasi dan ID. Nama/ranking memerlukan keputusan §8, dan drill-down tetap memeriksa baris DPR. Label `lingkup(karyawan) = own` keliru untuk agregat MPR. [Sumber MPR](../../src/lib/data/repositories/mpr.ts) · [Rumus](../../src/lib/mpr/index.ts) · [Halaman MPR](../../src/app/%28app%29/mpr/page.tsx) |
+| Inbox Jarwo di Proto | `JarwoReport` memakai `sourceNumber`, `receivedAt`, prioritas, customer/part, dept, target, `jarwoStatus` dan `linkedReportId`. Belum dipetakan = dept kosong. Belum ditangani = TERBUKA dan belum tertaut DPR. Arsip inbox mengikuti TERTUTUP. Tautan sumber yang tersedia ialah daftar `/jarwo?q=<sourceNumber>`. | Daftar utama lintas dept, kartu Dashboard dapat menyaring dept. `sebaranJarwo` sengaja mengabaikan filter dept untuk navigasi layar. Di adapter, `mapped:true` belum menyaring item terpetakan, arsip selalu mati, dan hitungan belum ditangani hanya dari 500 awal. Sebaran global tidak boleh dilabeli sebagai subtotal filter. Tidak ada bukti sinkronisasi dengan Jarwo eksternal. [Repository inbox](../../src/lib/data/repositories/jarwo.ts) · [Halaman](../../src/app/%28app%29/jarwo/page.tsx) |
+| Purchase Order | `PurchaseOrder` punya nomor, `supplierOrCustomer`, item/qty/unit, tenggat, status, waktu buat, dan relasi DPR. Filter periode daftar memakai `createdAt`. Status adalah DRAFT, DIKONFIRMASI, DIKIRIM, SELESAI, DIBATALKAN. Detail memakai `/purchasing/po/<id>`. | `daftarPo/cariPo` mempercayakan `po.view` pada pemanggil. Opsi vendor adapter memakai pencarian gabungan nomor/vendor/item. Distribusi status hanya menghitung 500 pertama. `ringkasanPo` meneruskan objek lengkap meski komentar menyatakan tanpa nilai uang. Bedakan tanggal pembuatan dan tenggat, serta pertahankan satuan qty per item. [Repository PO](../../src/lib/data/repositories/po.ts) · [Tipe](../../src/lib/types.ts) · [Adapter Proto](../../src/lib/asisten/sumber/proto.ts) |
+
+**Dari nomor DPR ke detail.** `reportNumber` adalah nomor tampilan bulanan `DPR-YYYYMM-NNNN`. Seed membentuk ID dan nomor secara terpisah. Laporan baru mendapat `idBaru('r')` dan nomor urut atomik bulanan melalui `nomorBaru(reportedAt)`. Setelah memuat snapshot secara terotorisasi, `cariLaporan(input)` mencari ID di `reportIndex`, kemudian mencocokkan `reportNumber` persis pada baris. `detailProblem` memeriksa `dalamLingkup` dan mengembalikan `null` jika di luar lingkup atau tidak ditemukan. Bentuk tautan dari **hasil lookup** dengan label `r.reportNumber` dan URL `/reports/${r.id}`. Halaman detail kembali memeriksa `can(user,'report.view',{report:r})`. Aturan yang sama berlaku pada referensi dari MPR, JRW, PO dan riwayat chat. Pasangan nomor/ID pada observasi 3 Desember tidak dapat dijadikan konstanta. [Nomor dokumen](../../src/lib/services/reports.ts) · [Pencarian](../../src/lib/data/repositories/reports.ts) · [Halaman detail](../../src/app/%28app%29/reports/%5Bid%5D/page.tsx)
+
+**Rekonsiliasi PPM dari observasi.** Panel tren menampilkan 471 NG dan penyebut 273.769 (sekitar 1.720 PPM). Panel item menampilkan 471 dan penyebut 124.141 (sekitar 3.794 PPM). Header 1.679 tidak menyertakan pasangan angka untuk direkonsiliasi. Nama populasi, periode, tahap QC dan perlakuan rework belum dikonfirmasi pemilik. Dua label populasi di fixture adalah asumsi implementasi lama. PPM lintas panel, persentase delivery dan ranking Jarwo belum memiliki dasar untuk menjadi jawaban. Persentase delivery yang diamati juga menyebut pemenuhan dari pengiriman sebelumnya. Penjualan, OEE dan 2HK selalu dijawab “belum tersedia” sesuai instruksi tugas. [Observasi §3.3–3.4 dan §8](../../SPEC_ASISTEN_ANALITIK_PHM.md) · [Fixture kualitas](../../src/lib/asisten/sumber/jarwo-gaya/quality.ts)
+
+## 5. Penyimpanan, isolasi dan riwayat per pengguna
+
+| Hari ini | Implikasi bagi percakapan |
+|---|---|
+| `DataStore` memakai koleksi → ID → JSON. `StoreMemory` lokal berlaku per proses. `StoreKv` menyimpan satu hash per koleksi, merekonsiliasi perubahan lewat revisi. `Instans` menghidrasi snapshot bersama. Koleksi `history` berisi aktivitas DPR per `reportId`. | Tidak ada entitas percakapan, operasi daftar per pemilik, atau TTL pesan. Menambahkan chat ke `KOLEKSI` memasukkan percakapan semua pengguna ke pembacaan snapshot, dan reset domain dapat menghapusnya. [Kontrak](../../src/lib/data/store/driver.ts) · [Memori](../../src/lib/data/store/memory.ts) · [Redis](../../src/lib/data/store/kv.ts) |
+| Pemilihan driver memakai `STORAGE_DRIVER` atau `PHM_STORE`. Lokal biasanya memori. Vercel preview/production memilih KV dan gagal jika konfigurasi kurang, kecuali override memori eksplisit. `KV_PREFIX` bawaan `phm:v1`. Panduan proyek mencatat satu DB untuk beberapa environment. | Prefix bawaan tidak memisahkan preview/production atau demo/riil. Deployment produksi dapat berisi data sintetis. Konfigurasi dan klasifikasi data aktif belum diverifikasi ke pemilik. [Pemilihan driver](../../src/lib/data/store/index.ts) · [Catatan operasional](../setup-storage.md) |
+| `DEMO_MODE` mengatur antara lain banner. `DATA_MODE` di asisten menghasilkan `production` hanya untuk nilai persis itu, selainnya `demo`. Konstanta menyebut 50 entri dan 30 hari. | Kedua flag tidak memisahkan key, cache atau telemetry. Umur dan jumlah itu belum diberlakukan oleh backend dan belum disahkan sebagai kebijakan. [Konfigurasi asisten](../../src/lib/asisten/config.ts) |
+
+**Jalur yang diusulkan untuk Fase 1–2.** API Bheesa memperoleh identitas terbaru dari sesi server. Repository percakapan khusus menggunakan backend memori atau klien Redis yang dipilih server, dengan operasi daftar, baca, tambah dan hapus milik sendiri di luar snapshot domain. Contoh pola kunci adalah `<prefix>:bheesa:<deployment>:<data-mode>:<uid>:<scope>:<thread-id>`. Daftar percakapan dibatasi pada partisi yang sama. Deployment/mode harus terkonfigurasi eksplisit. Sidik lingkup mencakup role, dept, hak PO dan versi kebijakan. ID percakapan acak saja tidak membuktikan kepemilikan. Model saat ini belum memiliki tenant, sehingga penggunaan multi-tenant memerlukan pemisah tenant tepercaya sebelum diaktifkan.
+
+Simpan maksud pertanyaan, periode absolut, filter terpilih, referensi yang diizinkan, dan waktu akses seminimal mungkin. Tentukan bersama pemilik apakah teks asli dapat disimpan. Ketika percakapan dibuka kembali, periksa hak terkini, termasuk perubahan PIC/arsip/induk record, untuk daftar, judul, isi dan tautan. Bila hasil dihitung ulang, tampilkan waktu pembacaan baru. Perubahan penugasan dapat terjadi tanpa perubahan role pemilik chat. Usulan MVP memakai respons privat tanpa cache bersama dan audit teknis terbatas pada nama tool, waktu, hasil izin dan durasi. Teks DPR, email, lampiran, prompt mentah serta rahasia tidak diperlukan di log.
+
+Jika disetujui, batasi **50 entri per pengguna dan mode** lintas percakapan dengan umur maksimum **30 hari per entri**, hapus isi dan indeks milik pengguna saat diminta. Definisikan entri sebagai satu pertanyaan dan jawabannya. Redis memerlukan penambahan idempoten, pemangkasan dan pembaruan indeks atomik lintas instance. TTL percakapan yang terus diperpanjang tidak menghapus pesan lama di percakapan aktif. Driver memori perlu hasil yang sama dengan jam uji terkendali, dengan batasan riwayat hilang saat proses berhenti. Saat KV yang diwajibkan gagal, tampilkan status penyimpanan. Persetujuan retensi/penghapusan dan hak kolom dicatat terpisah dari akses baca data operasional.
+
+## 6. Kesiapan fitur terhadap brief
+
+| Kebutuhan | Yang tersedia di `main` | Yang masih diperlukan |
+|---|---|---|
+| Halaman, akses dari menu/Dashboard, desktop/mobile | Shell, token CSS, breakpoint `desktop` 1024 px, tema, safe area, komponen `PageHeader`, `Card`, `KpiCard`, grafik, dialog dan state umum tersedia. | Belum ada halaman/chat API Bheesa, item menu, CTA, kolom riwayat, konteks, input bawah, drawer atau dukungan Enter/Shift+Enter di Proto. Gunakan label menu/CTA, nama aksesibel untuk kontrol ikon dan pola fokus Proto. [Token aktif](../../src/app/globals.css) · [Komponen](../../src/components/ui) · [Panduan desain historis](../DESIGN_SYSTEM.md) |
+| Prompt, klarifikasi, izin tool | Ada adapter `server-only`, katalog `demo-1`, helper periode/limit dan label sumber. | Belum ada registri tool baca bertipe, skema parameter Zod per tool, otorisasi dari sesi per panggilan, pemilih intent, renderer templat tanpa kunci atau renderer LLM. “Terbaik” lama punya default MPR, menandai produksi/kuis tersedia dan tidak menawarkan respons. “Rusak” dipatok sebagai NG. Perlu klarifikasi, saran sesuai akses dan penolakan tindakan tulis. [Config](../../src/lib/asisten/config.ts) · [Katalog](../../src/lib/asisten/katalog-metrik.ts) |
+| Jawaban, keadaan gagal dan keterlacakan | `ToolResult` mengenal ok, empty, forbidden, unavailable, partial, error. Ada periode WIB, sumber, scope, metrik dan tautan opsional. | Adapter masih mengembalikan objek mentah. Belum ada jawaban berangka, tautan “Lihat semua” dengan filter, state loading/ambigu/kedaluwarsa/sumber putus dan fallback. `data_as_of` bawaan adalah waktu pembuatan amplop, sehingga waktu baca, pembaruan sumber yang diketahui, dan data lama harus dinyatakan terpisah. Preset tak dikenal diam-diam memakai default, dan validasi pola tanggal belum menjamin tanggal kalender sah. [Amplop](../../src/lib/asisten/amplop.ts) · [Periode](../../src/lib/asisten/periode.ts) |
+| Keamanan, kapasitas, riwayat | Sebagian pembacaan memakai repository berlingkup. Batas lama tercatat 12 bulan, 10/50 hasil, timeout 10 detik, 20 permintaan/menit dan 200/jam. | Penegakan pada API, paginasi lanjutan, timeout, rate limit lintas instance, validasi keluaran/tautan, isolasi cache/telemetry, audit dan riwayat belum tersedia. Catatan DPR, nama dan bukti adalah data tidak tepercaya. Kunci model, bila diperlukan kelak, hanya di server. |
+| Data Jarwo dan domain tak tersedia | Ada fixture deterministik delivery, quality, production, open items dan label sumber simulasi. `delivery.ts`, katalog dan tes lama mendefinisikan persen dari terkirim dibagi plan. | Rumus itu bertentangan dengan instruksi. Pisahkan seluruh fixture lama dari jalur Fase 1–2. Tidak ada adapter resmi, crosswalk ID, dasar PPM seragam, atau sumber penjualan/inventory terverifikasi. Persetujuan Fase 3 harus khusus. [Fixture terdahulu](../../src/lib/asisten/sumber/jarwo-gaya) |
+| Pengujian | Tes asisten membandingkan helper dan sebagian agregasi dengan data seed. Unit lain mencakup izin, MPR, Analysis, PO dan kontrak driver. | Tes lama membandingkan sebagian hasil dengan filter buatan adapter, mengunci rumus delivery terlarang, dan memakai seed PO yang tidak membuktikan penyaringan harga/email. Belum ada alur end-to-end Bheesa yang menguji kebocoran baris/kolom, sesi, pergantian role, jawaban ambigu, percakapan lintas pengguna, kegagalan sumber, dan nol mutasi saat kunjungan/polling. [Tes adapter lama](../../tests/unit/asisten-data.test.ts) · [Tes aplikasi](../../tests) |
+
+## 7. Keputusan pemilik yang masih terbuka
+
+| Butir §8 | Keputusan dan dampaknya |
+|---|---|
+| 1–2 | Pemilik integrasi dan status Jarwo eksternal (produksi/mirror) belum terverifikasi. Proto memiliki backend server yang bisa persisten dan seed demo. Pemilik perlu mengidentifikasi environment serta dataset yang boleh dipakai untuk demo maupun operasional. |
+| 3–4 | Tentukan pemilik sumber delivery, 2HK, OEE, NG/PPM, produksi dan 4M. Minta kamus denominator tiap panel, tahap QC, rework, periode dan definisi pemenuhan historis. Dokumentasi kontrak atau replika resmi yang diizinkan diperlukan sebelum pembahasan aktivasi. |
+| 5–6 | Belum ada definisi atau sumber penjualan yang disahkan. Tetapkan arti item rusak (NG proses, hold, kerusakan stok, retur, komplain). Chat meminta klarifikasi bila istilah dapat merujuk beberapa sumber. |
+| 7–8 | Tentukan kriteria respons, penyelesaian DPR tervalidasi, produksi atau kuis yang boleh disebut, syarat sampel/tie-break dan siapa yang boleh melihat peringkat bernama. Sahkan hak per role untuk nama/PIC, bukti, customer/vendor, jumlah/satuan, harga/nilai, dan penelusuran dari MPR/JRW/PO ke DPR. |
+| 9 | Putuskan persistensi per pengguna, isi minimum, definisi entri, retensi, penghapusan, dampak pencabutan hak serta pemisahan lingkungan. Sampai diputuskan, durasi pada config adalah usulan. |
+| 10–11 | Tentukan apakah suara atau lampiran diperlukan kemudian dan siapa yang menyetujui privasi serta definisi metrik. Usulan MVP memakai input teks. Tetapkan pemilik DPR/MPR, Purchasing, QC dan operasi Jarwo untuk eskalasi selisih sebelum suatu angka diterbitkan. |
+
+Fase 0 hanya memperbarui dua dokumen discovery. Keputusan yang diperlukan untuk memulai UX demo dan kriteria selesai tiap tahap tersedia dalam [rencana pelaksanaan](PLAN.md).

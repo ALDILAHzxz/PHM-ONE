@@ -51,7 +51,7 @@ export const TAK_TERSEDIA: Record<string, { reason: AlasanHasil; pesan: string; 
   sales: {
     reason: 'no_source',
     pesan: 'Data penjualan belum tersedia: tidak ada sumbernya di sistem ini.',
-    alternatif: 'Yang terdekat adalah data pengiriman (plan vs terkirim).',
+    alternatif: 'Data pengiriman pun belum ada di Proto; yang tersedia adalah Purchase Order, yaitu pembelian — bukan penjualan.',
   },
   oee: {
     reason: 'definition_not_verified',
@@ -65,6 +65,29 @@ export const TAK_TERSEDIA: Record<string, { reason: AlasanHasil; pesan: string; 
     reason: 'no_source',
     pesan: 'Data inventory belum tersedia: tidak ada sumbernya di sistem ini.',
   },
+  // Keempat domain berikut hanya ada sebagai fixture gaya Jarwo. Fixture itu
+  // sengaja TIDAK terdaftar di registri yang bisa dipanggil (docs/discovery/PLAN.md
+  // Fase 1 butir 2), jadi jawabannya harus "belum tersedia" — bukan angka simulasi
+  // yang bisa disalahsangka sebagai data pabrik.
+  delivery: {
+    reason: 'no_source',
+    pesan: 'Angka pengiriman (plan vs terkirim) belum tersedia: Proto belum memuat sumbernya.',
+    alternatif: 'Purchase Order memuat tenggat dan qty pembelian, dan DPR berdampak Delivery bisa diringkas.',
+  },
+  ppm: {
+    reason: 'definition_not_verified',
+    pesan: 'PPM belum bisa dihitung: penyebutnya berbeda antar panel di sumber aslinya dan belum direkonsiliasi.',
+    alternatif: 'Yang bisa diringkas adalah DPR berdampak Quality dan kategori masalahnya.',
+  },
+  production: {
+    reason: 'no_source',
+    pesan: 'Pencapaian produksi (plan vs aktual) belum tersedia: Proto belum memuat sumbernya.',
+  },
+  po_nilai: {
+    reason: 'out_of_scope',
+    pesan: 'Nilai uang Purchase Order tidak disajikan Bheesa: hak lihatnya belum ditetapkan pemilik data.',
+    alternatif: 'Jumlah PO, status, vendor, qty dan tenggatnya tetap bisa diringkas.',
+  },
 };
 
 // --- Definisi istilah ambigu (§A2.6, §A2.7) --------------------------------------
@@ -76,10 +99,18 @@ export const DEFINISI_RUSAK = {
 } as const;
 
 /** Kriteria "karyawan terbaik" yang ditawarkan sebagai chip. */
+/**
+ * Hanya dua kriteria yang benar-benar punya sumber di Proto, dan keduanya dari
+ * MPR. Produksi dan kuis dibiarkan terdaftar dengan `tersedia: false` supaya UI
+ * bisa menyebutkannya sebagai belum ada — menghapusnya akan membuat pertanyaan
+ * "terbaik menurut produksi" dijawab seolah pertanyaannya tidak pernah ada.
+ */
 export const KRITERIA_TERBAIK = [
-  { value: 'mpr_validated', label: 'Problem tervalidasi (MPR)', tersedia: true },
-  { value: 'production', label: 'Produksi (pcs)', tersedia: true },
-  { value: 'quiz', label: 'Kuis', tersedia: true },
+  { value: 'mpr_validated', label: 'Problem tervalidasi terbanyak (MPR)', tersedia: true },
+  { value: 'mpr_cepat', label: 'Penyelesaian tercepat (median MPR)', tersedia: true },
+  { value: 'dept', label: 'Peringkat per departemen', tersedia: true },
+  { value: 'production', label: 'Output produksi (pcs)', tersedia: false },
+  { value: 'quiz', label: 'Kuis', tersedia: false },
 ] as const;
 
 export type KriteriaTerbaik = (typeof KRITERIA_TERBAIK)[number]['value'];

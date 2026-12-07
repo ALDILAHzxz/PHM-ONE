@@ -10,12 +10,21 @@ import { check, type Aksi, type Sumber } from './permissions';
 import { bolehRute, aturanUntuk } from './routes';
 import { COOKIE_SESI, opsiCookie, tandaTangani, UMUR_INGAT_SEC, UMUR_SESI_SEC, verifikasi, type Klaim } from './token';
 
-/** Pengguna dari sesi, diverifikasi ulang terhadap data terbaru. */
-export const getUser = cache(async (): Promise<SessionUser | null> => {
+/**
+ * Verifikasi sesi terhadap data terbaru.
+ *
+ * `harian` memisahkan dua hal yang dulu menyatu: memeriksa identitas (baca)
+ * dan menjalankan pemeriksaan overdue harian (TULIS — ia membuat notifikasi).
+ * Jalur baca-saja diperlukan supaya membuka panel Bheesa atau mengirim
+ * pertanyaan tidak pernah menulis apa pun; lihat `docs/discovery/AUDIT.md`
+ * tentang efek tulis saat memeriksa sesi. Perilaku rute lama tidak berubah:
+ * halaman dan aksi tetap memakai `getUser()`, yang tetap menjalankannya.
+ */
+async function bacaSesi(harian: boolean): Promise<SessionUser | null> {
   const klaim = await verifikasi((await cookies()).get(COOKIE_SESI)?.value);
   if (!klaim) return null;
   await pastikanDb();
-  await cekOverdueHarian();
+  if (harian) await cekOverdueHarian();
   const u = db().users.find((x) => x.id === klaim.uid);
   const kred = db().credentials.get(klaim.uid);
   if (!u || !kred || u.status === 'INACTIVE' || kred.sessionVersion !== klaim.ver) return null;
@@ -23,7 +32,13 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
     id: u.id, nik: u.nik, name: u.name, role: u.role, departmentId: u.departmentId, section: u.section,
     canManagePo: u.canManagePo, mustChangePassword: u.mustChangePassword, onboardingCompletedAt: u.onboardingCompletedAt,
   };
-});
+}
+
+/** Pengguna dari sesi, diverifikasi ulang terhadap data terbaru. */
+export const getUser = cache(async (): Promise<SessionUser | null> => bacaSesi(true));
+
+/** Sama, tetapi tanpa satu pun efek tulis. Dipakai jalur baca-saja Bheesa. */
+export const getUserBaca = cache(async (): Promise<SessionUser | null> => bacaSesi(false));
 
 export function wajibGantiSandi(u: Pick<User, 'mustChangePassword'>): boolean {
   return u.mustChangePassword && !isDemoMode();

@@ -14,6 +14,7 @@ const UMUM: Langkah[] = [
   { judul: 'Menu utama', isi: 'Semua halaman Anda ada di sini, sesuai peran Anda. Menu lain ada di tombol Menu bila memakai HP.', target: 'menu', path: '/dashboard' },
   { judul: 'Cari dan filter', isi: 'Ketik nomor, deskripsi, atau nama PIC, lalu saring dengan tombol Filter. Pilihan Anda tetap tersimpan saat kembali dari detail.', target: 'cari-filter', path: '/dashboard' },
   { judul: 'Notifikasi', isi: 'Anda hanya menerima kabar yang terkait dengan Anda. Setiap notifikasi menyebut alasan Anda menerimanya.', target: 'notifikasi', path: '/dashboard' },
+  { judul: 'Tanya Bheesa', isi: 'Tombol bulat di kanan bawah merangkum data sesuai akses Anda, lengkap dengan periode dan sumbernya. Bheesa hanya membaca, tidak mengubah apa pun.', target: 'bheesa', path: '/dashboard' },
 ];
 
 const KHUSUS: Record<Role, Langkah[]> = {
