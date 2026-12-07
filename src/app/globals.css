@@ -209,6 +209,25 @@
   html[data-memuat] [data-daftar] {
     @apply pointer-events-none animate-pulse opacity-60;
   }
+
+  /*
+   * FRM-04 & FRM-05: bar aksi yang menempel di bawah layar HP.
+   *
+   * - Selama daftar pilihan combobox terbuka, bar menyingkir ke bawah layar
+   *   supaya opsi mesin tidak lagi tertutup (audit 6 Des 2026 §D).
+   * - Selama bar terpasang, `--h-baraksi` memberi tahu tombol apung Bheesa
+   *   seberapa jauh ia harus naik agar tidak menutupi tombol Simpan.
+   */
+  [data-bar-aksi] {
+    transition: transform 150ms ease-out;
+  }
+  html[data-kombo-buka] [data-bar-aksi] {
+    @apply pointer-events-none;
+    transform: translateY(130%);
+  }
+  html[data-bar-aksi-aktif] {
+    --h-baraksi: 4.5rem;
+  }
 }
 
 @layer utilities {

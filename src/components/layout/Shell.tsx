@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, CirclePlus, LogOut, Menu as MenuIcon, TriangleAlert, Type } from 'lucide-react';
+import { Bell, CirclePlus, LogOut, Menu as MenuIcon, ShieldQuestion, TriangleAlert, Type } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { PERISTIWA_SEGARKAN } from '@/lib/client/api';
@@ -232,6 +232,23 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
           <div role="note" className="tanpa-cetak bg-demo px-4 py-1.5 text-center text-meta font-semibold text-demo-foreground">
             MODE DEMO <span className="font-normal">· seluruh data fiktif, unggah dan pesan hanya simulasi</span>
           </div>
+        )}
+        {/*
+          ALR-03: antrean validasi disebut di tempat yang tidak bisa dilewatkan.
+          Lencana kecil di menu samping terlalu mudah terlewat, sementara panel
+          yang mengapung akan menutupi kontrol. Spanduk ini ikut mengalir
+          bersama halaman, dan bisa ditekan langsung ke antreannya.
+        */}
+        {ringkasan.validasi > 0 && !path.startsWith('/validasi') && (
+          <Link
+            href="/validasi"
+            data-spanduk-validasi
+            className="tanpa-cetak flex min-h-11 items-center justify-center gap-2 bg-status-pending-soft px-4 text-center text-meta font-semibold text-status-pending-strong hover:underline"
+          >
+            <ShieldQuestion className="size-[18px] shrink-0" aria-hidden />
+            {ringkasan.validasi} laporan menunggu validasi Anda
+            <span className="font-normal">· buka antrean</span>
+          </Link>
         )}
         <main
           id="konten"

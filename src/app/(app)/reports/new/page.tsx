@@ -40,7 +40,7 @@ export default async function NewProblem({ searchParams }: { searchParams: Promi
       )}
       <FormLaporan
         key={jarwo?.id ?? 'baru'}
-        data={dataForm(user.departmentId, can(user, 'report.createOnBehalf') ? user.id : undefined)}
+        data={dataForm(user, user.departmentId, can(user, 'report.createOnBehalf') ? user.id : undefined)}
         awal={awal}
         kunciDraf={jarwo ? undefined : `phm:draf:${user.id}`}
       />

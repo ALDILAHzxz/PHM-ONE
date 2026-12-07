@@ -143,9 +143,10 @@ export default async function Jarwo({ searchParams }: { searchParams: Promise<SP
                     ))}
                   </tr>
                 </thead>
+                {/* Baris tabel tidak punya sorotan hover: laporan Jarwo memang tidak bisa dibuka per baris, aksinya ada di kolom Aksi. */}
                 <tbody>
                   {h.items.map((j) => (
-                    <tr key={j.id} data-jarwo={j.sourceNumber} className="hover:bg-accent">
+                    <tr key={j.id} data-jarwo={j.sourceNumber}>
                       <td className={cn(td, 'whitespace-nowrap')}>
                         <span className="font-mono font-semibold">{j.sourceNumber}</span>
                         <span className="angka-rata block text-muted-foreground">{fmtTanggal(j.receivedAt)}</span>

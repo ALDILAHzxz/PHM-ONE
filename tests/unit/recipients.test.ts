@@ -26,6 +26,20 @@ describe('NOTIF-01 laporan baru', () => {
   it('tidak ada penerima ganda', () => expect(new Set(ids(p)).size).toBe(ids(p).length));
 });
 
+describe('ALR-05 · pengingat antrean validasi', () => {
+  const r = laporan({ status: 'PENDING_VALIDATION', submittedForValidationById: 'kry-eng', submittedForValidationAt: '2026-11-24T03:00:00.000Z' });
+  it('mengingatkan Kadept yang sah, menyebut lamanya', () => {
+    const hasil = penerima({ jenis: 'ANTREAN_VALIDASI', report: r, hariKerja: 1 }, k);
+    expect(hasil.map((x) => x.userId)).toEqual(['kdp-eng']);
+    expect(hasil[0].reason).toContain('1 hari kerja');
+    expect(hasil[0].type).toBe('NEED_VALIDATION');
+  });
+  it('yang sudah lewat batas ikut dibawa ke Pimpinan', () => {
+    const lama = { ...r, submittedForValidationAt: '2026-11-19T03:00:00.000Z' };
+    expect(ids({ jenis: 'ANTREAN_VALIDASI', report: lama, hariKerja: 4 })).toEqual(['kdp-eng', 'pmp']);
+  });
+});
+
 describe('peristiwa lain', () => {
   it('status berubah: pembuat, atas nama, PIC, subscriber', () =>
     expect(ids({ jenis: 'STATUS_BERUBAH', report: laporan({ reportedForId: 'kry-qc' }), actorId: 'ldr-eng' })).toEqual(['kry-eng', 'kry-prod', 'kry-qc', 'ldr-qc']));
@@ -41,6 +55,10 @@ describe('peristiwa lain', () => {
     expect(ids({ jenis: 'DITOLAK', report, actorId: 'kdp-eng' })).toEqual(['kry-eng', 'kry-prod', 'kry-qc']);
   });
   it('overdue → PIC + Kadept PIC', () => expect(ids({ jenis: 'OVERDUE', report: laporan() })).toEqual(['kdp-eng', 'kry-eng']));
+  it('ALR-04: eskalasi tingkat Pimpinan menambah Pimpinan, bukan menggantikan', () =>
+    expect(ids({ jenis: 'OVERDUE', report: laporan(), tingkat: 'PIMPINAN' })).toEqual(['kdp-eng', 'kry-eng', 'pmp']));
+  it('ALR-04: tingkat Kadept belum menyentuh Pimpinan', () =>
+    expect(ids({ jenis: 'OVERDUE', report: laporan(), tingkat: 'KADEPT' })).toEqual(['kdp-eng', 'kry-eng']));
   it('PO dibuat → pengelola PO + Pimpinan', () =>
     expect(ids({ jenis: 'PO_DIBUAT', po: {} as PurchaseOrder, actorId: 'adm' })).toEqual(['ldr-pur', 'pmp']));
 });

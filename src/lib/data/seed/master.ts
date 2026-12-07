@@ -58,8 +58,15 @@ export const MACHINES: Machine[] = [
   ...mesin('area-kantor', 'Printer Kantor PK-01'),
 ];
 
+/**
+ * Kategori penyebab (FRM-03). Daftar sementara: 11 kategori prototipe +
+ * Quality, Safety, dan Supplier yang ada di sistem berjalan tetapi hilang di
+ * sini. Daftar final masih menunggu keputusan PHM (Keputusan terbuka no. 1),
+ * jadi urutannya sengaja dibuat mudah diubah lewat Admin → Master data.
+ */
 export const CATEGORIES: Category[] = [
-  'Lainnya', 'Dies', 'Machine', '5R', 'Delivery', 'Jig', 'Proses', 'Maintenance', 'Manpower', 'Material', 'Personal Improvement',
+  'Dies', 'Machine', '5R', 'Delivery', 'Jig', 'Proses', 'Maintenance', 'Manpower', 'Material',
+  'Quality', 'Safety', 'Supplier', 'Personal Improvement', 'Lainnya',
 ].map((name) => ({ id: slug(name), name, status: 'ACTIVE' }));
 
 type Bahan = [nik: string, name: string, role: User['role'], departmentId: string];

@@ -61,12 +61,32 @@ export function isPic(u: Aktor, r: Pick<ProblemReport, 'picUserIds' | 'picDepart
   return r.picUserIds.includes(u.id) || (isPengelolaDept(u) && r.picDepartmentIds.includes(u.departmentId));
 }
 
-/** Ruang lingkup data (§4.1). Dipakai repository untuk menyaring daftar. */
+/**
+ * Ruang lingkup PRIBADI (§4.1): laporan yang terkait langsung dengan orang
+ * ini. Dipakai untuk "Dashboard Saya" dan "My Problem", yang memang personal.
+ * Untuk hak BACA pakai `bisaBaca`, yang lebih luas.
+ */
 export function dalamLingkup(u: Aktor, r: ProblemReport): boolean {
   if (isLintasDepartemen(u)) return true;
   if (r.createdById === u.id || r.reportedForId === u.id || r.picUserIds.includes(u.id)) return true;
   if (isPengelolaDept(u)) return r.departmentId === u.departmentId || r.picDepartmentIds.includes(u.departmentId);
   return false;
+}
+
+/**
+ * Ruang lingkup BACA (ALR-01).
+ *
+ * Karyawan menerima notifikasi "departemen Anda PIC" tetapi dulu tidak bisa
+ * membukanya: pembatasannya lebih ketat daripada sistem berjalan, dan
+ * notifikasi yang tidak bisa ditindaklanjuti membuat orang berhenti membaca
+ * notifikasi. Sejak sini Karyawan boleh MEMBACA laporan departemennya sendiri
+ * dan laporan yang departemennya menjadi PIC. Hak mengubah tidak ikut melebar:
+ * `report.edit`, `report.handle`, dan kawan-kawan tetap memakai aturannya
+ * masing-masing, dan `dalamLingkup` tetap sempit untuk tampilan pribadi.
+ */
+export function bisaBaca(u: Aktor, r: ProblemReport): boolean {
+  if (dalamLingkup(u, r)) return true;
+  return u.role === 'KARYAWAN' && (r.departmentId === u.departmentId || r.picDepartmentIds.includes(u.departmentId));
 }
 
 export function check(u: Aktor, aksi: Aksi, s: Sumber = {}): Hasil {
@@ -80,7 +100,7 @@ export function check(u: Aktor, aksi: Aksi, s: Sumber = {}): Hasil {
 
     case 'report.view':
       if (!r) return butuhLaporan();
-      return dalamLingkup(u, r) ? YA : tidak('Laporan ini di luar ruang lingkup Anda.');
+      return bisaBaca(u, r) ? YA : tidak('Laporan ini di luar ruang lingkup Anda.');
 
     case 'report.create':
       return u.role === 'PIMPINAN' ? tidak('Pimpinan tidak membuat problem report.') : YA;
@@ -148,20 +168,38 @@ export function check(u: Aktor, aksi: Aksi, s: Sumber = {}): Hasil {
       if (u.role !== 'ADMIN') return tidak('Koreksi laporan COMPLETED hanya oleh Admin.');
       return r.status === 'COMPLETED' ? YA : tidak('Koreksi hanya untuk laporan COMPLETED.');
 
-    case 'media.upload':
+    case 'media.upload': {
       if (!r) return butuhLaporan();
-      if (s.mediaKind === 'FOTO_BEFORE' || s.mediaKind === 'VIDEO_BEFORE') return check(u, 'report.edit', s);
+      if (s.mediaKind === 'FOTO_BEFORE' || s.mediaKind === 'VIDEO_BEFORE') {
+        // FRM-07: bukti Before boleh ditambah selama laporan belum ditutup.
+        // Dulu ini ikut `report.edit`, yang hanya berlaku saat OPEN — pelapor
+        // jadi tidak bisa melengkapi fotonya sendiri begitu PIC mulai bekerja.
+        const berhak =
+          u.role === 'ADMIN' ||
+          (u.role !== 'PIMPINAN' && (r.createdById === u.id || r.reportedForId === u.id)) ||
+          (isPengelolaDept(u) && r.departmentId === u.departmentId) ||
+          isPic(u, r);
+        if (!berhak) return tidak('Hanya pelapor, PIC, Leader/Kadept departemen pelapor, atau Admin yang bisa menambah bukti Before.');
+        return r.status !== 'COMPLETED' && r.status !== 'CANCELLED'
+          ? YA
+          : tidak('Laporan sudah ditutup, bukti tidak bisa diubah lagi.');
+      }
       if (u.role !== 'ADMIN' && !isPic(u, r)) return tidak('Hanya PIC yang bisa mengunggah bukti After.');
       return r.status === 'ON_PROGRESS' ? YA : tidak('Bukti After diunggah saat laporan berstatus ON PROGRESS.');
+    }
 
     case 'reaction.toggle':
+      // ALR-08: apresiasi terbuka untuk semua role yang boleh membaca laporan,
+      // tetapi tidak untuk pekerjaan sendiri — poin yang bisa diberikan ke diri
+      // sendiri tidak berarti apa-apa di peringkat MPR.
       if (!r) return butuhLaporan();
-      if (!dalamLingkup(u, r)) return tidak('Laporan ini di luar ruang lingkup Anda.');
-      return r.status === 'COMPLETED' ? YA : tidak('Apresiasi hanya untuk laporan COMPLETED.');
+      if (!bisaBaca(u, r)) return tidak('Laporan ini di luar ruang lingkup Anda.');
+      if (r.status !== 'COMPLETED') return tidak('Apresiasi hanya untuk laporan COMPLETED.');
+      return terlibatLangsung(u.id, r) ? tidak('Apresiasi tidak bisa diberikan untuk laporan Anda sendiri.') : YA;
 
     case 'subscription.toggle':
       if (!r) return butuhLaporan();
-      return dalamLingkup(u, r) ? YA : tidak('Laporan ini di luar ruang lingkup Anda.');
+      return bisaBaca(u, r) ? YA : tidak('Laporan ini di luar ruang lingkup Anda.');
 
     case 'jarwo.map':
     case 'jarwo.createReport':

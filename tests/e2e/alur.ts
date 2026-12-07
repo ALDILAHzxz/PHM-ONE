@@ -17,12 +17,15 @@ export interface IsiLaporan {
   pic?: string;
   mesin?: string;
   priority?: string;
+  /** FRM-03: kategori penyebab kini wajib. */
+  kategori?: string;
 }
 
 /** Isi New Problem lewat UI lalu simpan. Mengembalikan id laporan. */
 export async function buatLaporan(page: Page, i: IsiLaporan): Promise<{ id: string; nomor: string }> {
   await page.goto('/reports/new');
   await pilihCombo(page, 'machineId', i.mesin ?? 'Press 110T-01');
+  await pilihCombo(page, 'categoryId', i.kategori ?? 'Machine');
   await page.getByLabel(/^Deskripsi/).fill(i.deskripsi);
   await page.getByRole('button', { name: i.priority ?? 'MEDIUM', exact: true }).click();
   const besok = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
@@ -52,6 +55,9 @@ export async function ajukanSelesai(page: Page, id: string) {
   await expect(tombol).toBeDisabled();
   await page.locator('#rootCause').fill('Baut pengikat kendor karena getaran.');
   await page.locator('#actionDescription').fill('Baut diganti dan dikencangkan, masuk daftar cek harian.');
+  // ALR-02: CAPA opsional, tapi diisi di jalur bahagia agar Analysis punya data.
+  await page.locator('#correctiveAction').fill('Baut diganti dengan spare dan torsi dicek ulang.');
+  await page.locator('#preventiveAction').fill('Pengecekan torsi baut masuk daftar cek harian.');
   const hari = await page.locator('#completionDate').getAttribute('max');
   await page.locator('#completionDate').fill(hari!);
   await expect(page.locator('#alasan-ajukan').filter({ visible: true })).toContainText('Foto After');

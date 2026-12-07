@@ -66,7 +66,7 @@ export default function SystemStatusPage() {
               </span>
             </div>
             <div className="flex items-center justify-between py-1.5">
-              <span className="text-teks">Beesha AI Assistant (Simulated Engine)</span>
+              <span className="text-teks">Bheesa AI Assistant (Simulated Engine)</span>
               <span className="inline-flex items-center gap-1 text-emerald-600 font-bold">
                 <CheckCircle2 className="h-[1.125rem] w-[1.125rem] shrink-0" /> Siap
               </span>

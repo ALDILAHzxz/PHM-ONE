@@ -1,5 +1,5 @@
 import 'server-only';
-import { dalamLingkup } from '../../auth/permissions';
+import { bisaBaca } from '../../auth/permissions';
 import { ymd } from '../../format';
 import type { JarwoReport, Page, Priority, ReportStatus, SessionUser } from '../../types';
 import { db } from '../store';
@@ -56,7 +56,7 @@ export function daftarJarwo(u: SessionUser, f: FilterJarwo, page: number, pageSi
       return {
         ...j,
         departmentName: d.departments.find((x) => x.id === j.departmentId)?.name ?? null,
-        dpr: r ? { id: r.id, reportNumber: r.reportNumber, status: r.status, boleh: dalamLingkup(u, r) } : null,
+        dpr: r ? { id: r.id, reportNumber: r.reportNumber, status: r.status, boleh: bisaBaca(u, r) } : null,
         overdue: j.jarwoStatus === 'TERBUKA' && j.dueDate !== null && j.dueDate < today,
       };
     }),
@@ -70,7 +70,12 @@ export function sebaranJarwo(f: FilterJarwo): { id: string; name: string; n: num
   return [...m].map(([id, n]) => ({ id, name: nama(id), n })).sort((a, b) => b.n - a.n);
 }
 
-/** DASH-05 */
-export function jarwoTerbuka(dept: string | null): number {
-  return db().jarwo.filter((j) => belumDitangani(j) && (dept === null || j.departmentId === dept)).length;
+/** DASH-05. DSH-02: kartu dashboard butuh daftarnya, bukan hanya jumlahnya. */
+export function jarwoBelumDitangani(dept: string | null): JarwoReport[] {
+  return db()
+    .jarwo.filter((j) => belumDitangani(j) && (dept === null || j.departmentId === dept))
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 }
+
+/** DASH-05 */
+export const jarwoTerbuka = (dept: string | null): number => jarwoBelumDitangani(dept).length;

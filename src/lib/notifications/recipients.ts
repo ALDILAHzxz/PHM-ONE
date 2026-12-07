@@ -2,7 +2,7 @@
  * Penerima notifikasi (PRD NOTIF-01). Fungsi murni: laporan baru TIDAK pernah
  * disiarkan ke semua pengguna.
  */
-import { alasanEskalasi, validatorSah } from '../report/status';
+import { ALASAN_ESKALASI_LABEL, alasanEskalasi, validatorSah, type TingkatOverdue } from '../report/status';
 import type { Department, Notification, PicSubscription, ProblemReport, PurchaseOrder, User } from '../types';
 
 export type Peristiwa =
@@ -12,7 +12,10 @@ export type Peristiwa =
   | { jenis: 'AJUKAN_SELESAI'; report: ProblemReport; actorId: string }
   | { jenis: 'DIVALIDASI'; report: ProblemReport; actorId: string }
   | { jenis: 'DITOLAK'; report: ProblemReport; actorId: string }
-  | { jenis: 'OVERDUE'; report: ProblemReport }
+  /** ALR-04: `tingkat` menentukan sampai ke mana eskalasinya dibawa. */
+  | { jenis: 'OVERDUE'; report: ProblemReport; tingkat?: TingkatOverdue }
+  /** ALR-05: pengingat harian untuk antrean validasi yang menggantung. */
+  | { jenis: 'ANTREAN_VALIDASI'; report: ProblemReport; hariKerja: number }
   | { jenis: 'PO_DIBUAT'; po: PurchaseOrder; actorId: string };
 
 export interface Penerima {
@@ -95,9 +98,23 @@ export function penerima(p: Peristiwa, k: Konteks): Penerima[] {
     case 'OVERDUE': {
       const r = p.report;
       for (const id of r.picUserIds) tambah(id, 'OVERDUE', 'Anda PIC dan target sudah lewat');
-      for (const u of aktif.values())
-        if (u.role === 'KADEPT' && r.picDepartmentIds.includes(u.departmentId))
-          tambah(u.id, 'OVERDUE', `Target lewat di Departemen ${namaDept(u.departmentId)} (Anda Kepala Departemen)`);
+      // ALR-04 (aturan demo): lewat 1 hari kerja → Kadept; lewat 3 → Pimpinan.
+      // Sebelumnya hanya PIC dan Kadept yang dikabari, berapa lama pun lewatnya.
+      if (p.tingkat === 'KADEPT' || p.tingkat === 'PIMPINAN' || p.tingkat === undefined)
+        for (const u of aktif.values())
+          if (u.role === 'KADEPT' && r.picDepartmentIds.includes(u.departmentId))
+            tambah(u.id, 'OVERDUE', `Target lewat di Departemen ${namaDept(u.departmentId)} (Anda Kepala Departemen)`);
+      if (p.tingkat === 'PIMPINAN')
+        for (const u of aktif.values()) if (u.role === 'PIMPINAN') tambah(u.id, 'OVERDUE', 'Eskalasi: target lewat 3 hari kerja atau lebih');
+      break;
+    }
+    case 'ANTREAN_VALIDASI': {
+      const r = p.report;
+      const lama = `${p.hariKerja} hari kerja`;
+      for (const u of validatorSah(r, k.users)) tambah(u.id, 'NEED_VALIDATION', `Masih menunggu validasi Anda sejak ${lama} (Kadept ${namaDept(u.departmentId)})`);
+      const alasan = alasanEskalasi(r, k.users, k.now);
+      if (alasan)
+        for (const u of aktif.values()) if (u.role === 'PIMPINAN') tambah(u.id, 'NEED_VALIDATION', `Eskalasi: ${ALASAN_ESKALASI_LABEL[alasan]}`);
       break;
     }
     case 'PO_DIBUAT':

@@ -39,7 +39,7 @@ function labelPeriode(p: string, dari: string, sampai: string): string | null {
   const preset = PRESET_PERIODE.find((x) => x.value === p);
   if (preset) return preset.label;
   if (/^\d{4}-\d{2}$/.test(p)) return fmtBulan(p);
-  if (p === 'rentang' && (dari || sampai)) return `${dari ? fmtTanggal(dari) : 'Awal'} – ${sampai ? fmtTanggal(sampai) : 'sekarang'}`;
+  if (p === 'rentang') return dari || sampai ? `${dari ? fmtTanggal(dari) : 'Awal'} – ${sampai ? fmtTanggal(sampai) : 'sekarang'}` : 'Rentang khusus';
   return null;
 }
 
@@ -49,6 +49,7 @@ export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci
   const [buka, setBuka] = useState(false);
   const popRef = useRef<HTMLDivElement>(null);
   const idCari = useId();
+  const idPanel = useId();
 
   const nilai = (k: string) => params.get(k) ?? '';
   const pilihan = (k: string) => nilai(k).split(',').filter(Boolean);
@@ -108,11 +109,15 @@ export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci
               className="min-h-12 px-3 sm:px-4"
               full={tanpaCari}
               aria-expanded={buka}
+              aria-controls={idPanel}
               onClick={() => setBuka((b) => !b)}
             >
               Filter{jumlahFilter > 0 ? ` (${jumlahFilter})` : ''}
             </Button>
             <div
+              id={idPanel}
+              role="group"
+              aria-label="Filter"
               className={cn(
                 'absolute right-0 top-full z-nav mt-2 hidden w-[46rem] max-w-[85vw] rounded-kartu border border-border bg-card p-5 shadow-pop',
                 tanpaCari && 'desktop:left-0 desktop:right-auto',
@@ -161,7 +166,7 @@ export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci
 
       {anak}
 
-      {(chips.length > 0 || terkunci.length > 0) && (
+      {(adaAktif || terkunci.length > 0) && (
         <div className="tanpa-gulir -mx-1 flex items-center gap-2 overflow-x-auto px-1 py-0.5 desktop:flex-wrap desktop:overflow-visible">
           {terkunci.map((t) => (
             <ChipTerkunci key={t}>{t}</ChipTerkunci>
@@ -198,6 +203,7 @@ function KolomCari({ id, nilai, placeholder, onCari }: { id: string; nilai: stri
   const [teks, setTeks] = useState(nilai);
   const terkirim = useRef(nilai);
   const cari = useRef(onCari);
+  const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     cari.current = onCari;
   });
@@ -220,6 +226,17 @@ function KolomCari({ id, nilai, placeholder, onCari }: { id: string; nilai: stri
     return () => clearTimeout(h);
   }, [teks]);
 
+  /**
+   * Tanpa menunggu debounce. Dipakai tombol kosongkan, tombol "cari" di papan
+   * tombol HP, dan Escape: ketiganya tindakan yang disengaja, jadi menunggu
+   * 300 ms hanya membuat layar terasa tidak menanggapi.
+   */
+  const kirimSekarang = (q: string) => {
+    setTeks(q);
+    terkirim.current = q;
+    cari.current(q);
+  };
+
   return (
     <div className="relative min-w-0 flex-1">
       <label htmlFor={id} className="sr-only">
@@ -227,6 +244,7 @@ function KolomCari({ id, nilai, placeholder, onCari }: { id: string; nilai: stri
       </label>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <input
+        ref={input}
         id={id}
         type="text"
         role="searchbox"
@@ -235,9 +253,30 @@ function KolomCari({ id, nilai, placeholder, onCari }: { id: string; nilai: stri
         placeholder={placeholder}
         value={teks}
         onChange={(e) => setTeks(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            kirimSekarang(teks.trim());
+          } else if (e.key === 'Escape' && teks) {
+            // Jangan sampai ikut menutup popover filter: ini membersihkan kolom.
+            e.preventDefault();
+            e.stopPropagation();
+            kirimSekarang('');
+          }
+        }}
       />
       {teks && (
-        <IconButton icon={X} label="Kosongkan pencarian" className="absolute right-0.5 top-1/2 -translate-y-1/2" onClick={() => setTeks('')} />
+        <IconButton
+          icon={X}
+          label="Kosongkan pencarian"
+          className="absolute right-0.5 top-1/2 -translate-y-1/2"
+          // Tombolnya hilang setelah ditekan; tanpa ini fokus jatuh ke <body>
+          // dan pengguna papan tombol kehilangan tempatnya.
+          onClick={() => {
+            kirimSekarang('');
+            input.current?.focus();
+          }}
+        />
       )}
     </div>
   );

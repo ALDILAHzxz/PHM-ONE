@@ -5,10 +5,22 @@
  */
 import { isoWib, tambahHari, ym, ymd } from '../../format';
 import type { ProblemReport, ReportHistory, ReportMedia, ReportStatus, User } from '../../types';
-import { USERS } from './master';
+import { MACHINES, SECTIONS, USERS } from './master';
 import type { HasilSeedLaporan } from './reports';
 
 const U = (id: string): User => USERS.find((u) => u.id === id)!;
+const namaMesin = (id: string): string => MACHINES.find((m) => m.id === id)?.name ?? id;
+/** Section diturunkan dari tempat kejadian (DAT-01). */
+const SECTION_LOKASI: Record<string, string> = {
+  'line-a': 'produksi-stamping',
+  'line-b': 'produksi-stamping',
+  'line-w1': 'produksi-welding',
+  'line-w2': 'produksi-welding',
+  'line-asm': 'produksi-assembly',
+  'area-qc': 'qc-proses-inspeksi-awal',
+  'area-dies': 'engineering-dies-jig',
+};
+const sectionDari = (lokasi: string): string | undefined => SECTIONS.find((x) => x.id === SECTION_LOKASI[lokasi])?.name;
 
 /** Mundur n hari kerja dari tanggal WIB. */
 function hariKerjaLalu(hari: string, n: number): string {
@@ -36,6 +48,12 @@ interface Resep {
   mesin: string;
   lokasi: string;
   kategori: string;
+  /** DAT-01/FRM-06: konteks lantai produksi supaya kolom baru terlihat terisi. */
+  shift?: '1' | '2' | '3';
+  partNumber?: string;
+  ngQty?: number;
+  downtimeMin?: number;
+  lineStopped?: boolean;
 }
 
 export function tambahDataUji(seed: HasilSeedLaporan, hariIni: string, acuan: Date): void {
@@ -50,28 +68,33 @@ export function tambahDataUji(seed: HasilSeedLaporan, hariIni: string, acuan: Da
       id: `r-uji-validasi-${n}`, pembuat: n === 2 ? 'u-ldr-001' : 'u-kry-001', pic: ['u-ldr-005'], penangan: 'u-ldr-005', status: 'PENDING_VALIDATION',
       umur: 3 + n, deskripsi: ['Jig welding bergeser 2 mm dari posisi standar', 'Dies stamping retak di sudut bawah', 'Locator jig aus sehingga part miring'][n - 1],
       mesin: ['robot-welding-rw-01', 'press-200t-01', 'spot-welding-sw-02'][n - 1], lokasi: ['line-w1', 'line-a', 'line-w1'][n - 1], kategori: ['jig', 'dies', 'jig'][n - 1],
+      shift: (['1', '2', '3'] as const)[n - 1], partNumber: ['PHM-6180-L', 'PHM-5241-A', 'PHM-6180-R'][n - 1],
+      ngQty: [18, 240, 6][n - 1], downtimeMin: [35, 180, 15][n - 1], lineStopped: n === 2,
     })),
     // 2a. Eskalasi: Kadept Engineering adalah pelapor.
     {
       id: 'r-uji-eskalasi-1', pembuat: 'u-kdp-003', pic: ['u-ldr-005'], penangan: 'u-ldr-005', status: 'PENDING_VALIDATION', umur: 4,
       deskripsi: 'Surface grinding bergetar saat kecepatan tinggi', mesin: 'surface-grinding-sg-01', lokasi: 'area-dies', kategori: 'machine',
+      shift: '2', downtimeMin: 90,
     },
     // 2b. Eskalasi: menunggu validasi lebih dari 3 hari kerja.
     {
       id: 'r-uji-eskalasi-2', pembuat: 'u-kry-004', pic: ['u-kry-006'], penangan: 'u-kry-006', status: 'PENDING_VALIDATION', umur: 12,
       diajukan: hariKerjaLalu(hariIni, 5), deskripsi: 'Wire cut berhenti di tengah proses pemotongan', mesin: 'wire-cut-wc-01', lokasi: 'area-dies', kategori: 'machine',
+      shift: '3', downtimeMin: 240,
     },
     // 3. ON PROGRESS milik Citra, untuk Ajukan Selesai.
     ...[1, 2].map((n): Resep => ({
       id: `r-uji-tangani-${n}`, pembuat: n === 1 ? 'u-kry-002' : 'u-kry-005', pic: ['u-ldr-005'], penangan: 'u-ldr-005', status: 'ON_PROGRESS', umur: n,
       deskripsi: ['Punch dies tumpul, burr melebihi batas gambar', 'Clamp jig inspeksi tidak mengunci'][n - 1],
       mesin: ['press-80t-01', 'meja-inspeksi-mi-02'][n - 1], lokasi: ['line-b', 'area-qc'][n - 1], kategori: ['dies', 'jig'][n - 1],
+      shift: '1', partNumber: ['PHM-7312-A', 'STAY-FR-11'][n - 1], ngQty: [52, 9][n - 1], downtimeMin: [60, 0][n - 1], lineStopped: n === 1,
     })),
     // 4. Pernah ditolak Kadept, kembali ON PROGRESS.
     {
       id: 'r-uji-ditolak-1', pembuat: 'u-kry-003', pic: ['u-ldr-005'], penangan: 'u-ldr-005', status: 'ON_PROGRESS', umur: 6,
       ditolak: 'Foto After belum memperlihatkan bagian yang diperbaiki.', deskripsi: 'Baut pengikat jig kendor setelah 2 jam produksi',
-      mesin: 'spot-welding-sw-01', lokasi: 'line-w1', kategori: 'jig',
+      mesin: 'spot-welding-sw-01', lokasi: 'line-w1', kategori: 'jig', shift: '2', partNumber: 'BRKT-ENG-02', ngQty: 24, downtimeMin: 45,
     },
   ];
 
@@ -100,7 +123,16 @@ export function tambahDataUji(seed: HasilSeedLaporan, hariIni: string, acuan: Da
       machineId: x.mesin,
       categoryId: x.kategori,
       dampak: ['QUALITY', 'PRODUCTIVITY'],
-      description: `${x.deskripsi} (data uji).`,
+      section: sectionDari(x.lokasi),
+      shift: x.shift ?? '1',
+      partNumber: x.partNumber,
+      ngQty: x.ngQty,
+      downtimeMin: x.downtimeMin,
+      lineStopped: x.lineStopped ?? false,
+      // DAT-01: tanpa akhiran "(data uji)". Mode demo sudah ditandai spanduk di
+      // setiap halaman; menempelkannya ke deskripsi membuat laporan ini terbaca
+      // berbeda dari laporan lain saat ditunjukkan ke calon pengguna.
+      description: `${x.deskripsi} (${namaMesin(x.mesin)}).`,
       priority: 'HIGH',
       jenis: 'MASALAH',
       dueDate: tambahHari(hariIni, 7),
@@ -130,6 +162,8 @@ export function tambahDataUji(seed: HasilSeedLaporan, hariIni: string, acuan: Da
       const t = waktu(tanggal, jam);
       r.rootCause = 'Komponen aus dan belum ada jadwal pemeriksaan berkala.';
       r.actionDescription = 'Komponen diganti, posisi dicek ulang, 20 part pertama diperiksa.';
+      r.correctiveAction = 'Komponen yang aus diganti dan part yang sudah terproses disortir 100%.';
+      r.preventiveAction = 'Pemeriksaan komponen ini masuk ke daftar cek harian operator.';
       r.completionDate = ymd(t);
       r.submittedForValidationById = penangan.id;
       r.submittedForValidationAt = t;

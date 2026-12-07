@@ -71,11 +71,62 @@ describe('The Best Performance', () => {
 describe('KPI', () => {
   const arr = [done(), done({ verifiedAt: '2026-11-14T00:00:00.000Z' }), laporan({ id: 'o1' }), laporan({ id: 'c1', status: 'CANCELLED' }), laporan({ id: 'l1', reportedAt: '2026-10-05T00:00:00.000Z' })];
   it('bulan ini', () =>
-    expect(kpi(sumber(arr), '2026-11')).toEqual({ masuk: 4, selesai: 2, terbuka: 1, medianTanggap: 5, medianSelesai: 72, tertutupSendiri: 0 }));
+    expect(kpi(sumber(arr), '2026-11')).toEqual({ masuk: 4, selesai: 2, terbuka: 1, medianTanggap: 5, medianSelesai: 72, medianValidasi: null, tertutupSendiri: 0 }));
   it('pembanding bulan lalu', () => expect(kpiDuaBulan(sumber(arr), '2026-11').lalu.masuk).toBe(1));
   it('waktu tanggap', () => {
     expect(tanggap(done({ id: 'x' }), [h('x', '2026-11-10T02:30:00.000Z')])).toEqual({ jam: 2.5, oleh: 'kry-eng' });
     expect(tanggap(done({ id: 'x' }), [])).toBeNull();
+  });
+});
+
+describe('MPR-05 · periode dipotong pada tanggal yang sama', () => {
+  const arr = [
+    laporan({ id: 'n1', reportedAt: '2026-11-03T00:00:00.000Z' }),
+    laporan({ id: 'n2', reportedAt: '2026-11-20T00:00:00.000Z' }),
+    laporan({ id: 'd1', reportedAt: '2026-12-02T00:00:00.000Z' }),
+  ];
+  it('bulan berjalan dibandingkan dengan tanggal yang sama bulan lalu', () => {
+    const { kini, lalu } = kpiDuaBulan(sumber(arr), '2026-12', 7);
+    expect([kini.masuk, lalu.masuk]).toEqual([1, 1]);
+  });
+  it('tanpa pemotongan, bulan lalu yang penuh terlihat jauh lebih besar', () => {
+    const { kini, lalu } = kpiDuaBulan(sumber(arr), '2026-12');
+    expect([kini.masuk, lalu.masuk]).toEqual([1, 2]);
+  });
+  it('selesai juga ikut dipotong', () => {
+    const r = done({ verifiedAt: '2026-11-20T00:00:00.000Z' });
+    expect(selesaiBulan([r], '2026-11', 7)).toHaveLength(0);
+    expect(selesaiBulan([r], '2026-11', 25)).toHaveLength(1);
+  });
+});
+
+describe('ALR-05 · median tunggu validasi', () => {
+  it('dihitung dari pengajuan selesai sampai divalidasi', () => {
+    const arr = [
+      done({ submittedForValidationAt: '2026-11-11T00:00:00.000Z' }),
+      done({ submittedForValidationAt: '2026-11-11T12:00:00.000Z' }),
+    ];
+    expect(kpi(sumber(arr), '2026-11').medianValidasi).toBe(18); // median dari 24 dan 12 jam
+  });
+  it('laporan tanpa jejak pengajuan tidak ikut dihitung', () => {
+    expect(kpi(sumber([done()]), '2026-11').medianValidasi).toBeNull();
+  });
+});
+
+describe('MPR-02 · minimal 3 laporan di semua peringkat', () => {
+  const arr = [
+    done({ departmentId: 'qc-proses' }),
+    done({ departmentId: 'produksi' }),
+    done({ departmentId: 'produksi' }),
+    done({ departmentId: 'produksi' }),
+    laporan({ id: 'p4', departmentId: 'produksi' }),
+  ];
+  it('departemen dengan 1 laporan dan rasio 100% tidak lagi menjadi juara', () => {
+    const p = peringkatDept(sumber(arr), '2026-11');
+    expect(p.map((x) => [x.departmentId, x.cukup, Math.round(x.rasio)])).toEqual([
+      ['produksi', true, 75],
+      ['qc-proses', false, 100],
+    ]);
   });
 });
 

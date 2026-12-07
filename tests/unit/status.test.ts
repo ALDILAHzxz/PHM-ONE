@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { agingHari, alasanEskalasi, canTransition, hariKerjaBerlalu, isOverdue, syaratAjukanSelesai, TRANSITIONS, validatorSah } from '@/lib/report/status';
+import {
+  agingHari, alasanEskalasi, canTransition, hariKerjaBerlalu, isOverdue, lewatTargetHari, syaratAjukanSelesai, tambahHariKerja,
+  targetDariPriority, tingkatEskalasiOverdue, TRANSITIONS, validatorSah,
+} from '@/lib/report/status';
 import type { ReportStatus } from '@/lib/types';
 import { laporan, NOW, SEMUA, U, user } from './bantu';
 
@@ -79,4 +82,35 @@ describe('validator dan eskalasi', () => {
     expect(alasanEskalasi({ ...p, submittedForValidationAt: '2026-11-19T03:00:00Z' }, SEMUA, NOW)).toBe('LEWAT_BATAS');
   });
   it('status selain PENDING_VALIDATION tidak pernah dieskalasi', () => expect(alasanEskalasi({ ...p, status: 'ON_PROGRESS' }, SEMUA, NOW)).toBeNull());
+});
+
+describe('DSH-03 · lewat target', () => {
+  it('nol bila belum lewat atau tanpa target', () => {
+    expect(lewatTargetHari(laporan({ dueDate: '2026-11-30' }), '2026-11-25')).toBe(0);
+    expect(lewatTargetHari(laporan({ dueDate: null }), '2026-11-25')).toBe(0);
+  });
+  it('dihitung dari dueDate, bukan dari tanggal kejadian', () => {
+    expect(lewatTargetHari(laporan({ dueDate: '2026-11-20' }), '2026-11-25')).toBe(5);
+    expect(agingHari(laporan({ reportedAt: '2026-11-10T00:00:00.000Z' }), '2026-11-25')).toBe(15);
+  });
+  it('berhenti pada tanggal validasi untuk laporan yang sudah selesai', () => {
+    const r = laporan({ dueDate: '2026-11-20', status: 'COMPLETED', verifiedAt: '2026-11-22T03:00:00.000Z' });
+    expect(lewatTargetHari(r, '2026-12-31')).toBe(2);
+  });
+});
+
+describe('ALR-04 · target dari priority dan eskalasi bertingkat (aturan demo)', () => {
+  it('hari kerja, akhir pekan dilewati', () => {
+    // 2026-11-20 Jumat → +1 hari kerja = Senin 23.
+    expect(tambahHariKerja('2026-11-20', 1)).toBe('2026-11-23');
+    expect(targetDariPriority('2026-11-20', 'CRITICAL')).toBe('2026-11-23');
+    expect(targetDariPriority('2026-11-20', 'HIGH')).toBe('2026-11-25');
+  });
+  it('belum lewat target: tanpa tingkat', () => expect(tingkatEskalasiOverdue(laporan({ dueDate: '2026-11-30' }), '2026-11-25')).toBeNull());
+  it('lewat 1 hari kerja → Kadept, 3 hari kerja → Pimpinan', () => {
+    expect(tingkatEskalasiOverdue(laporan({ dueDate: '2026-11-24' }), '2026-11-25')).toBe('KADEPT');
+    expect(tingkatEskalasiOverdue(laporan({ dueDate: '2026-11-20' }), '2026-11-25')).toBe('PIMPINAN');
+  });
+  it('laporan yang sudah selesai tidak dieskalasi', () =>
+    expect(tingkatEskalasiOverdue(laporan({ dueDate: '2026-11-20', status: 'COMPLETED' }), '2026-11-25')).toBeNull());
 });

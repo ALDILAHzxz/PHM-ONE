@@ -32,7 +32,8 @@ test('DPR-FORM-03: tombol nonaktif dengan alasan, klik menggulir ke kolom kosong
   const simpan = page.getByRole('button', { name: 'Simpan Problem Report' }).filter({ visible: true });
   await expect(simpan).toBeDisabled();
   const alasan = page.locator('#alasan-simpan').filter({ visible: true });
-  await expect(alasan).toHaveText('Lengkapi 5 kolom wajib: Mesin, Deskripsi, Priority, PIC Department, Target selesai.');
+  // FRM-03: Kategori ikut daftar kolom wajib.
+  await expect(alasan).toHaveText('Lengkapi 6 kolom wajib: Mesin, Kategori, Deskripsi, Priority, PIC Department, Target selesai.');
   await alasan.click();
   await expect(page.locator('#machineId')).toBeFocused();
   await page.keyboard.press('Escape');
@@ -50,10 +51,15 @@ test('DPR-FORM-03: tombol nonaktif dengan alasan, klik menggulir ke kolom kosong
 test('DPR-FORM-03: server menolak isian tak lengkap dan identitas dari form diabaikan', async ({ page }) => {
   await masuk(page, AKUN.KARYAWAN);
   const dasar = {
-    tanggal: '2026-11-01', jam: '08:00', locationId: null, machineId: 'press-110t-01', categoryId: null, dampak: [], description: 'Uji server langsung',
+    tanggal: '2026-11-01', jam: '08:00', locationId: null, machineId: 'press-110t-01', categoryId: 'machine', dampak: [], description: 'Uji server langsung',
     priority: 'LOW', jenis: 'MASALAH', dueDate: '2026-12-31', picDepartmentIds: ['maintenance'], picUserIds: [], media: [],
   };
   expect((await aksi(page, 'report.create', { ...dasar, machineId: '' })).status()).toBe(422);
+  // FRM-03: kategori penyebab wajib, dan "Lainnya" wajib berketerangan.
+  expect((await aksi(page, 'report.create', { ...dasar, categoryId: '' })).status()).toBe(422);
+  expect((await aksi(page, 'report.create', { ...dasar, categoryId: 'lainnya' })).status()).toBe(422);
+  // FRM-01: tanggal kejadian tidak boleh di masa depan.
+  expect((await aksi(page, 'report.create', { ...dasar, tanggal: '2099-01-01', dueDate: '2099-12-31' })).status()).toBe(422);
   expect((await aksi(page, 'report.create', { ...dasar, priority: 'CRITICAL' })).status()).toBe(422);
   expect((await aksi(page, 'report.create', { ...dasar, dueDate: '2026-10-01' })).status()).toBe(422);
   expect((await aksi(page, 'report.create', { ...dasar, picUserIds: ['u-kry-004'] })).status()).toBe(422);
@@ -180,7 +186,7 @@ test('NAV-02: klik KPI membuka panel di URL; kembali dari detail membuka panel l
   await expect(page).not.toHaveURL(/panel=/);
   await expect(page).toHaveURL(/\/dashboard\?periode=bulan-ini/);
   // Batang departemen.
-  await page.getByRole('link', { name: /^QC Proses \d+ laporan/ }).click();
+  await page.getByRole('link', { name: /^QC Proses: \d+ laporan/ }).click();
   await expect(page).toHaveURL(/panel=dept%3Aqc-proses/);
   await expect(page.getByTestId('panel-laporan')).toBeVisible();
 });

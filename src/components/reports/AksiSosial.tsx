@@ -21,7 +21,16 @@ interface Props {
   apresiasi: { boleh: boolean; aktif: boolean; n: number };
   pic: { id: string; name: string; aktif: boolean }[];
   arsip: boolean;
-  koreksi: { description: string; rootCause: string; actionDescription: string; priority: Priority; categoryId: string | null } | null;
+  koreksi: {
+    description: string;
+    rootCause: string;
+    actionDescription: string;
+    /** CAPA (ALR-02): ikut bisa dikoreksi, kalau tidak Analysis memakai angka yang sudah diketahui salah. */
+    correctiveAction: string;
+    preventiveAction: string;
+    priority: Priority;
+    categoryId: string | null;
+  } | null;
   kategori: Opsi[];
 }
 
@@ -156,6 +165,12 @@ export function AksiSosial({ id, versi, ringkasan, apresiasi, pic, arsip, koreks
             <Field id="k-act" label="Deskripsi tindakan" wajib>
               <textarea id="k-act" rows={2} className="kontrol" value={k.actionDescription} onChange={(e) => setK({ ...k, actionDescription: e.target.value })} />
             </Field>
+            <Field id="k-kor" label="Tindakan korektif">
+              <textarea id="k-kor" rows={2} className="kontrol" value={k.correctiveAction} onChange={(e) => setK({ ...k, correctiveAction: e.target.value })} />
+            </Field>
+            <Field id="k-pre" label="Tindakan preventif">
+              <textarea id="k-pre" rows={2} className="kontrol" value={k.preventiveAction} onChange={(e) => setK({ ...k, preventiveAction: e.target.value })} />
+            </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="k-pri" label="Priority">
                 <select id="k-pri" className="kontrol" value={k.priority} onChange={(e) => setK({ ...k, priority: e.target.value as Priority })}>
@@ -166,7 +181,8 @@ export function AksiSosial({ id, versi, ringkasan, apresiasi, pic, arsip, koreks
               </Field>
               <Field id="k-kat" label="Kategori">
                 <select id="k-kat" className="kontrol" value={k.categoryId ?? ''} onChange={(e) => setK({ ...k, categoryId: e.target.value || null })}>
-                  <option value="">Tanpa kategori</option>
+                  {/* FRM-03: kategori sekarang wajib. Pilihan kosong hanya untuk laporan lama yang memang belum punya. */}
+                  {k.categoryId === null && <option value="">Tanpa kategori (laporan lama)</option>}
                   {kategori.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}

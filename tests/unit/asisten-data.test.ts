@@ -475,7 +475,7 @@ describe('adapter Proto: angka identik dengan layar sumber (§A9.1)', () => {
     const a = analisis(arr, p.from, p.to);
     expect(r.total).toBe(a.total);
     expect(r.nBerulang).toBe(a.nBerulang);
-    expect(r.items.map((x) => x.kunci)).toEqual(a.berulang.filter((b) => b.jenis === 'mesin' && b.n >= 2).map((b) => b.kunci));
+    expect(r.items.map((x) => x.kunci)).toEqual(a.berulang.filter((b) => b.jenis === 'mesin-kategori' && b.n >= 2).map((b) => b.kunci));
     expect(r.items.every((x) => x.nama && x.nama !== x.kunci || x.nama === x.kunci)).toBe(true);
   });
 

@@ -1,7 +1,8 @@
 import 'server-only';
-import { dalamLingkup, can } from '../../auth/permissions';
+import { bisaBaca, can } from '../../auth/permissions';
 import { penerima, WAJIB, type Peristiwa } from '../../notifications/recipients';
-import { isOverdue } from '../../report/status';
+import { hariKerjaBerlalu, isOverdue, tingkatEskalasiOverdue } from '../../report/status';
+import { ESKALASI_OVERDUE } from '../../constants';
 import type { Notification, Page, SessionUser } from '../../types';
 import { db, idBaru, instans, judulNotif, tulisDb } from '../store';
 import { halamankan, hariIni } from './reports';
@@ -47,8 +48,24 @@ export async function cekOverdueHarian(): Promise<void> {
     const d = db();
     if (d.overdueChecked === today) return;
     d.overdueChecked = today;
-    // Hanya yang baru lewat target, agar antrean lama tidak membanjiri pengguna.
-    for (const r of d.reports) if (!r.archived && isOverdue(r, today) && r.dueDate! >= geser(today, -2)) beritahu({ jenis: 'OVERDUE', report: r }, tujuh);
+    for (const r of d.reports) {
+      if (r.archived) continue;
+      // Hanya yang baru lewat target, agar antrean lama tidak membanjiri
+      // pengguna — kecuali pada hari ambang eskalasi terlampaui (ALR-04),
+      // yang sengaja dikabarkan satu kali lagi ke tingkat berikutnya.
+      if (isOverdue(r, today)) {
+        const n = hariKerjaBerlalu(r.dueDate!, today);
+        const baruLewat = r.dueDate! >= geser(today, -2);
+        const naikTingkat = n === ESKALASI_OVERDUE.kadept || n === ESKALASI_OVERDUE.pimpinan;
+        if (baruLewat || naikTingkat) beritahu({ jenis: 'OVERDUE', report: r, tingkat: tingkatEskalasiOverdue(r, today) }, tujuh);
+      }
+      // ALR-05: antrean validasi diingatkan setiap hari selama menggantung,
+      // supaya laporan tidak diam berhari-hari tanpa ada yang tahu.
+      if (r.status === 'PENDING_VALIDATION' && r.submittedForValidationAt) {
+        const tunggu = hariKerjaBerlalu(r.submittedForValidationAt, tujuh);
+        if (tunggu >= 1) beritahu({ jenis: 'ANTREAN_VALIDASI', report: r, hariKerja: tunggu }, tujuh);
+      }
+    }
   });
 }
 
@@ -57,7 +74,8 @@ const geser = (t: string, n: number) => new Date(Date.parse(`${t}T00:00:00Z`) + 
 function href(u: SessionUser, n: Notification): string | null {
   if (n.poId) return can(u, 'po.view') ? `/purchasing/po/${n.poId}?from=/notifikasi` : null;
   const r = n.reportId ? db().reportIndex.get(n.reportId) : undefined;
-  return r && dalamLingkup(u, r) ? `/reports/${r.id}?from=/notifikasi` : null;
+  // ALR-01: notifikasi yang diterima harus selalu bisa dibuka penerimanya.
+  return r && bisaBaca(u, r) ? `/reports/${r.id}?from=/notifikasi` : null;
 }
 
 export function daftarNotifikasi(u: SessionUser, page = 1, pageSize = 20): Page<BarisNotif> & { belumDibaca: number } {

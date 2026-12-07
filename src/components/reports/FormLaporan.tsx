@@ -1,18 +1,20 @@
 'use client';
 
-import { Check, ChevronDown, CircleCheck, FilePlus2, History, Save } from 'lucide-react';
+import { Check, ChevronDown, CircleCheck, FilePlus2, History, Lock, Pencil, Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { panggilAksi } from '@/lib/client/api';
-import { DAMPAK_LABEL, DAMPAKS, JENIS_LABEL, PRIORITIES } from '@/lib/constants';
+import { DAMPAK_LABEL, DAMPAKS, JENIS_LABEL, KATEGORI_LAINNYA, PRIORITIES, SHIFT_LABEL, SHIFTS, SLA_HARI_KERJA } from '@/lib/constants';
 import { useDraf } from '@/lib/client/draf';
 import { fmtJam, fmtTanggal, fmtTanggalPendek, hm, ymd } from '@/lib/format';
+import { targetDariPriority } from '@/lib/report/status';
 import { kalimatKurang, kolomKurang, skemaLaporanBaru, skemaLaporanUbah, type FormLaporan as Isi } from '@/lib/report/validation';
 import type { Opsi } from '@/lib/data/repositories/master';
-import type { Dampak } from '@/lib/types';
+import type { Dampak, Priority, Shift } from '@/lib/types';
 import { UnggahMedia, useUnggah } from '../media/UnggahMedia';
 import { ChipTerkunci, PriorityBadge } from '../ui/Badge';
+import { BarAksiBawah } from '../ui/BarAksiBawah';
 import { AlasanNonaktif, Button } from '../ui/Button';
 import { Combobox } from '../ui/Combobox';
 import { BantuanKontekstual, Field } from '../ui/Field';
@@ -21,6 +23,8 @@ import { useToast } from '../ui/Toast';
 
 export interface DataForm {
   departemen: { id: string; name: string };
+  /** Identitas pelapor dari sesi (FRM-02); form tidak memintanya lagi. */
+  pelapor: { nama: string; nik: string; peran: string };
   section: Opsi[];
   lokasi: Opsi[];
   mesin: Opsi[];
@@ -40,15 +44,18 @@ export interface AwalForm extends Partial<Isi> {
 export function isiAwal(awal: AwalForm = {}): Isi {
   const kini = new Date();
   return {
-    tanggal: ymd(kini), jam: hm(kini), section: '', locationId: null, machineId: '', categoryId: null, dampak: [], description: '', priority: '',
-    jenis: 'MASALAH', dueDate: '', picDepartmentIds: [], picUserIds: [], temporaryAction: '', reportedForId: null, jarwoId: null, ...awal,
+    tanggal: ymd(kini), jam: hm(kini), section: '', locationId: null, machineId: '', categoryId: '', categoryNote: '', dampak: [], description: '', priority: '',
+    jenis: 'MASALAH', dueDate: '', picDepartmentIds: [], picUserIds: [], temporaryAction: '', reportedForId: null, jarwoId: null,
+    shift: '', partNumber: '', customerImpact: '', ngQty: '', downtimeMin: '', lineStopped: false, ...awal,
   };
 }
 
 const BAGIAN = ['Informasi Dasar', 'Detail Masalah', 'Penanganan & PIC', 'Bukti Foto/Video', 'Periksa & Simpan'];
 /** Bagian tempat tiap kolom wajib berada. */
 const LETAK: Record<string, number> = {
-  tanggal: 0, jam: 0, machineId: 0, locationId: 0, description: 1, priority: 1, jenis: 1, categoryId: 1, dueDate: 2, picDepartmentIds: 2, picUserIds: 2, media: 3,
+  tanggal: 0, jam: 0, machineId: 0, locationId: 0, shift: 0, partNumber: 0, customerImpact: 0,
+  description: 1, priority: 1, jenis: 1, categoryId: 1, categoryNote: 1, ngQty: 1, downtimeMin: 1,
+  dueDate: 2, picDepartmentIds: 2, picUserIds: 2, media: 3,
 };
 
 /** New Problem & Ubah laporan (DPR-FORM-01, 03, 05). Skema zod sama dengan server. */
@@ -65,11 +72,27 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
   const unggah = useUnggah();
   const [atasNama, setAtasNama] = useState(Boolean(awal?.reportedForId));
   const draf = useDraf(kunciDraf, v, Object.keys(sentuh).length > 0);
+  // FRM-02: data yang sudah diketahui dari akun tampil ringkas; "Ubah" membukanya.
+  const [bukaDasar, setBukaDasar] = useState(false);
+  // FRM-01: batas atas tanggal kejadian. Dihitung sekali saat form dibuka;
+  // server tetap memeriksa ulang dengan jamnya sendiri saat menyimpan.
+  const [hariIni] = useState(() => ymd(new Date()));
 
   const set = <K extends keyof Isi>(k: K, nilai: Isi[K]) => {
     setV((x) => ({ ...x, [k]: nilai }));
     setSentuh((s) => (s[k] ? s : { ...s, [k]: true }));
     setGalatServer((g) => (g[k] ? { ...g, [k]: '' } : g));
+  };
+
+  /**
+   * ALR-04: memilih priority mengisi Target selesai dari SLA, selama pengguna
+   * belum menyentuh kolom Target sendiri. Isian otomatis tidak pernah menimpa
+   * angka yang sudah diketik orang.
+   */
+  const pilihPriority = (p: Priority) => {
+    setV((x) => ({ ...x, priority: p, dueDate: sentuh.dueDate && x.dueDate ? x.dueDate : targetDariPriority(x.tanggal || hariIni, p) }));
+    setSentuh((s) => ({ ...s, priority: true }));
+    setGalatServer((g) => (g.priority || g.dueDate ? { ...g, priority: '', dueDate: '' } : g));
   };
 
   const kirim = useMemo(
@@ -128,14 +151,25 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
         ? 'Pilih nama anggota tim, atau pilih "Saya".'
         : null;
 
-  const tombolSimpan = (
+  /**
+   * FRM-04: di bar bawah HP alasannya dipangkas satu baris. Teks lengkapnya
+   * tetap ada di bagian "Periksa & Simpan" dan di `title`, jadi tidak ada
+   * keterangan yang hilang — yang hilang hanya tinggi bar yang dulu memakan
+   * sepertiga layar.
+   */
+  const tombolSimpan = (ringkas = false) => (
     <>
-      <Button size="lg" full icon={Save} loading={simpan} loadingText="Menyimpan…" disabled={nonaktif} aria-describedby={alasan ? 'alasan-simpan' : undefined} onClick={submit}>
+      <Button size="lg" full icon={Save} loading={simpan} loadingText="Menyimpan…" disabled={nonaktif} aria-describedby={alasan && !ringkas ? 'alasan-simpan' : undefined} onClick={submit}>
         {mode === 'baru' ? 'Simpan Problem Report' : 'Simpan Perubahan'}
       </Button>
       {alasan && (
         <div className="mt-1.5" aria-live="polite">
-          <AlasanNonaktif id="alasan-simpan" onClick={kurang.length && !unggah.sibuk ? () => gulirKe(kurang[0].field) : undefined}>
+          <AlasanNonaktif
+            id={ringkas ? undefined : 'alasan-simpan'}
+            satuBaris={ringkas}
+            judul={ringkas ? alasan : undefined}
+            onClick={kurang.length && !unggah.sibuk ? () => gulirKe(kurang[0].field) : undefined}
+          >
             {alasan}
           </AlasanNonaktif>
         </div>
@@ -149,7 +183,12 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
     ['Atas laporan', data.anggota ? nama(data.anggota, v.reportedForId) : ''],
     ['Line / Area', nama(data.lokasi, v.locationId)],
     ['Mesin', nama(data.mesin, v.machineId)],
-    ['Kategori', nama(data.kategori, v.categoryId)],
+    ['Kategori', [nama(data.kategori, v.categoryId), v.categoryNote?.trim()].filter(Boolean).join(' · ')],
+    ['Shift', v.shift ? SHIFT_LABEL[v.shift as Shift] : ''],
+    ['Part number', v.partNumber],
+    ['Customer terdampak', v.customerImpact],
+    ['NG / Downtime', [v.ngQty !== '' && v.ngQty !== undefined ? `${v.ngQty} pcs NG` : '', v.downtimeMin !== '' && v.downtimeMin !== undefined ? `${v.downtimeMin} menit berhenti` : ''].filter(Boolean).join(' · ')],
+    ['Lini berhenti', v.lineStopped ? 'Ya' : ''],
     ['Dampak', v.dampak.map((d) => DAMPAK_LABEL[d]).join(', ')],
     ['Deskripsi', v.description],
     ['Priority', v.priority && <PriorityBadge priority={v.priority} />],
@@ -244,25 +283,36 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
                 )}
               </fieldset>
             )}
-            <Field id="tanggal" label="Tanggal" wajib galat={galat('tanggal')}>
-              <input id="tanggal" type="date" className="kontrol" value={v.tanggal} onChange={(e) => set('tanggal', e.target.value)} />
+            <DataDasar
+              pelapor={data.pelapor}
+              departemen={data.departemen.name}
+              section={v.section ?? ''}
+              buka={bukaDasar}
+              onToggle={() => setBukaDasar((b) => !b)}
+            >
+              <Field id="section" label="Section" bantuan="Terisi dari profil Anda. Ubah bila masalahnya terjadi di section lain.">
+                <select id="section" className="kontrol" value={v.section ?? ''} onChange={(e) => set('section', e.target.value)}>
+                  <option value="">Pilih section…</option>
+                  {data.section.map((s) => (
+                    <option key={s.value} value={s.label}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </DataDasar>
+            <Field id="tanggal" label="Tanggal" wajib galat={galat('tanggal')} bantuan="Kapan masalahnya terjadi. Tidak bisa diisi tanggal yang belum tiba.">
+              <input id="tanggal" type="date" max={hariIni} className="kontrol" aria-invalid={Boolean(galat('tanggal')) || undefined} value={v.tanggal} onChange={(e) => set('tanggal', e.target.value)} />
             </Field>
             <Field id="jam" label="Jam" wajib galat={galat('jam')}>
               <input id="jam" type="time" className="kontrol" value={v.jam} onChange={(e) => set('jam', e.target.value)} />
             </Field>
-            <div>
-              <p className="mb-1 min-h-6 text-formlabel font-semibold">Department pelapor</p>
-              <div className="flex min-h-12 items-center">
-                <ChipTerkunci>{data.departemen.name}</ChipTerkunci>
-              </div>
-              <p className="mt-1 text-meta text-muted-foreground">Dari profil Anda, ditetapkan Admin.</p>
-            </div>
-            <Field id="section" label="Section">
-              <select id="section" className="kontrol" value={v.section ?? ''} onChange={(e) => set('section', e.target.value)}>
-                <option value="">Pilih section…</option>
-                {data.section.map((s) => (
-                  <option key={s.value} value={s.label}>
-                    {s.label}
+            <Field id="shift" label="Shift" bantuan="Shift saat masalah terjadi.">
+              <select id="shift" className="kontrol" value={v.shift ?? ''} onChange={(e) => set('shift', e.target.value as Isi['shift'])}>
+                <option value="">Tidak dicatat</option>
+                {SHIFTS.map((x) => (
+                  <option key={x} value={x}>
+                    {SHIFT_LABEL[x]}
                   </option>
                 ))}
               </select>
@@ -293,15 +343,45 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
                 }}
               />
             </Field>
+            <Field id="partNumber" label="Part number / nama item" bantuan="Opsional. Nomor part yang terdampak.">
+              <input id="partNumber" className="kontrol" value={v.partNumber ?? ''} onChange={(e) => set('partNumber', e.target.value)} />
+            </Field>
+            <Field id="customerImpact" label="Customer terdampak" bantuan="Opsional. Isi bila kiriman ke pelanggan ikut terpengaruh.">
+              <input id="customerImpact" className="kontrol" value={v.customerImpact ?? ''} onChange={(e) => set('customerImpact', e.target.value)} />
+            </Field>
           </div>,
         )}
 
         {bagian(
           1,
           <div className="space-y-4">
-            <Field id="categoryId" label="Kategori" galat={galat('categoryId')}>
-              <Combobox id="categoryId" options={data.kategori} value={v.categoryId ?? ''} placeholder="Cari kategori…" onChange={(x) => set('categoryId', x || null)} />
+            <Field
+              id="categoryId"
+              label="Kategori penyebab"
+              wajib
+              galat={galat('categoryId')}
+              bantuan="Dipakai Pareto penyebab di MPR dan Analysis. Pilih yang paling mendekati; bila tidak ada, pilih Lainnya lalu jelaskan."
+            >
+              <Combobox
+                id="categoryId"
+                options={data.kategori}
+                value={v.categoryId ?? ''}
+                invalid={Boolean(galat('categoryId'))}
+                placeholder="Cari kategori…"
+                onChange={(x) => set('categoryId', x)}
+              />
             </Field>
+            {v.categoryId === KATEGORI_LAINNYA && (
+              <Field id="categoryNote" label="Keterangan kategori" wajib galat={galat('categoryNote')} bantuan="Sebut penyebabnya singkat, agar kategori baru bisa disusulkan ke Admin.">
+                <input
+                  id="categoryNote"
+                  className="kontrol"
+                  aria-invalid={Boolean(galat('categoryNote')) || undefined}
+                  value={v.categoryNote ?? ''}
+                  onChange={(e) => set('categoryNote', e.target.value)}
+                />
+              </Field>
+            )}
             <fieldset>
               <LegendaBantuan label="Dampak">Boleh lebih dari satu. Quality: part cacat. Cost: boros biaya. Delivery: kiriman terlambat. Productivity: lini melambat. Safety: membahayakan orang. Lingkungan: limbah atau kebocoran.</LegendaBantuan>
               <div className="flex flex-wrap gap-2">
@@ -335,12 +415,17 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
               </LegendaBantuan>
               <div className="flex flex-wrap gap-2">
                 {PRIORITIES.map((p) => (
-                  <Pil key={p} on={v.priority === p} onClick={() => set('priority', p)}>
+                  <Pil key={p} on={v.priority === p} onClick={() => pilihPriority(p)}>
                     {p}
                   </Pil>
                 ))}
               </div>
-              {v.priority === 'CRITICAL' && <p className="mt-1 text-meta text-muted-foreground">CRITICAL wajib disertai minimal 1 Foto Before.</p>}
+              {v.priority && (
+                <p className="mt-1 text-meta text-muted-foreground">
+                  {v.priority === 'CRITICAL' && 'CRITICAL wajib disertai minimal 1 Foto Before. '}
+                  Target selesai terisi otomatis {SLA_HARI_KERJA[v.priority]} hari kerja (aturan demo, masih bisa diubah).
+                </p>
+              )}
             </fieldset>
             <fieldset id="f-jenis">
               <LegendaBantuan label="Jenis Laporan" wajib>
@@ -354,13 +439,56 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
                 ))}
               </div>
             </fieldset>
+            <fieldset>
+              <LegendaBantuan label="Akibat di lini">
+                Angka yang biasa ditanyakan saat rapat pagi. Semuanya opsional: kosongkan bila belum terhitung, jangan diisi nol asal.
+              </LegendaBantuan>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field id="ngQty" label="NG (pcs)" galat={galat('ngQty')}>
+                  <input
+                    id="ngQty"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    className="kontrol"
+                    aria-invalid={Boolean(galat('ngQty')) || undefined}
+                    value={v.ngQty ?? ''}
+                    onChange={(e) => set('ngQty', e.target.value === '' ? '' : Number(e.target.value))}
+                  />
+                </Field>
+                <Field id="downtimeMin" label="Downtime (menit)" galat={galat('downtimeMin')}>
+                  <input
+                    id="downtimeMin"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    className="kontrol"
+                    aria-invalid={Boolean(galat('downtimeMin')) || undefined}
+                    value={v.downtimeMin ?? ''}
+                    onChange={(e) => set('downtimeMin', e.target.value === '' ? '' : Number(e.target.value))}
+                  />
+                </Field>
+              </div>
+              <div className="mt-3">
+                <Pil on={Boolean(v.lineStopped)} onClick={() => set('lineStopped', !v.lineStopped)}>
+                  Lini sempat berhenti
+                </Pil>
+              </div>
+            </fieldset>
           </div>,
         )}
 
         {bagian(
           2,
           <div className="space-y-4">
-            <Field id="dueDate" label="Target selesai" wajib galat={galat('dueDate')} className="sm:max-w-xs">
+            <Field
+              id="dueDate"
+              label="Target selesai"
+              wajib
+              galat={galat('dueDate')}
+              className="sm:max-w-xs"
+              bantuan="Terisi otomatis dari priority (aturan demo). Boleh diubah; tanggal ke depan memang wajar di sini."
+            >
               <input
                 id="dueDate"
                 type="date"
@@ -416,7 +544,7 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
               ))}
             </dl>
             <p className="hidden text-body text-muted-foreground desktop:block">Periksa ringkasan di kanan, lalu simpan.</p>
-            <div className="hidden desktop:block">{tombolSimpan}</div>
+            <div className="hidden desktop:block">{tombolSimpan()}</div>
             {kurang.length === 0 && !unggah.sibuk && (
               <Catatan icon={CircleCheck}>Semua kolom wajib sudah lengkap.</Catatan>
             )}
@@ -442,10 +570,7 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
         </div>
       </aside>
 
-      <div className="fixed inset-x-0 bottom-[calc(var(--h-bottomnav)+env(safe-area-inset-bottom))] z-nav border-t border-border bg-card px-4 py-2.5 shadow-pop desktop:hidden">
-        {tombolSimpan}
-      </div>
-      <div className="h-16 desktop:hidden" aria-hidden />
+      <BarAksiBawah testId="simpan-bawah">{tombolSimpan(true)}</BarAksiBawah>
     </div>
   );
 }
@@ -460,6 +585,49 @@ function LegendaBantuan({ label, wajib, children }: { label: string; wajib?: boo
       </span>
       <BantuanKontekstual label={label}>{children}</BantuanKontekstual>
     </legend>
+  );
+}
+
+/**
+ * FRM-02: apa yang sudah diketahui dari akun tidak diminta lagi — ia tampil
+ * ringkas dan terlipat. Tombol "Ubah" membuka kolom yang memang boleh berbeda
+ * per laporan (Section). Department tetap terkunci karena Admin yang
+ * menetapkannya (master data, audit §B), jadi ia ditandai gembok, bukan
+ * disembunyikan.
+ */
+function DataDasar({ pelapor, departemen, section, buka, onToggle, children }: {
+  pelapor: DataForm['pelapor']; departemen: string; section: string; buka: boolean; onToggle: () => void; children: ReactNode;
+}) {
+  return (
+    <section className="rounded-kartu border border-border bg-muted/50 p-3 sm:col-span-2" aria-labelledby="dasar-judul">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 id="dasar-judul" className="text-formlabel font-semibold">
+            Data pelapor
+          </h3>
+          <p className="mt-0.5 text-meta text-muted-foreground">
+            {pelapor.nama} · {pelapor.nik} · {pelapor.peran}
+          </p>
+          <p className="text-meta text-muted-foreground">
+            {departemen}
+            {section && ` · ${section}`}
+          </p>
+        </div>
+        <Button size="sm" variant="secondary" icon={buka ? ChevronDown : Pencil} aria-expanded={buka} aria-controls="dasar-isi" onClick={onToggle}>
+          {buka ? 'Tutup' : 'Ubah'}
+        </Button>
+      </div>
+      <div id="dasar-isi" className={cn('mt-3 space-y-3', !buka && 'hidden')}>
+        <p className="flex items-center gap-2 text-meta text-muted-foreground">
+          <Lock className="size-4 shrink-0" aria-hidden />
+          Nama dan department diambil dari akun Anda dan ditetapkan Admin. Perubahan di sini hanya berlaku untuk laporan ini.
+        </p>
+        <div className="flex min-h-12 items-center">
+          <ChipTerkunci>{departemen}</ChipTerkunci>
+        </div>
+        {children}
+      </div>
+    </section>
   );
 }
 

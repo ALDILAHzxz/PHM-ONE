@@ -10,6 +10,7 @@ test('DPR-FORM-02: lapor atas nama anggota tim', async ({ page }) => {
   await page.getByRole('button', { name: 'Anggota tim' }).click();
   await pilihCombo(page, 'reportedForId', 'Rina Kusuma');
   await pilihCombo(page, 'machineId', 'Press 110T-02');
+  await pilihCombo(page, 'categoryId', 'Machine');
   await page.getByLabel(/^Deskripsi/).fill('Uji lapor atas nama anggota tim');
   await page.getByRole('button', { name: 'LOW', exact: true }).click();
   await page.locator('#dueDate').fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
@@ -27,7 +28,7 @@ test('DPR-FORM-02: lapor atas nama anggota tim', async ({ page }) => {
   // Karyawan tidak punya pilihan ini dan server menolak.
   await page.goto('/reports/new');
   await expect(page.getByText('Dilaporkan oleh')).toHaveCount(0);
-  const isi = { tanggal: '2026-11-01', jam: '08:00', locationId: null, machineId: 'press-110t-01', categoryId: null, dampak: [], description: 'Uji server langsung', priority: 'LOW', jenis: 'MASALAH', dueDate: '2026-12-31', picDepartmentIds: ['maintenance'], picUserIds: [], media: [] };
+  const isi = { tanggal: '2026-11-01', jam: '08:00', locationId: null, machineId: 'press-110t-01', categoryId: 'machine', dampak: [], description: 'Uji server langsung', priority: 'LOW', jenis: 'MASALAH', dueDate: '2026-12-31', picDepartmentIds: ['maintenance'], picUserIds: [], media: [] };
   expect((await aksi(page, 'report.create', { ...isi, reportedForId: 'u-kry-002' })).status()).toBe(403);
   await masuk(page, AKUN.LEADER);
   expect((await aksi(page, 'report.create', { ...isi, reportedForId: 'u-kry-004' })).status()).toBe(403); // beda departemen
@@ -62,8 +63,8 @@ test('DPR-FORM-04: draf otomatis, lanjutkan, dan tidak masuk daftar', async ({ p
 test('DPR-FORM-05: ubah saat OPEN, tercatat lama → baru; terkunci setelah ditangani', async ({ page }) => {
   await masuk(page, AKUN.KARYAWAN);
   const { id } = await buatLaporan(page, { deskripsi: 'Uji ubah laporan saat OPEN', picDept: 'Maintenance' });
-  await page.getByRole('button', { name: 'Aksi lainnya' }).click();
-  await page.getByRole('link', { name: 'Ubah Laporan' }).click();
+  // ALR-09: Ubah Laporan kini terlihat langsung, tidak lagi hanya di menu "Aksi lainnya".
+  await page.getByRole('link', { name: 'Ubah Laporan' }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/edit/);
   await page.getByRole('button', { name: 'HIGH', exact: true }).click();
   await page.getByRole('button', { name: 'Simpan Perubahan' }).filter({ visible: true }).click();
@@ -87,7 +88,9 @@ test('DPR-LIST-05: export Excel sesuai filter dan lingkup; Karyawan 403', async 
   await wb.xlsx.load(fs.readFileSync(await unduh.path()) as unknown as ArrayBuffer);
   const ws = wb.worksheets[0];
   expect(ws.rowCount - 1).toBe(total);
-  const status = ws.getColumn(16).values.slice(2);
+  const judul = (ws.getRow(1).values as string[]).findIndex((v) => v === 'Status');
+  expect(judul).toBeGreaterThan(0);
+  const status = ws.getColumn(judul).values.slice(2);
   expect(new Set(status)).toEqual(new Set(['OPEN']));
   await masuk(page, AKUN.KARYAWAN);
   expect((await page.request.get('/api/export/reports')).status()).toBe(403);
@@ -121,6 +124,7 @@ test('JRW: sebaran, filter, petakan, jadikan DPR', async ({ page }) => {
   await expect(page.getByText(`Dibuat dari Laporan Jarwo ${nomor}`)).toBeVisible();
   await expect(page.getByLabel(/^Deskripsi/)).not.toHaveValue('');
   await pilihCombo(page, 'machineId', 'Meja Inspeksi MI-02');
+  await pilihCombo(page, 'categoryId', 'Quality');
   await page.locator('#dueDate').fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
   if (await page.getByRole('button', { name: 'CRITICAL', exact: true, pressed: true }).count()) {
     await page.getByTestId('FOTO_BEFORE-galeri').setInputFiles(foto());

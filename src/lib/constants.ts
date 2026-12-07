@@ -1,6 +1,7 @@
 import type {
   Dampak,
   JenisLaporan,
+  Shift,
   MediaKind,
   Notification,
   Priority,
@@ -32,6 +33,26 @@ export const STATUS_LABEL: Record<ReportStatus, string> = {
 export const STATUSES = Object.keys(STATUS_LABEL) as ReportStatus[];
 
 export const PRIORITIES: Priority[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
+
+/**
+ * Target selesai otomatis per priority, dalam HARI KERJA (ALR-04).
+ *
+ * **Aturan demo.** Angka ini usulan audit 6 Des 2026 dan belum dikonfirmasi
+ * PHM; ia hanya mengisi awal kolom Target, yang tetap bisa diubah pelapor.
+ */
+export const SLA_HARI_KERJA: Record<Priority, number> = { CRITICAL: 1, HIGH: 3, MEDIUM: 7, LOW: 14 };
+
+/**
+ * Eskalasi laporan yang lewat target (ALR-04), dalam hari kerja setelah target.
+ * **Aturan demo**, seperti SLA_HARI_KERJA.
+ */
+export const ESKALASI_OVERDUE = { kadept: 1, pimpinan: 3 } as const;
+
+export const SHIFT_LABEL: Record<Shift, string> = { '1': 'Shift 1', '2': 'Shift 2', '3': 'Shift 3' };
+export const SHIFTS = Object.keys(SHIFT_LABEL) as Shift[];
+
+/** Kategori yang mewajibkan kolom keterangan (FRM-03). */
+export const KATEGORI_LAINNYA = 'lainnya';
 
 export const JENIS_LABEL: Record<JenisLaporan, string> = {
   MASALAH: 'Masalah',

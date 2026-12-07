@@ -1,6 +1,6 @@
 /** Potongan tata letak tanpa state: judul halaman, kartu, keadaan kosong/galat, skeleton. */
 import Link from 'next/link';
-import { ChevronRight, Inbox, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { ChevronRight, CircleHelp, Inbox, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
@@ -144,5 +144,30 @@ export function Catatan({ icon: Icon, children, nada = 'netral' }: { icon?: Luci
       {Icon && <Icon className="mt-0.5 size-[18px] shrink-0" aria-hidden />}
       <div className="min-w-0">{children}</div>
     </div>
+  );
+}
+
+/**
+ * Definisi angka (MPR-01, DSH-01). Dipakai di bawah deret KPI.
+ *
+ * Sengaja memakai `<details>`, bukan tooltip hover: di lantai produksi halaman
+ * ini dibuka dari ponsel, dan tooltip hover tidak bisa dibuka dengan sentuhan.
+ */
+export function DefinisiAngka({ judul = 'Apa arti angka-angka ini?', items }: { judul?: string; items: { k: string; v: string }[] }) {
+  return (
+    <details className="rounded-kartu border border-border bg-card px-3.5 text-meta desktop:px-4">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold text-primary [&::-webkit-details-marker]:hidden">
+        <CircleHelp className="size-4 shrink-0" aria-hidden />
+        {judul}
+      </summary>
+      <dl className="space-y-1.5 pb-3 text-muted-foreground">
+        {items.map((x) => (
+          <div key={x.k}>
+            <dt className="inline font-semibold text-foreground">{x.k}: </dt>
+            <dd className="inline">{x.v}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }

@@ -19,7 +19,7 @@ import 'server-only';
  * `ToolResult` dipasang oleh tool di Fase 2, supaya adapter tetap bisa diuji
  * sebagai fungsi biasa.
  */
-import { analisis, type HasilAnalysis } from '../../analysis';
+import { analisis, pecahKunciBerulang, type HasilAnalysis } from '../../analysis';
 import { dalamLingkup, isLintasDepartemen } from '../../auth/permissions';
 import { statDashboard, type StatDashboard } from '../../data/repositories/dashboard';
 import { daftarJarwo, sebaranJarwo, belumDitangani, type BarisJarwo, type FilterJarwo } from '../../data/repositories/jarwo';
@@ -195,10 +195,15 @@ export function problemBerulang(u: SessionUser, o: OpsiBerulang): HasilBerulang 
     return { by, minCount, items, nBerulang: items.reduce((s, x) => s + x.n, 0), total: arr.length };
   }
 
-  const nama = (id: string) => d.machines.find((m) => m.id === id)?.name ?? id;
+  // MPR-06: kunci berulang adalah mesin + kategori, jadi namanya juga menyebut keduanya.
+  const namaMesin = (id: string) => d.machines.find((m) => m.id === id)?.name ?? id;
+  const namaKategori = (id: string) => d.categories.find((x) => x.id === id)?.name ?? id;
   const items = a.berulang
-    .filter((b) => b.jenis === 'mesin' && b.n >= minCount)
-    .map((b) => ({ kunci: b.kunci, nama: nama(b.kunci), n: b.n }));
+    .filter((b) => b.jenis === 'mesin-kategori' && b.n >= minCount)
+    .map((b) => {
+      const { machineId, categoryId } = pecahKunciBerulang(b.kunci);
+      return { kunci: b.kunci, nama: categoryId ? `${namaMesin(machineId)} · ${namaKategori(categoryId)}` : namaMesin(machineId), n: b.n };
+    });
   return { by, minCount, items, nBerulang: a.nBerulang, total: a.total };
 }
 

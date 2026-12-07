@@ -243,3 +243,161 @@ terang. Tema gelap tetap lengkap dan dapat diaktifkan dari navbar.
 - **Belum diverifikasi secara visual di browser** (tidak tersedia alat otomasi
   browser di lingkungan pengerjaan). Pemeriksaan dilakukan terhadap markup yang
   dirender, aturan CSS hasil build, dan perhitungan tata letak.
+
+## H. Bheesa — asisten data baca-saja
+
+Ditambahkan asisten data **Bheesa** di dalam aplikasi DPR-MPR: tombol apung di
+setiap halaman terautentikasi, panel chat, dan halaman penuh `/bheesa`. Dokumen
+lengkapnya ada di [`docs/bheesa/`](docs/bheesa/README.md).
+
+**Tampilan mengikuti Proto yang sudah ada.** Tema navy-cyan dari situs referensi
+tidak diadopsi; panel memakai token, kartu, lencana, dan grafik yang sama dengan
+halaman lain, sehingga tidak ada sistem desain kedua yang harus dirawat. Yang
+diambil dari referensi adalah **pola penyajiannya**: lencana periode dan lingkup
+di atas angka, kartu KPI dengan aksen garis kiri, uraian teks untuk setiap
+grafik, dan baris sumber dengan waktu pengambilan.
+
+### Yang bisa dijawab
+
+DPR/Problem Report (ringkasan, daftar, detail record), Analysis (problem
+berulang, performa departemen), MPR (rekap bulanan, peringkat), inbox Laporan
+Jarwo di Proto, dan Purchase Order. Setiap jawaban membawa periode dengan
+tanggal eksplisit, lingkup data pengguna, sumber, waktu pengambilan WIB,
+definisi metrik berversi, dan tautan ke record.
+
+### Batas yang ditegakkan kode, bukan prompt
+
+- **Nol mutasi.** Uji struktural menggagalkan build bila ada berkas Bheesa yang
+  mengimpor layanan domain, `tulisDb`, pembuat notifikasi, atau endpoint aksi.
+- **Izin memakai matriks yang sudah ada** (`auth/permissions.ts`); tidak ada
+  matriks izin kedua. Penyaringan baris tetap di dalam kueri repository.
+- **Proyeksi kolom di server.** Nilai uang PO, isi surel PO, dan URL media tidak
+  pernah ikut di payload.
+- **Tanpa model bahasa.** Kalimat dibangun dari templat berparameter, jadi
+  Bheesa berfungsi penuh tanpa kunci API dan tidak ada jalan bagi model untuk
+  menghasilkan angka.
+- **Penolakan jujur.** Penjualan, OEE, 2HK, PPM, delivery, produksi, inventory,
+  dan nilai uang PO dijawab "belum tersedia" dengan alasannya, tanpa angka.
+- **Klarifikasi lebih dulu** untuk "karyawan terbaik", "item rusak", dan
+  pertanyaan tanpa modul yang jelas.
+- **Sesi tanpa efek tulis.** `getUserBaca()` memisahkan pemeriksaan identitas
+  dari pemeriksaan overdue harian yang menulis notifikasi.
+- **Riwayat hanya di tab peramban** sampai kebijakan retensi ditetapkan pemilik
+  data; diberi label "Riwayat tab ini" dan bisa dihapus pengguna.
+
+### Verifikasi
+
+`npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, dan
+`npx playwright test tests/e2e/bheesa.spec.ts`.
+
+---
+
+## I. Revisi audit DPR-MPR (6 Desember 2026)
+
+Tiga puluh tiga butir revisi dari dokumen *Revisi DPR-MPR Dummy* dan dua
+lampirannya dikerjakan di dummy ini. Sistem yang berjalan di
+`phmlaporanharian.tech` hanya menjadi rujukan dan tidak diubah. Rinciannya,
+butir demi butir beserta berkasnya, ada di
+[`docs/REVISI_AUDIT_2026-12.md`](docs/REVISI_AUDIT_2026-12.md).
+
+### Angka yang sebelumnya bisa dibaca salah
+
+- **"Selesai" bukan bagian dari "masuk".** KPI MPR diberi nama yang menyebut
+  artinya — "Dibuat bulan ini", "Diselesaikan bulan ini (termasuk laporan
+  lama)", "Masih terbuka" — dan setiap angka punya definisi yang bisa dibuka di
+  halamannya, bukan tooltip hover yang tak bisa disentuh di ponsel.
+- **OVERDUE beririsan dengan status di sebelahnya.** Satu laporan OPEN bisa
+  sekaligus overdue, jadi definisinya menyebut tegas bahwa angka itu tidak boleh
+  dijumlahkan dengan kartu lain.
+- **Bulan berjalan dibandingkan setara.** "1–6 Desember" tidak lagi dibandingkan
+  dengan November penuh; pembandingnya dipotong pada tanggal yang sama.
+- **Minimal 3 laporan di semua peringkat.** Departemen dengan satu laporan dan
+  rasio 100% tidak lagi menjadi juara; yang di bawah ambang dipisah ke kelompok
+  "data belum cukup" alih-alih dihilangkan tanpa penjelasan.
+- **Dua peringkat, dua nama.** "Per departemen penyelesai" (podium) dan
+  "Peringkat department pelapor" (tabel) menghitung hal yang berbeda, dan
+  sekarang disebut berbeda.
+- **Masalah berulang per mesin + kategori.** Empat masalah berlainan di satu
+  mesin tidak lagi terbaca sebagai satu masalah yang berulang empat kali.
+- **Corrective/Preventive dari isinya, bukan dari jenis laporan.** Analysis
+  membaca kolom CAPA yang benar-benar diisi, dan menyebut berapa laporan selesai
+  yang belum punya satu pun.
+
+### Aturan dan alur
+
+- **CAPA**: tindakan korektif dan preventif menjadi dua kolom terpisah untuk satu
+  masalah — opsional, supaya laporan yang sudah berjalan tidak terhenti.
+- **Karyawan boleh membaca laporan departemennya** dan laporan yang di-PIC-kan ke
+  departemennya. Hak mengubah tidak berubah, dan "Dashboard Saya" tetap pribadi:
+  ruang lingkup baca dipisahkan dari ruang lingkup pribadi, bukan diperlebar.
+- **Eskalasi overdue bertingkat** (aturan demo): lewat 1 hari kerja ke Kadept,
+  lewat 3 hari kerja ke Pimpinan, dikabarkan sekali pada hari ambangnya
+  terlampaui.
+- **Antrean validasi tidak lagi diam.** Ada spanduk yang bisa ditekan di atas isi
+  halaman, pengingat harian ke Kadept yang bersangkutan, dan KPI "Median tunggu
+  validasi".
+- **Jejak audit menutup lubangnya**: buat, ubah, arsipkan, tambah/hapus bukti,
+  setiap perubahan status, dan keluar.
+- **Apresiasi untuk laporan sendiri ditolak di server**, bukan hanya disembunyikan.
+
+### Formulir dan lantai produksi
+
+- Tanggal kejadian tidak bisa melewati hari ini; target selesai terisi dari
+  priority memakai hari kerja dan tetap bisa diganti.
+- Kategori penyebab wajib, daftarnya 11 → 14, dan "Lainnya" wajib berketerangan.
+- Kolom konteks lantai produksi: shift, part number, customer terdampak, jumlah
+  part NG, downtime, dan penanda lini sempat berhenti — ikut tampil di detail,
+  Analysis, MPR, dan Export Excel.
+- Bukti **Before** boleh ditambahkan menyusul selama laporan belum ditutup.
+  Sebelumnya satu-satunya jalan adalah membuat laporan ulang.
+- Bar aksi di ponsel tidak lagi menutupi daftar pilihan mesin, dan tombol apung
+  Bheesa tidak lagi menutupi tombol Simpan. Keduanya diselesaikan di satu
+  komponen bersama, jadi form dan halaman detail tidak bisa berbeda perilaku.
+
+### Tampilan
+
+- Batang grafik kategori/departemen/mesin diberi warna berbeda per batang dengan
+  tooltip jumlah dan porsinya; deret yang maknanya semantik tetap memakai warna
+  statusnya.
+- Daftar laporan menyebut "Lewat target N hari · umur M hari".
+- Kartu Jarwo di dashboard bisa ditekan dan menguraikan isinya; sorotan hover
+  yang menjanjikan baris bisa dibuka — padahal tidak — dihapus dari halaman Jarwo.
+- Podium MPR: avatar inisial, lencana juara yang berbeda, dan batang pembanding.
+- Bheesa punya wajah sendiri sebagai SVG sebaris. Tombol "Tanya Bheesa" di header
+  dashboard dihapus karena tombol apungnya sudah ada di setiap halaman.
+- Export Excel tersedia juga di Dashboard dan Analysis, mengikuti filter aktif.
+
+### Data demo
+
+Tempat kejadian mengikuti kategori, section diturunkan dari tempat kejadian,
+mesin diambil dari lokasi itu, dan kolom CAPA serta akibat di lini ikut terisi.
+Akhiran "(data uji)" pada deskripsi dihapus: mode demo sudah ditandai spanduk di
+setiap halaman, dan akhiran itu membuat sebagian laporan terbaca berbeda dari
+yang lain saat ditunjukkan ke calon pengguna.
+
+### Bilah cari & filter
+
+Bilah ini satu komponen yang dipakai hampir semua daftar, jadi perbaikannya
+berlaku sekaligus di `/reports`, `/jarwo`, `/validasi`, `/my-problem`,
+`/purchasing/po`, dan halaman Admin:
+
+- Tombol kosongkan dan Escape membersihkan kolom **seketika**, tanpa menunggu
+  debounce 300 ms, dan fokus tetap di kolom cari — sebelumnya tombolnya hilang
+  setelah ditekan dan fokus jatuh ke `<body>`.
+- Enter mengirim kata cari langsung, supaya tombol "cari" di papan tombol HP
+  tidak terasa tidak menanggapi.
+- Baris chip juga muncul bila hanya kata cari yang aktif, jadi "Reset semua"
+  selalu terjangkau.
+- Popover filter punya nama aksesibel dan `aria-controls`; `periode=rentang`
+  tanpa tanggal tidak lagi kehilangan chipnya.
+
+### Menunggu bahan dari pemohon
+
+Keduanya sudah berjalan di dummy; yang belum ada hanya bahan visualnya.
+
+- `SRC-01` — **selesai untuk versi proto.** Perilaku bilah cari & filter sudah
+  dirapikan dan diuji; penyesuaian visual agar persis sama dengan sistem
+  produksi menunggu tangkapan layar atau rekaman acuan.
+- `BHS-03` — **selesai untuk fase demo.** Wajah Bheesa memakai SVG sebaris yang
+  ikut tema dan ikut mode teks Besar. Gambar akhir dari pemohon cukup
+  menggantikan `src/components/asisten/AvatarBheesa.tsx`.

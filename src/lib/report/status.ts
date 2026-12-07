@@ -1,8 +1,9 @@
 /**
  * Mesin status dan aturan validasi (PRD §5). Fungsi murni, tanpa akses data.
  */
+import { ESKALASI_OVERDUE, SLA_HARI_KERJA } from '../constants';
 import { selisihHari, tambahHari, ymd } from '../format';
-import type { ProblemReport, ReportStatus, User } from '../types';
+import type { Priority, ProblemReport, ReportStatus, User } from '../types';
 
 export const TRANSITIONS: Record<ReportStatus, readonly ReportStatus[]> = {
   OPEN: ['ON_PROGRESS', 'CANCELLED'],
@@ -20,6 +21,17 @@ export function canTransition(dari: ReportStatus, ke: ReportStatus): boolean {
 /** Overdue adalah turunan, bukan status tersimpan. */
 export function isOverdue(r: Pick<ProblemReport, 'dueDate' | 'status'>, hariIni: string): boolean {
   return r.dueDate !== null && r.dueDate < hariIni && r.status !== 'COMPLETED' && r.status !== 'CANCELLED';
+}
+
+/**
+ * Berapa hari laporan sudah MELEWATI target (DSH-03). Nol bila belum lewat
+ * atau tidak punya target. Ini bukan umur laporan: umur dihitung dari tanggal
+ * kejadian, lewat target dihitung dari `dueDate`.
+ */
+export function lewatTargetHari(r: Pick<ProblemReport, 'dueDate' | 'status' | 'verifiedAt'>, hariIni: string): number {
+  if (!r.dueDate) return 0;
+  const akhir = r.status === 'COMPLETED' && r.verifiedAt ? ymd(r.verifiedAt) : hariIni;
+  return Math.max(0, selisihHari(r.dueDate, akhir));
 }
 
 /** Umur laporan dalam hari: sampai selesai, atau sampai hari ini. */
@@ -89,7 +101,41 @@ export function hariKerjaBerlalu(dari: string | Date, sampai: string | Date): nu
   return n;
 }
 
+/** Maju `n` hari kerja (Senin–Jumat) dari `dari`. */
+export function tambahHariKerja(dari: string, n: number): string {
+  let hari = dari;
+  let sisa = n;
+  while (sisa > 0) {
+    hari = tambahHari(hari, 1);
+    const d = new Date(`${hari}T00:00:00Z`).getUTCDay();
+    if (d !== 0 && d !== 6) sisa--;
+  }
+  return hari;
+}
+
+/**
+ * Target selesai usulan dari priority (ALR-04). **Aturan demo**: angkanya ada
+ * di `SLA_HARI_KERJA` dan belum dikonfirmasi PHM. Hanya mengisi awal kolom
+ * Target; pelapor tetap bisa menggantinya.
+ */
+export const targetDariPriority = (tanggalLapor: string, priority: Priority): string =>
+  tambahHariKerja(tanggalLapor, SLA_HARI_KERJA[priority]);
+
 export const BATAS_HARI_KERJA_VALIDASI = 3;
+
+export type TingkatOverdue = 'KADEPT' | 'PIMPINAN' | null;
+
+/**
+ * Eskalasi laporan yang lewat target (ALR-04). **Aturan demo.** Dihitung,
+ * tidak disimpan: hasilnya selalu mengikuti `dueDate` terbaru.
+ */
+export function tingkatEskalasiOverdue(r: Pick<ProblemReport, 'dueDate' | 'status' | 'verifiedAt'>, hariIni: string): TingkatOverdue {
+  if (!isOverdue(r, hariIni)) return null;
+  const n = hariKerjaBerlalu(r.dueDate!, hariIni);
+  if (n >= ESKALASI_OVERDUE.pimpinan) return 'PIMPINAN';
+  if (n >= ESKALASI_OVERDUE.kadept) return 'KADEPT';
+  return null;
+}
 
 export type AlasanEskalasi = 'KADEPT_PELAPOR' | 'KADEPT_PIC' | 'TANPA_KADEPT' | 'LEWAT_BATAS';
 

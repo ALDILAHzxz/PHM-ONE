@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { LaporanTidakAda } from '@/components/reports/LaporanTidakAda';
 import { Galeri } from '@/components/media/Galeri';
+import { TambahBukti } from '@/components/media/TambahBukti';
 import { AksiSosial } from '@/components/reports/AksiSosial';
 import { PanelAksi } from '@/components/reports/PanelAksi';
 import { BagianTab, TabDetail } from '@/components/reports/TabDetail';
@@ -15,13 +16,14 @@ import { Breadcrumb, Card, Catatan, Info } from '@/components/ui/Layout';
 import { can, isLintasDepartemen } from '@/lib/auth/permissions';
 import { pathAman } from '@/lib/auth/routes';
 import { requireUser } from '@/lib/auth/session';
-import { DAMPAK_LABEL, STATUS_LABEL } from '@/lib/constants';
+import { DAMPAK_LABEL, SHIFT_LABEL, STATUS_LABEL } from '@/lib/constants';
 import { opsiKategori } from '@/lib/data/repositories/master';
 import { pastikanDb } from '@/lib/data/store';
 import { poTerkait } from '@/lib/data/repositories/po';
 import { cariLaporan, hariIni, keBaris, mediaLaporan, namaUser, riwayat, sosialLaporan } from '@/lib/data/repositories/reports';
-import { fmtBulanPendek, fmtTanggal, fmtWaktu, ym } from '@/lib/format';
+import { fmtAngka, fmtBulanPendek, fmtTanggal, fmtWaktu, ym } from '@/lib/format';
 import { sp1, type SP } from '@/lib/report/query';
+import type { MediaKind } from '@/lib/types';
 import { aksiSah, bisaUnggah } from '@/lib/services/reports';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<SP> };
@@ -49,6 +51,9 @@ export default async function DetailProblem({ params, searchParams }: Props) {
   const sosial = sosialLaporan(user, r.id);
   const bisaPo = can(user, 'po.view');
   const po = bisaPo ? poTerkait(r.id) : [];
+  const jml = (k: MediaKind) => media.filter((m) => m.kind === k).length;
+  // FRM-07: hak unggah Before tetap diputuskan server, per jenis media.
+  const bisaTambahBefore = (['FOTO_BEFORE', 'VIDEO_BEFORE'] as const).filter((k) => bisaUnggah(user, r, k));
   const bulan = ym(r.reportedAt);
   const hrefKlasifikasi = `/reports?${isLintasDepartemen(user) ? `dept=${r.departmentId}&` : ''}periode=${bulan}`;
 
@@ -94,7 +99,10 @@ export default async function DetailProblem({ params, searchParams }: Props) {
                   <Info label="Section">{r.section}</Info>
                   <Info label="Line / Area">{b.locationName}</Info>
                   <Info label="Mesin / Equipment">{b.machineName}</Info>
-                  <Info label="Kategori">{b.categoryName}</Info>
+                  <Info label="Kategori">{r.categoryNote ? `${b.categoryName} — ${r.categoryNote}` : b.categoryName}</Info>
+                  {r.shift && <Info label="Shift">{SHIFT_LABEL[r.shift]}</Info>}
+                  {r.partNumber && <Info label="Part number">{r.partNumber}</Info>}
+                  {r.customerImpact && <Info label="Customer terdampak">{r.customerImpact}</Info>}
                   <Info label="Dampak">{r.dampak.map((d) => DAMPAK_LABEL[d]).join(', ')}</Info>
                   <Info label="Dibuat oleh">{b.createdByName}</Info>
                   {b.reportedForName && <Info label="Atas laporan">{b.reportedForName}</Info>}
@@ -107,8 +115,16 @@ export default async function DetailProblem({ params, searchParams }: Props) {
                     {r.temporaryAction}
                   </Info>
                 </dl>
+                {/* FRM-06: akibat di lini dipisahkan supaya angkanya tidak hilang di antara data identitas. */}
+                {(r.ngQty !== undefined || r.downtimeMin !== undefined || r.lineStopped) && (
+                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-border pt-4 desktop:grid-cols-3">
+                    <Info label="Part NG">{r.ngQty === undefined ? '' : `${fmtAngka(r.ngQty)} pcs`}</Info>
+                    <Info label="Downtime">{r.downtimeMin === undefined ? '' : `${fmtAngka(r.downtimeMin)} menit`}</Info>
+                    <Info label="Lini produksi">{r.lineStopped ? 'Sempat berhenti' : 'Tidak berhenti'}</Info>
+                  </dl>
+                )}
               </Card>
-              {(r.rootCause || r.actionDescription) && !aksi.isiPenanganan && (
+              {(r.rootCause || r.actionDescription || r.correctiveAction || r.preventiveAction) && !aksi.isiPenanganan && (
                 <Card title="Penanganan">
                   <dl className="grid gap-4 sm:grid-cols-2">
                     <Info label="Root cause" className="sm:col-span-2">
@@ -116,6 +132,13 @@ export default async function DetailProblem({ params, searchParams }: Props) {
                     </Info>
                     <Info label="Deskripsi tindakan" className="sm:col-span-2">
                       {r.actionDescription}
+                    </Info>
+                    {/* ALR-02: korektif dan preventif adalah dua tindakan berbeda untuk satu masalah. */}
+                    <Info label="Tindakan korektif (menghentikan masalah)" className="sm:col-span-2">
+                      {r.correctiveAction}
+                    </Info>
+                    <Info label="Tindakan preventif (mencegah terulang)" className="sm:col-span-2">
+                      {r.preventiveAction}
                     </Info>
                     <Info label="Tanggal selesai">{r.completionDate && fmtTanggal(r.completionDate)}</Info>
                     <Info label="Diajukan oleh">{namaUser(r.submittedForValidationById)}</Info>
@@ -141,6 +164,13 @@ export default async function DetailProblem({ params, searchParams }: Props) {
                     <Galeri key={k} kind={k} media={media} nomor={r.reportNumber} bisaHapus={bisaUnggah(user, r, k)} />
                   ))}
                 </div>
+                {bisaTambahBefore.length > 0 && (
+                  <TambahBukti
+                    reportId={r.id}
+                    kinds={bisaTambahBefore}
+                    sudahAda={{ FOTO_BEFORE: jml('FOTO_BEFORE'), VIDEO_BEFORE: jml('VIDEO_BEFORE') }}
+                  />
+                )}
               </Card>
             </BagianTab>
           </div>
@@ -149,7 +179,8 @@ export default async function DetailProblem({ params, searchParams }: Props) {
               key={`${r.status}-${r.submittedForValidationAt ?? ''}`}
               r={{
                 id: r.id, reportNumber: r.reportNumber, jenis: r.jenis, status: r.status, description: r.description, rootCause: r.rootCause,
-                actionDescription: r.actionDescription, completionDate: r.completionDate, waitingReason: r.waitingReason,
+                actionDescription: r.actionDescription, correctiveAction: r.correctiveAction, preventiveAction: r.preventiveAction,
+                completionDate: r.completionDate, waitingReason: r.waitingReason,
                 version: r.version,
               }}
               aksi={aksi}
@@ -196,7 +227,15 @@ export default async function DetailProblem({ params, searchParams }: Props) {
                 arsip={aksi.arsip}
                 koreksi={
                   aksi.koreksi
-                    ? { description: r.description, rootCause: r.rootCause ?? '', actionDescription: r.actionDescription ?? '', priority: r.priority, categoryId: r.categoryId }
+                    ? {
+                        description: r.description,
+                        rootCause: r.rootCause ?? '',
+                        actionDescription: r.actionDescription ?? '',
+                        correctiveAction: r.correctiveAction ?? '',
+                        preventiveAction: r.preventiveAction ?? '',
+                        priority: r.priority,
+                        categoryId: r.categoryId,
+                      }
                     : null
                 }
                 kategori={opsiKategori()}

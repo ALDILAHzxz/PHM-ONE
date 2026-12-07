@@ -1,7 +1,8 @@
 /** Skema zod yang dipakai klien DAN server (DPR-FORM-03). */
 import { z } from 'zod';
-import { DAMPAKS, MAX_FOTO, MAX_VIDEO_BYTES, MAX_VIDEO_SEC, PRIORITIES, VIDEO_MIME } from '../constants';
-import type { Dampak, MediaKind, Priority } from '../types';
+import { DAMPAKS, KATEGORI_LAINNYA, MAX_FOTO, MAX_VIDEO_BYTES, MAX_VIDEO_SEC, PRIORITIES, SHIFTS, VIDEO_MIME } from '../constants';
+import { ymd } from '../format';
+import type { Dampak, MediaKind, Priority, Shift } from '../types';
 
 const tanggal = (pesan: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, pesan);
 const teks = (maks: number) => z.string().trim().max(maks, `Maksimal ${maks} karakter.`);
@@ -34,13 +35,19 @@ export const skemaMedia = z
   });
 export type MediaInput = z.output<typeof skemaMedia>;
 
+/** Angka pabrik opsional: kosong berarti "tidak diisi", bukan nol. */
+const angkaOpsional = (maks: number, pesan: string) =>
+  z.union([z.literal(''), z.coerce.number().int().min(0, pesan).max(maks, pesan)]).optional();
+
 const dasar = z.object({
   tanggal: tanggal('Isi tanggal kejadian.'),
   jam: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Isi jam kejadian.'),
   section: teks(80).optional(),
   locationId: z.string().max(60).nullable(),
   machineId: z.string().min(1, 'Pilih mesin/equipment.').max(60),
-  categoryId: z.string().max(60).nullable(),
+  // FRM-03: kategori wajib. Pareto penyebab bolong bila boleh kosong.
+  categoryId: z.string().min(1, 'Pilih kategori penyebab.').max(60),
+  categoryNote: teks(200).optional(),
   dampak: z.array(z.enum(DAMPAKS as [Dampak])).max(6),
   description: teks(2000).min(10, 'Deskripsi minimal 10 karakter.'),
   priority: z.enum(PRIORITIES as [Priority], { error: 'Pilih priority.' }),
@@ -49,6 +56,13 @@ const dasar = z.object({
   picDepartmentIds: z.array(z.string().max(60)).min(1, 'Pilih minimal 1 PIC Department.').max(11),
   picUserIds: z.array(z.string().max(60)).max(20),
   temporaryAction: teks(1000).optional(),
+  // FRM-06: konteks lantai produksi. Semuanya opsional.
+  shift: z.union([z.literal(''), z.enum(SHIFTS as [Shift])]).optional(),
+  partNumber: teks(60).optional(),
+  customerImpact: teks(80).optional(),
+  ngQty: angkaOpsional(1_000_000, 'Jumlah NG antara 0 dan 1.000.000 pcs.'),
+  downtimeMin: angkaOpsional(100_000, 'Downtime antara 0 dan 100.000 menit.'),
+  lineStopped: z.boolean().optional(),
 });
 
 /**
@@ -63,6 +77,23 @@ const target = {
 };
 const hitung = (v: Sebagian<{ media: { kind: MediaKind }[] }>, kind: MediaKind) => (v.media ?? []).filter((m) => m.kind === kind).length;
 
+/**
+ * FRM-01: tanggal kejadian tidak boleh melewati hari ini. Dipakai di klien agar
+ * tombol Simpan terkunci; server memeriksa ulang terhadap jam servernya sendiri
+ * (lihat `buatLaporan`/`ubahLaporan`), jadi jam perangkat tidak bisa menembusnya.
+ */
+const tidakDiMasaDepan = {
+  cek: (v: Sebagian<{ tanggal: string }>) => !v.tanggal || v.tanggal <= ymd(new Date()),
+  opsi: { path: ['tanggal'], message: 'Tanggal kejadian tidak boleh melewati hari ini.', when: selalu },
+};
+
+/** FRM-03: "Lainnya" tanpa keterangan tidak membentuk Pareto yang berguna. */
+const lainnyaBerketerangan = {
+  cek: (v: Sebagian<{ categoryId: string; categoryNote: string }>) =>
+    v.categoryId !== KATEGORI_LAINNYA || Boolean(v.categoryNote?.trim()),
+  opsi: { path: ['categoryNote'], message: 'Kategori "Lainnya" wajib diberi keterangan.', when: selalu },
+};
+
 export const skemaLaporanBaru = dasar
   .extend({
     reportedForId: z.string().max(60).nullable().default(null),
@@ -70,6 +101,8 @@ export const skemaLaporanBaru = dasar
     media: z.array(skemaMedia).max(2 * MAX_FOTO),
   })
   .refine(target.cek, target.opsi)
+  .refine(tidakDiMasaDepan.cek, tidakDiMasaDepan.opsi)
+  .refine(lainnyaBerketerangan.cek, lainnyaBerketerangan.opsi)
   .refine((v) => v.priority !== 'CRITICAL' || hitung(v, 'FOTO_BEFORE') >= 1, {
     path: ['media'],
     message: 'Priority CRITICAL wajib disertai minimal 1 Foto Before.',
@@ -82,7 +115,9 @@ export const skemaLaporanBaru = dasar
 /** DPR-FORM-05: foto CRITICAL diperiksa server terhadap media tersimpan. */
 export const skemaLaporanUbah = dasar
   .extend({ id: z.string(), versi: z.number().int().nonnegative().optional() })
-  .refine(target.cek, target.opsi);
+  .refine(target.cek, target.opsi)
+  .refine(tidakDiMasaDepan.cek, tidakDiMasaDepan.opsi)
+  .refine(lainnyaBerketerangan.cek, lainnyaBerketerangan.opsi);
 
 export type LaporanBaru = z.output<typeof skemaLaporanBaru>;
 export type LaporanUbah = z.output<typeof skemaLaporanUbah>;
@@ -94,9 +129,13 @@ export const LABEL_KOLOM: Record<string, string> = {
   tanggal: 'Tanggal',
   jam: 'Jam',
   machineId: 'Mesin',
+  categoryId: 'Kategori',
+  categoryNote: 'Keterangan kategori',
   description: 'Deskripsi',
   priority: 'Priority',
   jenis: 'Jenis Laporan',
+  ngQty: 'NG (pcs)',
+  downtimeMin: 'Downtime (menit)',
   picDepartmentIds: 'PIC Department',
   dueDate: 'Target selesai',
   media: 'Foto Before',
@@ -136,6 +175,9 @@ export const skemaId = z.object({ id: z.string().max(60), versi: z.number().int(
 export const skemaPenanganan = skemaId.extend({
   rootCause: teks(2000).optional(),
   actionDescription: teks(2000).optional(),
+  /** CAPA (ALR-02): dua tindakan berbeda untuk satu masalah, bukan dua jenis laporan. */
+  correctiveAction: teks(2000).optional(),
+  preventiveAction: teks(2000).optional(),
   completionDate: tanggal('Tanggal tidak sah.').or(z.literal('')).optional(),
 });
 export const skemaTunggu = skemaId.extend({ waitingReason: teks(500).min(3, 'Isi apa yang ditunggu.') });
@@ -146,6 +188,8 @@ export const skemaKoreksi = skemaId.extend({
   description: teks(2000).min(10, 'Deskripsi minimal 10 karakter.'),
   rootCause: teks(2000).optional(),
   actionDescription: teks(2000).min(1, 'Isi deskripsi tindakan.'),
+  correctiveAction: teks(2000).optional(),
+  preventiveAction: teks(2000).optional(),
   priority: z.enum(PRIORITIES as [Priority]),
   categoryId: z.string().max(60).nullable(),
   alasan: teks(500).min(3, 'Isi alasan koreksi.'),

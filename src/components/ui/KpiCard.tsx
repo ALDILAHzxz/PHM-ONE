@@ -4,8 +4,10 @@ import { cn } from '@/lib/cn';
 import { fmtAngka } from '@/lib/format';
 import { NADA_LATAR, NADA_TEKS, type NadaBadge } from './Badge';
 
-export function KpiCard({ label, nilai, ket, icon: Icon, nada, href }: {
+export function KpiCard({ label, nilai, ket, icon: Icon, nada, href, info }: {
   label: string; nilai: number | string; ket?: string; icon: LucideIcon; nada?: NadaBadge; href?: string;
+  /** Definisi singkat angka ini (MPR-01, DSH-01): jadi `title` sekaligus teks pembaca layar. */
+  info?: string;
 }) {
   const isi = (
     <>
@@ -16,14 +18,17 @@ export function KpiCard({ label, nilai, ket, icon: Icon, nada, href }: {
       </span>
       <span className="angka-rata mt-1 block text-h1 font-bold desktop:text-angka">{typeof nilai === 'number' ? fmtAngka(nilai) : nilai}</span>
       {ket && <span className="mt-0.5 block text-meta text-muted-foreground">{ket}</span>}
+      {info && <span className="sr-only">{info}</span>}
     </>
   );
   const kelas = 'relative block h-full overflow-hidden rounded-kartu border border-border bg-card p-3.5 pl-4 shadow-kartu desktop:p-4 desktop:pl-5';
   return href ? (
-    <Link href={href} scroll={false} data-kpi={label} className={cn(kelas, 'transition-colors hover:border-primary hover:bg-accent')}>
+    <Link href={href} scroll={false} data-kpi={label} title={info} className={cn(kelas, 'transition-colors hover:border-primary hover:bg-accent')}>
       {isi}
     </Link>
   ) : (
-    <div className={kelas}>{isi}</div>
+    <div className={kelas} data-kpi={label} title={info}>
+      {isi}
+    </div>
   );
 }

@@ -20,8 +20,10 @@ export default async function ProblemList({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const f = bacaFilter(sp, hariIni());
   const { page, pageSize } = bacaHalaman(sp);
-  const h = daftarLaporan(user, f, page, pageSize);
-  const lingkup = user.role === 'KARYAWAN' ? 'Saya' : isLintasDepartemen(user) ? 'Semua Departemen' : `Departemen ${namaDepartemen(user.departmentId)}`;
+  // ALR-01: daftar ini memakai ruang lingkup BACA, jadi Karyawan ikut melihat
+  // laporan departemennya. Hak mengubah tetap diperiksa per laporan.
+  const h = daftarLaporan(user, f, page, pageSize, undefined, 'baca');
+  const lingkup = isLintasDepartemen(user) ? 'Semua Departemen' : `Departemen ${namaDepartemen(user.departmentId)}`;
   const { filters, terkunci } = filterDept(user);
   const dari = `/reports${susunQuery(sp)}`;
   const adaFilter = Object.keys(sp).some((k) => !['page', 'size', 'urut', 'arsip', 'archived'].includes(k));
@@ -31,7 +33,13 @@ export default async function ProblemList({ searchParams }: { searchParams: Prom
       <SimpanPosisi />
       <PageHeader
         title={`Problem Report · ${lingkup}`}
-        desc={f.arsip ? 'Arsip laporan yang sudah ditutup.' : 'Daftar masalah harian dalam ruang lingkup Anda.'}
+        desc={
+          f.arsip
+            ? 'Arsip laporan yang sudah ditutup.'
+            : user.role === 'KARYAWAN'
+              ? 'Semua laporan departemen Anda. Anda bisa membacanya; mengubah tetap hak pelapor dan PIC.'
+              : 'Daftar masalah harian dalam ruang lingkup Anda.'
+        }
         actions={
           <>
             {f.arsip ? (

@@ -1,12 +1,13 @@
 import {
-  AlarmClock, CalendarDays, CalendarRange, CircleCheck, CircleDot, CirclePlus, ClipboardList, Loader, PauseCircle, ShieldQuestion, Sparkles,
+  AlarmClock, CalendarDays, CalendarRange, CircleCheck, CircleDot, CirclePlus, ClipboardList, FileSpreadsheet, Loader, PauseCircle, ShieldQuestion,
+  Sparkles,
 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { STATUS_NADA } from '@/components/ui/Badge';
-import { ButtonLink } from '@/components/ui/Button';
+import { ButtonLink, kelasTombol } from '@/components/ui/Button';
 import { BarH, Donat, Garis } from '@/components/ui/Charts';
 import { KpiCard } from '@/components/ui/KpiCard';
-import { Card, EmptyState, PageHeader } from '@/components/ui/Layout';
+import { Card, DefinisiAngka, EmptyState, PageHeader } from '@/components/ui/Layout';
 import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { F_PRIORITY, F_STATUS, fKategori, filterDept, fPic } from '@/components/reports/filter-def';
 import { KartuJarwo } from '@/components/dashboard/KartuJarwo';
@@ -49,15 +50,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { filters, terkunci } = filterDept(user);
 
   const kpi = [
-    { label: 'Total', nilai: s.total, ket: 'problem report', icon: ClipboardList, panel: 'kpi:total' },
-    { label: 'OPEN', nilai: s.status.OPEN, ket: persen(s.status.OPEN), icon: CircleDot, nada: 'open' as const, panel: 'status:OPEN' },
-    { label: 'ON PROGRESS', nilai: s.status.ON_PROGRESS, ket: persen(s.status.ON_PROGRESS), icon: Loader, nada: 'progress' as const, panel: 'status:ON_PROGRESS' },
-    { label: 'WAITING', nilai: s.status.WAITING, ket: persen(s.status.WAITING), icon: PauseCircle, nada: 'waiting' as const, panel: 'status:WAITING' },
-    { label: 'MENUNGGU VALIDASI', nilai: s.status.PENDING_VALIDATION, ket: persen(s.status.PENDING_VALIDATION), icon: ShieldQuestion, nada: 'pending' as const, panel: 'status:PENDING_VALIDATION' },
-    { label: 'COMPLETED', nilai: s.status.COMPLETED, ket: persen(s.status.COMPLETED), icon: CircleCheck, nada: 'completed' as const, panel: 'status:COMPLETED' },
-    { label: 'OVERDUE', nilai: s.overdue, ket: persen(s.overdue), icon: AlarmClock, nada: 'overdue' as const, panel: 'status:OVERDUE' },
-    { label: 'Hari ini', nilai: s.hariIni, ket: 'laporan masuk', icon: CalendarDays, panel: 'kpi:hari-ini' },
-    { label: 'Bulan ini', nilai: s.bulanIni, ket: 'laporan masuk', icon: CalendarRange, panel: 'kpi:bulan-ini' },
+    { label: 'Total', nilai: s.total, ket: 'problem report', icon: ClipboardList, panel: 'kpi:total', info: DEF.total },
+    { label: 'OPEN', nilai: s.status.OPEN, ket: persen(s.status.OPEN), icon: CircleDot, nada: 'open' as const, panel: 'status:OPEN', info: DEF.OPEN },
+    { label: 'ON PROGRESS', nilai: s.status.ON_PROGRESS, ket: persen(s.status.ON_PROGRESS), icon: Loader, nada: 'progress' as const, panel: 'status:ON_PROGRESS', info: DEF.ON_PROGRESS },
+    { label: 'WAITING', nilai: s.status.WAITING, ket: persen(s.status.WAITING), icon: PauseCircle, nada: 'waiting' as const, panel: 'status:WAITING', info: DEF.WAITING },
+    { label: 'MENUNGGU VALIDASI', nilai: s.status.PENDING_VALIDATION, ket: persen(s.status.PENDING_VALIDATION), icon: ShieldQuestion, nada: 'pending' as const, panel: 'status:PENDING_VALIDATION', info: DEF.PENDING_VALIDATION },
+    { label: 'COMPLETED', nilai: s.status.COMPLETED, ket: persen(s.status.COMPLETED), icon: CircleCheck, nada: 'completed' as const, panel: 'status:COMPLETED', info: DEF.COMPLETED },
+    { label: 'OVERDUE', nilai: s.overdue, ket: persen(s.overdue), icon: AlarmClock, nada: 'overdue' as const, panel: 'status:OVERDUE', info: DEF.OVERDUE },
+    { label: 'Hari ini', nilai: s.hariIni, ket: 'laporan masuk', icon: CalendarDays, panel: 'kpi:hari-ini', info: DEF.hariIni },
+    { label: 'Bulan ini', nilai: s.bulanIni, ket: 'laporan masuk', icon: CalendarRange, panel: 'kpi:bulan-ini', info: DEF.bulanIni },
   ];
 
   return (
@@ -67,11 +68,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         title={judul}
         desc={desc}
         actions={
-          can(user, 'report.create') && (
-            <ButtonLink href="/reports/new" icon={CirclePlus} className="hidden desktop:inline-flex">
-              New Problem
-            </ButtonLink>
-          )
+          <>
+            {/* EXP-01: unduhan memakai filter yang sedang aktif, bukan seluruh data. */}
+            {can(user, 'report.export') && s.total > 0 && (
+              <a href={`/api/export/reports${susunQuery(sp, { panel: null, pp: null, page: null, size: null })}`} download className={kelasTombol('secondary')}>
+                <FileSpreadsheet className="size-[18px]" aria-hidden />
+                Export Excel
+              </a>
+            )}
+            {can(user, 'report.create') && (
+              <ButtonLink href="/reports/new" icon={CirclePlus} className="hidden desktop:inline-flex">
+                New Problem
+              </ButtonLink>
+            )}
+          </>
         }
       />
 
@@ -100,6 +110,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <KpiCard key={k.label} {...k} href={panelHref(panel)} />
             ))}
           </section>
+          <DefinisiAngka items={kpi.map((k) => ({ k: k.label, v: k.info }))} />
 
           <div className="grid gap-4 desktop:grid-cols-2 desktop:gap-6">
             {lintas && (
@@ -148,3 +159,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     </>
   );
 }
+
+/**
+ * DSH-01: definisi tiap KPI. Tanpa ini, "OVERDUE" terbaca sebagai status
+ * tersendiri dan ikut dijumlahkan dengan status di sebelahnya.
+ */
+const DEF = {
+  total: 'Semua laporan yang cocok dengan filter yang sedang aktif di atas.',
+  OPEN: 'Laporan baru yang belum mulai dikerjakan.',
+  ON_PROGRESS: 'Sedang dikerjakan PIC.',
+  WAITING: 'Sudah dikerjakan tetapi tertahan — menunggu part, persetujuan, atau jadwal mesin.',
+  PENDING_VALIDATION: 'PIC sudah mengajukan selesai; menunggu Kadept memeriksa. Belum boleh dihitung sebagai selesai.',
+  COMPLETED: 'Sudah diperiksa dan divalidasi Kadept.',
+  OVERDUE: 'Melewati tanggal target dan belum selesai. Angka ini beririsan dengan status di sebelahnya (satu laporan OPEN bisa sekaligus overdue), jadi jangan dijumlahkan dengan mereka.',
+  hariIni: 'Laporan yang dibuat hari ini.',
+  bulanIni: 'Laporan yang dibuat pada bulan kalender ini.',
+} as const;

@@ -112,20 +112,31 @@ export function IconButton({
 }
 
 /** Teks alasan di bawah tombol nonaktif (design.md §4.1). */
-export function AlasanNonaktif({ children, onClick, id }: { children: ReactNode; onClick?: () => void; id?: string }) {
+/**
+ * Alasan tombol dinonaktifkan. `satuBaris` dipakai di bar aksi yang menempel
+ * di bawah layar HP (FRM-04): di sana tinggi bar harus tetap satu baris, dan
+ * teks utuhnya tetap tersedia lewat `judul` serta di badan halaman.
+ */
+export function AlasanNonaktif({ children, onClick, id, satuBaris, judul }: {
+  children: ReactNode; onClick?: () => void; id?: string; satuBaris?: boolean; judul?: string;
+}) {
   if (onClick)
     return (
       <button
         type="button"
         id={id}
+        title={judul}
         onClick={onClick}
-        className="min-h-11 w-full rounded-kontrol text-left text-meta font-semibold text-brand-strong underline underline-offset-2"
+        className={cn(
+          'w-full rounded-kontrol text-left text-meta font-semibold text-brand-strong underline underline-offset-2',
+          satuBaris ? 'block truncate' : 'min-h-11',
+        )}
       >
         {children}
       </button>
     );
   return (
-    <p id={id} className="text-meta text-muted-foreground">
+    <p id={id} title={judul} className={cn('text-meta text-muted-foreground', satuBaris && 'truncate')}>
       {children}
     </p>
   );

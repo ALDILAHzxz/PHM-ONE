@@ -43,12 +43,12 @@ export function simpanPengaturan(u: SessionUser, i: BeeshaSettings): void {
   assertCan(u, 'admin.access');
   const lama = { ...db().settings };
   db().settings = i;
-  catatAudit(u, 'UBAH_PENGATURAN', 'Pengaturan', 'beesha', { entityName: 'Beesha', oldValue: lama, newValue: i });
+  catatAudit(u, 'UBAH_PENGATURAN', 'Pengaturan', 'beesha', { entityName: 'Bheesa', oldValue: lama, newValue: i });
 }
 
 export function ujiPengaturan(u: SessionUser, i: BeeshaSettings): { ok: boolean; pesan: string } {
   assertCan(u, 'admin.access');
-  catatAudit(u, 'UJI_SAMBUNGAN', 'Pengaturan', 'beesha', { entityName: 'Beesha (simulasi)' });
+  catatAudit(u, 'UJI_SAMBUNGAN', 'Pengaturan', 'beesha', { entityName: 'Bheesa (simulasi)' });
   if (!i.webhookUrl) return { ok: false, pesan: 'Simulasi: URL webhook masih kosong.' };
   if (!i.groupTarget) return { ok: false, pesan: 'Simulasi: target grup masih kosong.' };
   return { ok: true, pesan: `Simulasi berhasil: pesan tes untuk "${i.groupTarget}" akan dikirim. Tidak ada pesan sungguhan yang dikirim.` };

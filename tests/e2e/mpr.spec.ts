@@ -4,7 +4,7 @@ import { AKUN, masuk, tanpaGulirHorizontal } from './bantu';
 test('MPR-01/03: bagian lengkap, tertutup sendiri = 0', async ({ page }) => {
   await masuk(page, AKUN.PIMPINAN);
   await page.goto('/mpr');
-  for (const t of ['The Best Performance', 'Transparansi penutupan', 'Problem per Department', 'Problem per penyebab / kategori', 'Peringkat department', 'Paling responsif', 'Paling banyak menyelesaikan', 'Improvement bulan ini'])
+  for (const t of ['The Best Performance', 'Transparansi penutupan', 'Problem per Department', 'Problem per penyebab / kategori', 'Peringkat department pelapor', 'Paling responsif', 'Paling banyak menyelesaikan', 'Improvement bulan ini'])
     await expect(page.getByRole('heading', { name: t })).toBeVisible();
   await expect(page.getByText('Hanya menghitung laporan yang divalidasi Kadept.')).toBeVisible();
   for (const t of await page.locator('[data-transparansi]').allInnerTexts()) expect(t).toBe('0');
@@ -17,7 +17,7 @@ test('MPR-02: bulan & departemen bertahan; panel, bukan pindah halaman', async (
   await page.getByRole('button', { name: 'Bulan sebelumnya' }).click();
   await expect(page).toHaveURL(/bulan=\d{4}-\d{2}/);
   const url = new URL(page.url());
-  await page.locator('[data-kpi="Problem masuk"]').click();
+  await page.locator('[data-kpi="Dibuat bulan ini"]').click();
   await expect(page.getByTestId('panel-laporan')).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/mpr');
   await page.getByTestId('panel-laporan').locator('a[data-detail]').first().click();
@@ -72,7 +72,7 @@ for (const [role, nik, judul] of [
       }
       const tur = page.getByTestId('tur');
       await expect(tur).toBeVisible();
-      const semua = ['Selamat datang di DPR-MPR', 'Menu utama', 'Cari dan filter', 'Notifikasi', ...judul];
+      const semua = ['Selamat datang di DPR-MPR', 'Menu utama', 'Cari dan filter', 'Notifikasi', 'Tanya Bheesa', ...judul];
       for (const [i, j] of semua.entries()) {
         await expect(tur.getByRole('heading')).toHaveText(j);
         await expect(tur.getByText(`${i + 1} / ${semua.length}`)).toBeVisible();

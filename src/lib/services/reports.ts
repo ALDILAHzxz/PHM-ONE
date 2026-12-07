@@ -13,6 +13,10 @@ import type { MediaKind, ProblemReport, ReportHistory, ReportStatus, SessionUser
 
 const sekarang = () => new Date().toISOString();
 
+/** Kolom angka pabrik: '' berarti tidak diisi, bukan nol (FRM-06). */
+const angka = (v: number | '' | undefined): number | undefined => (v === '' || v === undefined ? undefined : v);
+const teks = (v: string | undefined): string | undefined => (v?.trim() ? v.trim() : undefined);
+
 export const versiLaporan = (r: ProblemReport): number => r.version ?? 0;
 
 /**
@@ -134,12 +138,19 @@ export async function buatLaporan(u: SessionUser, i: LaporanBaru): Promise<{ id:
     locationId: i.locationId,
     machineId: i.machineId,
     categoryId: i.categoryId,
+    categoryNote: teks(i.categoryNote),
     dampak: i.dampak,
     description: i.description,
     priority: i.priority,
     jenis: i.jenis,
     dueDate: i.dueDate,
     temporaryAction: i.temporaryAction || undefined,
+    shift: i.shift || undefined,
+    partNumber: teks(i.partNumber),
+    customerImpact: teks(i.customerImpact),
+    ngQty: angka(i.ngQty),
+    downtimeMin: angka(i.downtimeMin),
+    lineStopped: i.lineStopped || undefined,
     picDepartmentIds: [...new Set(i.picDepartmentIds)],
     picUserIds: [...new Set(i.picUserIds)],
     status: 'OPEN',
@@ -156,14 +167,17 @@ export async function buatLaporan(u: SessionUser, i: LaporanBaru): Promise<{ id:
     jarwo.departmentId ??= r.picDepartmentIds[0];
   }
   catat(u, r, { action: 'CREATED', toStatus: 'OPEN', note: atasNama ? `Dibuat oleh ${u.name} atas laporan ${atasNama.name}` : undefined });
+  catatAudit(u, 'BUAT_LAPORAN', 'ProblemReport', r.id, { entityName: r.reportNumber, newValue: { status: r.status, priority: r.priority, categoryId: r.categoryId } });
   beritahu({ jenis: 'LAPORAN_BARU', report: r, actorId: u.id });
   return { id: r.id, reportNumber: r.reportNumber };
 }
 
 const LABEL_UBAH: Partial<Record<keyof ProblemReport, string>> = {
-  reportedAt: 'Waktu kejadian', section: 'Section', locationId: 'Line/Area', machineId: 'Mesin', categoryId: 'Kategori', dampak: 'Dampak',
+  reportedAt: 'Waktu kejadian', section: 'Section', locationId: 'Line/Area', machineId: 'Mesin', categoryId: 'Kategori',
+  categoryNote: 'Keterangan kategori', dampak: 'Dampak',
   description: 'Deskripsi', priority: 'Priority', jenis: 'Jenis', dueDate: 'Target selesai', temporaryAction: 'Tindakan sementara',
-  picDepartmentIds: 'PIC Department', picUserIds: 'PIC',
+  shift: 'Shift', partNumber: 'Part number', customerImpact: 'Customer terdampak', ngQty: 'NG (pcs)', downtimeMin: 'Downtime (menit)',
+  lineStopped: 'Lini berhenti', picDepartmentIds: 'PIC Department', picUserIds: 'PIC',
 };
 
 function nilaiTampil(k: keyof ProblemReport, v: unknown): string {
@@ -177,6 +191,7 @@ function nilaiTampil(k: keyof ProblemReport, v: unknown): string {
     case 'picDepartmentIds': return (v as string[]).map((x) => cari(d.departments, x)).join(', ');
     case 'picUserIds': return (v as string[]).map((x) => cari(d.users, x)).join(', ');
     case 'reportedAt': return `${ymd(v as string)} ${hm(v as string)}`;
+    case 'lineStopped': return v ? 'Ya' : 'Tidak';
     default: return Array.isArray(v) ? v.join(', ') : String(v);
   }
 }
@@ -191,8 +206,11 @@ export function ubahLaporan(u: SessionUser, i: LaporanUbah): void {
 
   const baru: Partial<ProblemReport> = {
     reportedAt: ymd(r.reportedAt) === i.tanggal && hm(r.reportedAt) === i.jam ? r.reportedAt : isoWib(i.tanggal, i.jam),
-    section: i.section || undefined, locationId: i.locationId, machineId: i.machineId, categoryId: i.categoryId, dampak: i.dampak,
+    section: i.section || undefined, locationId: i.locationId, machineId: i.machineId, categoryId: i.categoryId,
+    categoryNote: teks(i.categoryNote), dampak: i.dampak,
     description: i.description, priority: i.priority, jenis: i.jenis, dueDate: i.dueDate, temporaryAction: i.temporaryAction || undefined,
+    shift: i.shift || undefined, partNumber: teks(i.partNumber), customerImpact: teks(i.customerImpact),
+    ngQty: angka(i.ngQty), downtimeMin: angka(i.downtimeMin), lineStopped: i.lineStopped || undefined,
     picDepartmentIds: [...new Set(i.picDepartmentIds)], picUserIds: [...new Set(i.picUserIds)],
   };
   if (Date.parse(baru.reportedAt!) > Date.now() + 5 * 60_000)
@@ -208,11 +226,21 @@ export function ubahLaporan(u: SessionUser, i: LaporanUbah): void {
   if (ubah.length === 0) return;
   Object.assign(r, baru);
   catat(u, r, { action: 'UPDATED', note: ubah.join('\n') });
+  catatAudit(u, 'UBAH_LAPORAN', 'ProblemReport', r.id, { entityName: r.reportNumber, oldValue: ubah });
   const picBaru = r.picUserIds.filter((x) => !picLama.has(x));
   if (picBaru.length) beritahu({ jenis: 'DITUGASKAN', report: r, actorId: u.id, userIds: picBaru });
 }
 
 // --- Penanganan ----------------------------------------------------------------
+
+/** ALR-07: setiap perpindahan status ikut tercatat di Audit log, bukan hanya di riwayat laporan. */
+function auditStatus(u: SessionUser, r: ProblemReport, dari: ReportStatus, catatan?: string): void {
+  catatAudit(u, 'UBAH_STATUS', 'ProblemReport', r.id, {
+    entityName: r.reportNumber,
+    oldValue: dari,
+    newValue: catatan ? `${r.status}: ${catatan}` : r.status,
+  });
+}
 
 export function mulaiTangani(u: SessionUser, id: string, versi?: number): void {
   const r = ambil(id, versi);
@@ -220,6 +248,7 @@ export function mulaiTangani(u: SessionUser, id: string, versi?: number): void {
   if (r.status !== 'OPEN') throw konflik('Laporan ini sudah mulai ditangani.');
   const dari = pindah(r, 'ON_PROGRESS');
   catat(u, r, { action: 'STATUS_CHANGED', fromStatus: dari, toStatus: r.status });
+  auditStatus(u, r, dari);
   beritahu({ jenis: 'STATUS_BERUBAH', report: r, actorId: u.id });
 }
 
@@ -229,6 +258,7 @@ export function tandaiMenunggu(u: SessionUser, id: string, alasan: string, versi
   const dari = pindah(r, 'WAITING');
   r.waitingReason = alasan;
   catat(u, r, { action: 'STATUS_CHANGED', fromStatus: dari, toStatus: r.status, note: `Menunggu: ${alasan}` });
+  auditStatus(u, r, dari, alasan);
   beritahu({ jenis: 'STATUS_BERUBAH', report: r, actorId: u.id });
 }
 
@@ -239,6 +269,7 @@ export function lanjutkan(u: SessionUser, id: string, versi?: number): void {
   const dari = pindah(r, 'ON_PROGRESS');
   r.waitingReason = undefined;
   catat(u, r, { action: 'STATUS_CHANGED', fromStatus: dari, toStatus: r.status });
+  auditStatus(u, r, dari);
   beritahu({ jenis: 'STATUS_BERUBAH', report: r, actorId: u.id });
 }
 
@@ -247,15 +278,23 @@ interface IsiPenanganan {
   versi?: number;
   rootCause?: string;
   actionDescription?: string;
+  /** CAPA (ALR-02). Disimpan terpisah supaya Analysis bisa menghitungnya. */
+  correctiveAction?: string;
+  preventiveAction?: string;
   completionDate?: string;
 }
 
+const sidikPenanganan = (r: ProblemReport) =>
+  [r.rootCause, r.actionDescription, r.correctiveAction, r.preventiveAction, r.completionDate].join('\u0000');
+
 function terapkanPenanganan(r: ProblemReport, i: IsiPenanganan): boolean {
-  const lama = [r.rootCause, r.actionDescription, r.completionDate].join('\u0000');
+  const lama = sidikPenanganan(r);
   if (i.rootCause !== undefined) r.rootCause = i.rootCause || undefined;
   if (i.actionDescription !== undefined) r.actionDescription = i.actionDescription || undefined;
+  if (i.correctiveAction !== undefined) r.correctiveAction = i.correctiveAction || undefined;
+  if (i.preventiveAction !== undefined) r.preventiveAction = i.preventiveAction || undefined;
   if (i.completionDate !== undefined) r.completionDate = i.completionDate || undefined;
-  return lama !== [r.rootCause, r.actionDescription, r.completionDate].join('\u0000');
+  return lama !== sidikPenanganan(r);
 }
 
 export function simpanPenanganan(u: SessionUser, i: IsiPenanganan): void {
@@ -293,6 +332,7 @@ export function ajukanSelesai(u: SessionUser, i: IsiPenanganan): { validator: st
   r.verificationResult = undefined;
   r.verificationComment = undefined;
   catat(u, r, { action: 'SUBMITTED_FOR_VALIDATION', fromStatus: dari, toStatus: r.status });
+  auditStatus(u, r, dari);
   beritahu({ jenis: 'AJUKAN_SELESAI', report: r, actorId: u.id });
   beritahu({ jenis: 'STATUS_BERUBAH', report: r, actorId: u.id });
   return { validator: penjelasanValidator(r) };
@@ -343,6 +383,7 @@ export function arsipkan(u: SessionUser, id: string, versi?: number): void {
   assertCan(u, 'report.archive', { report: r, closedAt: waktuTutup(r) });
   r.archived = true;
   catat(u, r, { action: 'ARCHIVED' });
+  catatAudit(u, 'ARSIPKAN', 'ProblemReport', r.id, { entityName: r.reportNumber });
 }
 
 export interface IsiKoreksi {
@@ -351,6 +392,8 @@ export interface IsiKoreksi {
   description: string;
   rootCause?: string;
   actionDescription: string;
+  correctiveAction?: string;
+  preventiveAction?: string;
   priority: ProblemReport['priority'];
   categoryId: string | null;
   alasan: string;
@@ -362,11 +405,14 @@ export function koreksi(u: SessionUser, i: IsiKoreksi): void {
   assertCan(u, 'report.correct', { report: r });
   if (i.categoryId && !db().categories.some((c) => c.id === i.categoryId)) throw tidakSah('Kategori tidak dikenal.');
   const ambilNilai = () => ({
-    description: r.description, rootCause: r.rootCause, actionDescription: r.actionDescription, priority: r.priority, categoryId: r.categoryId,
+    description: r.description, rootCause: r.rootCause, actionDescription: r.actionDescription,
+    correctiveAction: r.correctiveAction, preventiveAction: r.preventiveAction, priority: r.priority, categoryId: r.categoryId,
   });
   const lama = ambilNilai();
   Object.assign(r, {
-    description: i.description, rootCause: i.rootCause || undefined, actionDescription: i.actionDescription, priority: i.priority, categoryId: i.categoryId,
+    description: i.description, rootCause: i.rootCause || undefined, actionDescription: i.actionDescription,
+    correctiveAction: i.correctiveAction || undefined, preventiveAction: i.preventiveAction || undefined,
+    priority: i.priority, categoryId: i.categoryId,
   });
   catat(u, r, { action: 'UPDATED', note: `Koreksi Admin: ${i.alasan}` });
   catatAudit(u, 'KOREKSI_ADMIN', 'ProblemReport', r.id, { entityName: r.reportNumber, oldValue: lama, newValue: { ...ambilNilai(), alasan: i.alasan } });
@@ -382,6 +428,7 @@ export function tambahMedia(u: SessionUser, reportId: string, m: MediaInput): vo
   if (jumlah >= maks) throw tidakSah(`Maksimal ${maks} berkas untuk ${MEDIA_LABEL[m.kind]}.`);
   simpanMedia(u, r, m);
   catat(u, r, { action: 'MEDIA_ADDED', note: MEDIA_LABEL[m.kind] });
+  catatAudit(u, 'TAMBAH_BUKTI', 'ProblemReport', r.id, { entityName: r.reportNumber, newValue: MEDIA_LABEL[m.kind] });
 }
 
 export function hapusMedia(u: SessionUser, reportId: string, mediaId: string): void {
@@ -394,6 +441,7 @@ export function hapusMedia(u: SessionUser, reportId: string, mediaId: string): v
     throw tidakSah('Laporan CRITICAL wajib punya minimal 1 Foto Before.');
   db().media.set(r.id, daftar.filter((x) => x.id !== mediaId));
   catat(u, r, { action: 'UPDATED', note: `${MEDIA_LABEL[m.kind]} dihapus` });
+  catatAudit(u, 'HAPUS_BUKTI', 'ProblemReport', r.id, { entityName: r.reportNumber, oldValue: MEDIA_LABEL[m.kind] });
 }
 
 // --- Aksi yang sah (DPR-DET-02) ------------------------------------------------------

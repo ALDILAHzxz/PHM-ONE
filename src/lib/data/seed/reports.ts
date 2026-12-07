@@ -17,6 +17,9 @@ const MASALAH: Record<string, string[]> = {
   maintenance: ['Jadwal perawatan terlewat', 'Kebocoran selang hidrolik', 'Panel listrik panas melebihi batas', 'Pelumasan otomatis tidak mengalir'],
   manpower: ['Operator pengganti belum menguasai standar kerja', 'Kekurangan satu operator pada shift 2', 'APD tidak lengkap saat mengoperasikan mesin', 'Serah terima shift tidak tercatat'],
   material: ['Material datang dengan ketebalan di luar toleransi', 'Coil berkarat di sisi luar', 'Material terlambat datang dari pemasok', 'Label material tidak mencantumkan nomor lot'],
+  quality: ['Dimensi part di luar toleransi gambar', 'Goresan pada permukaan tampak setelah proses', 'Spot welding kurang penetrasi pada titik ketiga', 'Part tertukar antara varian kiri dan kanan'],
+  safety: ['Pelindung mesin terbuka saat proses berjalan', 'Operator terjepit ringan saat memasang part', 'Jalur evakuasi terhalang palet', 'Kabel panel terkelupas di area basah'],
+  supplier: ['Pemasok mengirim material tanpa sertifikat', 'Kiriman pemasok kurang satu boks', 'Pemasok mengubah kemasan tanpa pemberitahuan', 'Material pemasok datang di luar jadwal'],
   lainnya: ['Penerangan area kurang', 'Rak penyimpanan miring', 'Printer label sering macet', 'Pintu darurat terhalang palet'],
   'personal-improvement': ['Membuat tutup chip agar scrap tidak berserakan', 'Menambah stopper agar posisi part selalu sama', 'Membuat lembar cek visual di papan area', 'Menyusun ulang rak alat agar jarak ambil lebih dekat'],
 };
@@ -48,9 +51,65 @@ const BOBOT_PIC: [string, number][] = [
   ['produksi', 26], ['engineering', 18], ['maintenance', 18], ['qc-proses', 16], ['ppic', 7], ['purchasing', 6], ['q-gate', 5], ['general-affair', 4],
 ];
 const BOBOT_KATEGORI: [string, number][] = [
-  ['dies', 14], ['machine', 16], ['5r', 10], ['delivery', 8], ['jig', 9], ['proses', 13], ['maintenance', 9], ['manpower', 6],
-  ['material', 9], ['lainnya', 4], ['personal-improvement', 7],
+  ['dies', 12], ['machine', 14], ['5r', 8], ['delivery', 7], ['jig', 8], ['proses', 11], ['maintenance', 8], ['manpower', 5],
+  ['material', 8], ['quality', 9], ['safety', 4], ['supplier', 4], ['lainnya', 3], ['personal-improvement', 6],
 ];
+
+/**
+ * DAT-01: kategori menentukan tempat kejadian yang masuk akal. Sebelum ini
+ * lokasi diundi dari seluruh daftar, sehingga ada masalah dies di Kantor dan
+ * masalah delivery di Ruang Utilitas — data yang terlihat palsu saat demo.
+ */
+const LINI = ['line-a', 'line-b', 'line-w1', 'line-w2', 'line-asm'];
+const LOKASI_KATEGORI: Record<string, string[]> = {
+  dies: ['line-a', 'line-b', 'area-dies'],
+  machine: [...LINI, 'area-util'],
+  '5r': [...LINI, 'area-gdg', 'area-qc', 'area-kantor'],
+  delivery: ['area-gate', 'area-gdg'],
+  jig: ['line-w1', 'line-w2', 'line-asm', 'area-dies', 'area-qc'],
+  proses: LINI,
+  maintenance: ['area-util', 'line-a', 'line-b', 'line-w1', 'line-asm'],
+  manpower: [...LINI, 'area-qc'],
+  material: ['area-gdg', 'line-a', 'line-b'],
+  quality: ['area-qc', 'area-gate', ...LINI],
+  safety: [...LINI, 'area-util', 'area-gdg'],
+  supplier: ['area-gdg', 'area-gate'],
+  lainnya: ['area-kantor', 'area-gdg', 'area-util'],
+  'personal-improvement': [...LINI, 'area-qc', 'area-dies', 'area-gdg'],
+};
+
+/** Section diturunkan dari tempat kejadian, bukan dari departemen pelapor (DAT-01). */
+const SECTION_LOKASI: Record<string, string> = {
+  'line-a': 'produksi-stamping',
+  'line-b': 'produksi-stamping',
+  'line-w1': 'produksi-welding',
+  'line-w2': 'produksi-welding',
+  'line-asm': 'produksi-assembly',
+  'area-qc': 'qc-proses-inspeksi-awal',
+  'area-dies': 'engineering-dies-jig',
+  'area-gdg': 'ppic-gudang-material',
+  'area-gate': 'q-gate-gate-pengiriman',
+  'area-util': 'maintenance-mekanik',
+  'area-kantor': 'general-affair-fasilitas',
+};
+
+/** CAPA (ALR-02): dua tindakan berbeda, bukan dua jenis laporan. */
+const KOREKTIF = [
+  'Komponen yang aus diganti dengan spare yang tersedia.',
+  'Part yang sudah terproses disortir 100% sebelum dilanjutkan.',
+  'Setelan mesin dikembalikan ke parameter standar dan dicek 20 part pertama.',
+  'Lot yang terdampak ditahan dan dipisahkan dari stok OK.',
+  'Area dibersihkan dan penanda batas dipasang kembali.',
+];
+const PREVENTIF = [
+  'Pemeriksaan komponen ini masuk ke daftar cek harian operator.',
+  'Standar kerja diperbarui dan disosialisasikan ke tiga shift.',
+  'Batas umur pakai komponen dicatat di kartu mesin.',
+  'Pemasok diminta melampirkan hasil ukur setiap kiriman.',
+  'Jadwal perawatan berkala dimajukan menjadi dua mingguan.',
+];
+const CUSTOMER = ['Astra Daihatsu Motor', 'Toyota Auto Body', 'Yamaha Indonesia', 'Hino Motors Manufacturing', 'Suzuki Indomobil Motor'];
+const PART = ['PHM-5241-A', 'PHM-5241-B', 'PHM-6180-L', 'PHM-6180-R', 'PHM-7312-A', 'BRKT-ENG-02', 'STAY-FR-11', 'PLATE-CLT-07'];
 const DAMPAK: Dampak[] = ['QUALITY', 'COST', 'DELIVERY', 'PRODUCTIVITY', 'SAFETY', 'LINGKUNGAN'];
 
 export interface HasilSeedLaporan {
@@ -101,8 +160,11 @@ export function buatLaporan(hariIni: string, now: Date, jumlah = 460): HasilSeed
 
     const categoryId = p.weighted(BOBOT_KATEGORI);
     const jenis = categoryId === 'personal-improvement' ? 'IMPROVEMENT' : p.chance(0.05) ? 'IMPROVEMENT' : 'MASALAH';
-    const lokasi = p.pick(LOCATIONS);
+    const pilihanLokasi = LOKASI_KATEGORI[categoryId] ?? LINI;
+    const idLokasi = p.pick(pilihanLokasi);
+    const lokasi = LOCATIONS.find((l) => l.id === idLokasi)!;
     const mesin = p.pick(MACHINES.filter((m) => m.locationId === lokasi.id));
+    const diLini = LINI.includes(lokasi.id);
     const priority = p.weighted<Priority>([['CRITICAL', 8], ['HIGH', 24], ['MEDIUM', 46], ['LOW', 22]]);
     const umur = selisihHari(reportedAt, hariIni);
 
@@ -123,7 +185,7 @@ export function buatLaporan(hariIni: string, now: Date, jumlah = 460): HasilSeed
       createdById: pembuat.id,
       reportedForId: atasNama?.id ?? null,
       departmentId,
-      section: SECTIONS.filter((s) => s.departmentId === departmentId)[0]?.name,
+      section: (SECTIONS.find((s) => s.id === SECTION_LOKASI[lokasi.id]) ?? SECTIONS.find((s) => s.departmentId === departmentId))?.name,
       locationId: lokasi.id,
       machineId: mesin.id,
       categoryId,
@@ -133,6 +195,15 @@ export function buatLaporan(hariIni: string, now: Date, jumlah = 460): HasilSeed
       jenis,
       dueDate: tambahHari(ymd(reportedAt), priority === 'CRITICAL' ? p.int(1, 5) : p.int(5, 35)),
       temporaryAction: p.pick(SEMENTARA),
+      // FRM-06: konteks lantai produksi. Hanya diisi bila memang masuk akal:
+      // laporan di Kantor tidak punya part NG, dan tidak semua masalah
+      // menghentikan lini.
+      shift: p.weighted([['1', 5], ['2', 3], ['3', 2]] as const),
+      partNumber: diLini || lokasi.id === 'area-qc' || lokasi.id === 'area-gate' ? p.pick(PART) : undefined,
+      customerImpact: categoryId === 'delivery' || categoryId === 'quality' ? p.pick(CUSTOMER) : undefined,
+      ngQty: jenis === 'MASALAH' && (diLini || lokasi.id === 'area-qc') ? p.weighted([[0, 3], [p.int(1, 40), 5], [p.int(40, 400), 2]] as const) : undefined,
+      downtimeMin: jenis === 'MASALAH' && diLini ? p.weighted([[0, 4], [p.int(5, 60), 4], [p.int(60, 480), 2]] as const) : undefined,
+      lineStopped: diLini && jenis === 'MASALAH' && p.chance(priority === 'CRITICAL' ? 0.8 : 0.15),
       picDepartmentIds: picDept,
       picUserIds,
       status: 'OPEN',
@@ -197,6 +268,10 @@ export function buatLaporan(hariIni: string, now: Date, jumlah = 460): HasilSeed
           const iso = new Date(t).toISOString();
           r.rootCause = jenis === 'IMPROVEMENT' && p.chance(0.5) ? undefined : p.pick(ROOT_CAUSE);
           r.actionDescription = p.pick(TINDAKAN);
+          // Sebagian sengaja dibiarkan kosong: Analysis perlu menunjukkan
+          // laporan selesai yang belum punya CAPA.
+          r.correctiveAction = p.chance(0.85) ? p.pick(KOREKTIF) : undefined;
+          r.preventiveAction = p.chance(0.7) ? p.pick(PREVENTIF) : undefined;
           r.completionDate = ymd(iso);
           r.submittedForValidationById = penangan.id;
           r.submittedForValidationAt = iso;
@@ -231,6 +306,7 @@ export function buatLaporan(hariIni: string, now: Date, jumlah = 460): HasilSeed
         const kapanAju = maju(4, 40);
         r.rootCause = p.pick(ROOT_CAUSE);
         r.actionDescription = p.pick(TINDAKAN);
+        r.correctiveAction = p.pick(KOREKTIF);
         r.completionDate = ymd(kapanAju);
         r.submittedForValidationById = penangan.id;
         r.submittedForValidationAt = kapanAju;

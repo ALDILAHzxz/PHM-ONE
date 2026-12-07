@@ -43,12 +43,12 @@ test('tidak ada Daftar/Google; lupa sandi mengarahkan ke Admin', async ({ page }
 });
 
 for (const [role, nik, menu, dept] of [
-  ['KARYAWAN', AKUN.KARYAWAN, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'New Problem', 'My Problem', 'Bantuan & Tur'], 'Produksi'],
-  ['LEADER', AKUN.LEADER, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'New Problem', 'My Problem', 'Analysis', 'Bantuan & Tur'], 'Produksi'],
-  ['KADEPT', AKUN.KADEPT, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'New Problem', 'My Problem', 'Validasi', 'Analysis', 'Bantuan & Tur'], 'Produksi'],
-  ['PIMPINAN', AKUN.PIMPINAN, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'Validasi Eskalasi', 'Analysis', 'Purchase Order', 'Bantuan & Tur'], 'Management'],
-  ['ADMIN', AKUN.ADMIN, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'New Problem', 'Analysis', 'Purchase Order', 'Admin', 'Bantuan & Tur'], 'General Affair'],
-  ['LEADER + can_manage_po', AKUN.LEADER_PUR, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'New Problem', 'My Problem', 'Analysis', 'Purchase Order', 'Bantuan & Tur'], 'Purchasing'],
+  ['KARYAWAN', AKUN.KARYAWAN, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'Bheesa', 'New Problem', 'My Problem', 'Bantuan & Tur'], 'Produksi'],
+  ['LEADER', AKUN.LEADER, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'Bheesa', 'New Problem', 'My Problem', 'Analysis', 'Bantuan & Tur'], 'Produksi'],
+  ['KADEPT', AKUN.KADEPT, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'Bheesa', 'New Problem', 'My Problem', 'Validasi', 'Analysis', 'Bantuan & Tur'], 'Produksi'],
+  ['PIMPINAN', AKUN.PIMPINAN, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'Bheesa', 'Validasi Eskalasi', 'Analysis', 'Purchase Order', 'Bantuan & Tur'], 'Management'],
+  ['ADMIN', AKUN.ADMIN, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'Bheesa', 'New Problem', 'Analysis', 'Purchase Order', 'Admin', 'Bantuan & Tur'], 'General Affair'],
+  ['LEADER + can_manage_po', AKUN.LEADER_PUR, ['Dashboard', 'MPR', 'Problem Report', 'Laporan Jarwo', 'Bheesa', 'New Problem', 'My Problem', 'Analysis', 'Purchase Order', 'Bantuan & Tur'], 'Purchasing'],
 ] as const) {
   test(`menu ${role} sesuai PRD §6.2`, async ({ page }) => {
     await masuk(page, nik);

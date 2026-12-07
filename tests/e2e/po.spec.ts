@@ -249,7 +249,7 @@ test('NOTIF-03: tombol aktifkan notifikasi browser', async ({ page, context }) =
   await expect(page.getByRole('button', { name: 'Matikan notifikasi browser' })).toBeVisible();
 });
 
-test('ADM-04: pengaturan Beesha simulasi, tanpa permintaan keluar', async ({ page }) => {
+test('ADM-04: pengaturan Bheesa simulasi, tanpa permintaan keluar', async ({ page }) => {
   await masuk(page, AKUN.ADMIN);
   const keluar: string[] = [];
   page.on('request', (r) => !r.url().startsWith('http://localhost:3100') && !r.url().startsWith('data:') && keluar.push(r.url()));

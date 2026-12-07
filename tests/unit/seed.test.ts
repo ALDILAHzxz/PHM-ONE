@@ -15,7 +15,8 @@ describe('seed (PRD §7)', () => {
     expect(DEPARTMENTS).toHaveLength(11);
     expect(LOCATIONS.length).toBeGreaterThanOrEqual(8);
     expect(MACHINES.length).toBeGreaterThanOrEqual(15);
-    expect(CATEGORIES).toHaveLength(11);
+    // FRM-03: 13 kategori penyebab + "Lainnya".
+    expect(CATEGORIES).toHaveLength(14);
     expect(seed.reports.length).toBeGreaterThanOrEqual(120);
     expect(buatJarwo(HARI, buatLaporan(HARI, NOW).reports).length).toBeGreaterThanOrEqual(20);
     expect(buatPo(HARI, seed.reports, 'x').length).toBeGreaterThanOrEqual(6);

@@ -90,7 +90,8 @@ export function ReportList({ rows, dari, label = 'Daftar problem report' }: { ro
                   </td>
                   <td className={cn(td, 'angka-rata whitespace-nowrap')}>
                     {r.dueDate ? fmtTanggalPendek(r.dueDate) : '–'}
-                    <span className="block text-muted-foreground lebar:hidden">{r.aging} hari</span>
+                    {r.lewatTarget > 0 && <span className="block font-semibold text-status-overdue-strong">Lewat {r.lewatTarget} hari</span>}
+                    <span className="block text-muted-foreground lebar:hidden">umur {r.aging} hari</span>
                   </td>
                   <td className={cn(td, SEMPIT, 'angka-rata whitespace-nowrap')}>{r.aging} hari</td>
                   <td className={td}>
@@ -137,8 +138,10 @@ export function KartuList({ rows, dari, label, kanan }: { rows: BarisLaporan[]; 
                   <Users className="size-4" aria-hidden /> PIC {pic.teks}
                 </span>
                 {r.dueDate && (
-                  <span className="angka-rata inline-flex items-center gap-1">
-                    <CalendarClock className="size-4" aria-hidden /> Target {fmtTanggalPendek(r.dueDate)} · {r.aging} hari
+                  <span className={cn('angka-rata inline-flex items-center gap-1', r.lewatTarget > 0 && 'font-semibold text-status-overdue-strong')}>
+                    <CalendarClock className="size-4" aria-hidden />
+                    {/* DSH-03: selisihnya disebutkan, bukan hanya tanggal targetnya. */}
+                    {r.lewatTarget > 0 ? `Lewat target ${r.lewatTarget} hari` : `Target ${fmtTanggalPendek(r.dueDate)}`} · umur {r.aging} hari
                   </span>
                 )}
                 {kanan?.(r)}

@@ -12,7 +12,7 @@ import { SimpanPosisi } from '@/components/reports/SimpanPosisi';
 import { kelasTombol } from '@/components/ui/Button';
 import { BarH } from '@/components/ui/Charts';
 import { KpiCard } from '@/components/ui/KpiCard';
-import { Card, Catatan, EmptyState, PageHeader } from '@/components/ui/Layout';
+import { Card, Catatan, DefinisiAngka, EmptyState, PageHeader } from '@/components/ui/Layout';
 import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { TombolCetak } from '@/components/ui/TombolCetak';
 import { can, dalamLingkup } from '@/lib/auth/permissions';
@@ -40,13 +40,24 @@ export default async function Mpr({ searchParams }: { searchParams: Promise<SP> 
   const s = sumberMpr(user, f);
   const dept = deptMpr(user, f.dept);
 
-  const { kini, lalu } = M.kpiDuaBulan(s, bulan);
+  // MPR-05: bulan yang masih berjalan dibandingkan dengan tanggal yang sama di
+  // bulan lalu. Tanpa ini, "1–7 Desember" vs "November penuh" selalu terbaca
+  // seolah laporan turun drastis.
+  const berjalan = bulan === bulanIni;
+  const hingga = berjalan ? Number(today.slice(8, 10)) : undefined;
+  const { kini, lalu } = M.kpiDuaBulan(s, bulan, hingga);
+  const bandingKet = berjalan ? `Sampai tanggal ${hingga} bulan lalu` : 'Bulan lalu';
   const masuk = M.masukBulan(s.reports, bulan);
   const terbaikU = M.terbaikUser(s, bulan);
   const terbaikD = M.terbaikDept(s, bulan);
   const penyelesai = M.penyelesai(s, bulan).slice(0, 5);
   const responsif = M.palingResponsif(s, bulan);
   const peringkat = M.peringkatDept(s, bulan);
+  // FRM-06: akibat di lini sepanjang bulan, dari laporan yang mengisi kolomnya.
+  const dampakLini = masuk.reduce(
+    (a, r) => ({ ng: a.ng + (r.ngQty ?? 0), down: a.down + (r.downtimeMin ?? 0), stop: a.stop + (r.lineStopped ? 1 : 0), ada: a.ada || r.ngQty !== undefined || r.downtimeMin !== undefined || Boolean(r.lineStopped) }),
+    { ng: 0, down: 0, stop: 0, ada: false },
+  );
   const improvement = urutkan(masuk.filter((r) => r.jenis === 'IMPROVEMENT'), 'terbaru').slice(0, 5);
   const kategori = (id: string) => opsiKategori().find((k) => k.value === id)?.label ?? id;
   const deptUser = (id: string) => namaDepartemen(s.deptUser(id) ?? '');
@@ -84,8 +95,10 @@ export default async function Mpr({ searchParams }: { searchParams: Promise<SP> 
     <>
       <SimpanPosisi />
       <PageHeader
-        title={`MPR ${fmtBulan(bulan)}`}
-        desc={dept ? `Monthly Problem Report Departemen ${namaDepartemen(dept)}.` : 'Monthly Problem Report semua departemen.'}
+        title={`MPR ${fmtBulan(bulan)}${berjalan ? ' · bulan berjalan' : ''}`}
+        desc={`${dept ? `Monthly Problem Report Departemen ${namaDepartemen(dept)}.` : 'Monthly Problem Report semua departemen.'}${
+          berjalan ? ` Bulan ini belum selesai: angka di bawah dihitung sampai tanggal ${hingga}, dan pembandingnya juga sampai tanggal ${hingga} bulan lalu.` : ''
+        }`}
         actions={
           <>
             {can(user, 'report.export') && (
@@ -129,7 +142,7 @@ export default async function Mpr({ searchParams }: { searchParams: Promise<SP> 
                 data={terbaikU.map((x) => ({ ...x, key: x.userId, nama: namaUser(x.userId) ?? '–', sub: deptUser(x.userId), href: panelHref(`user:${x.userId}`) }))}
               />
               <Podium
-                judul="Per departemen"
+                judul="Per departemen penyelesai"
                 data={terbaikD.map((x) => ({ ...x, key: x.departmentId, nama: namaDepartemen(x.departmentId), href: panelHref(`timdept:${x.departmentId}`) }))}
               />
             </div>
@@ -138,13 +151,43 @@ export default async function Mpr({ searchParams }: { searchParams: Promise<SP> 
             </p>
           </Card>
 
-          <section aria-label="KPI bulanan" className="grid grid-cols-2 gap-3 desktop:grid-cols-3 desktop:gap-4 lebar:grid-cols-5">
-            <KpiCard label="Problem masuk" nilai={kini.masuk} ket={banding(kini.masuk, lalu.masuk)} icon={Inbox} nada="open" href={panelHref('masuk')} />
-            <KpiCard label="Selesai" nilai={kini.selesai} ket={banding(kini.selesai, lalu.selesai)} icon={CircleCheck} nada="completed" href={panelHref('selesai')} />
-            <KpiCard label="Masih terbuka" nilai={kini.terbuka} ket={banding(kini.terbuka, lalu.terbuka)} icon={Hourglass} nada="progress" href={panelHref('terbuka')} />
-            <KpiCard label="Median tanggap" nilai={fmtDurasi(kini.medianTanggap)} ket={`Bulan lalu ${fmtDurasi(lalu.medianTanggap)}`} icon={Zap} nada="pending" />
-            <KpiCard label="Median selesai" nilai={fmtDurasi(kini.medianSelesai)} ket={`Bulan lalu ${fmtDurasi(lalu.medianSelesai)}`} icon={Clock} nada="waiting" />
+          <section aria-label="KPI bulanan" className="grid grid-cols-2 gap-3 desktop:grid-cols-3 desktop:gap-4 lebar:grid-cols-6">
+            <KpiCard label="Dibuat bulan ini" nilai={kini.masuk} ket={banding(kini.masuk, lalu.masuk, bandingKet)} icon={Inbox} nada="open" href={panelHref('masuk')} info={DEF.masuk} />
+            <KpiCard
+              label="Diselesaikan bulan ini"
+              nilai={kini.selesai}
+              ket={banding(kini.selesai, lalu.selesai, bandingKet)}
+              icon={CircleCheck}
+              nada="completed"
+              href={panelHref('selesai')}
+              info={DEF.selesai}
+            />
+            <KpiCard label="Masih terbuka" nilai={kini.terbuka} ket={banding(kini.terbuka, lalu.terbuka, bandingKet)} icon={Hourglass} nada="progress" href={panelHref('terbuka')} info={DEF.terbuka} />
+            <KpiCard label="Median tanggap" nilai={fmtDurasi(kini.medianTanggap)} ket={`${bandingKet} ${fmtDurasi(lalu.medianTanggap)}`} icon={Zap} nada="pending" info={DEF.tanggap} />
+            <KpiCard label="Median selesai" nilai={fmtDurasi(kini.medianSelesai)} ket={`${bandingKet} ${fmtDurasi(lalu.medianSelesai)}`} icon={Clock} nada="waiting" info={DEF.selesaiMedian} />
+            <KpiCard label="Median tunggu validasi" nilai={fmtDurasi(kini.medianValidasi)} ket={`${bandingKet} ${fmtDurasi(lalu.medianValidasi)}`} icon={ShieldCheck} info={DEF.validasi} />
           </section>
+          <DefinisiAngka
+            items={[
+              { k: 'Dibuat bulan ini', v: DEF.masuk },
+              { k: 'Diselesaikan bulan ini', v: DEF.selesai },
+              { k: 'Masih terbuka', v: DEF.terbuka },
+              { k: 'Median tanggap', v: DEF.tanggap },
+              { k: 'Median selesai', v: DEF.selesaiMedian },
+              { k: 'Median tunggu validasi', v: DEF.validasi },
+              { k: 'Peringkat department', v: DEF.peringkat },
+            ]}
+          />
+
+          {dampakLini.ada && (
+            <Card title="Akibat di lini produksi" desc="Dijumlahkan dari laporan bulan ini yang mengisi kolom akibat. Laporan lama belum punya kolom ini.">
+              <dl className="grid gap-4 sm:grid-cols-3">
+                <Angka label="Part NG (pcs)" n={dampakLini.ng} tanda="dampak" />
+                <Angka label="Downtime (menit)" n={dampakLini.down} tanda="dampak" />
+                <Angka label="Laporan dengan lini berhenti" n={dampakLini.stop} tanda="dampak" />
+              </dl>
+            </Card>
+          )}
 
           <Card title="Transparansi penutupan" actions={<ShieldCheck className="size-5 text-status-completed-strong" aria-hidden />}>
             <dl className="grid gap-4 sm:grid-cols-3">
@@ -166,15 +209,16 @@ export default async function Mpr({ searchParams }: { searchParams: Promise<SP> 
             </Card>
           </div>
 
-          <Card title="Peringkat department" desc="Berdasarkan persentase laporan bulan ini yang sudah divalidasi.">
-            <TabelPeringkat
-              kolom={['#', 'Department', 'Masuk', 'Selesai', 'Terbuka', 'Rasio', 'Median selesai']}
-              baris={peringkat.map((p, i) => ({
-                key: p.departmentId,
-                href: panelHref(`dept:${p.departmentId}`),
-                sel: [String(i + 1), namaDepartemen(p.departmentId), fmtAngka(p.masuk), fmtAngka(p.selesai), fmtAngka(p.terbuka), fmtPersen(p.rasio), fmtDurasi(p.medianJam)],
-              }))}
-            />
+          <Card title="Peringkat department pelapor" desc={DEF.peringkat}>
+            <TabelPeringkat kolom={KOLOM_PERINGKAT} baris={peringkat.filter((p) => p.cukup).map(barisPeringkat)} />
+            {peringkat.some((p) => !p.cukup) && (
+              <div className="mt-4 border-t border-border pt-3">
+                <p className="mb-2 text-meta font-semibold text-muted-foreground">
+                  Data belum cukup untuk diberi peringkat (di bawah {M.MIN_PROBLEM} laporan)
+                </p>
+                <TabelPeringkat kolom={KOLOM_PERINGKAT} baris={peringkat.filter((p) => !p.cukup).map((p) => barisPeringkat(p, -1))} />
+              </div>
+            )}
           </Card>
 
           <div className="grid gap-4 desktop:grid-cols-2 desktop:gap-6">
@@ -213,6 +257,22 @@ export default async function Mpr({ searchParams }: { searchParams: Promise<SP> 
     </>
   );
 
+  function barisPeringkat(p: M.BarisDept, i: number) {
+    return {
+      key: p.departmentId,
+      href: panelHref(`dept:${p.departmentId}`),
+      sel: [
+        i >= 0 ? String(i + 1) : '–',
+        namaDepartemen(p.departmentId),
+        fmtAngka(p.masuk),
+        fmtAngka(p.selesai),
+        fmtAngka(p.terbuka),
+        fmtPersen(p.rasio),
+        fmtDurasi(p.medianJam),
+      ] as ReactNode[],
+    };
+  }
+
   function KartuImprovement() {
     const dari = `/mpr${susunQuery(sp)}`;
     // Agregat departemen bisa memuat laporan di luar ruang lingkup Karyawan: tampil tanpa tautan.
@@ -234,16 +294,37 @@ export default async function Mpr({ searchParams }: { searchParams: Promise<SP> 
   }
 }
 
-function banding(kini: number, lalu: number): string {
+/**
+ * MPR-03: label dan definisi KPI dipisahkan dari angkanya, supaya "Selesai"
+ * tidak lagi terbaca sebagai "dari yang masuk bulan ini, sekian sudah selesai".
+ */
+const DEF = {
+  masuk: 'Jumlah laporan yang dibuat pada bulan ini.',
+  selesai: 'Jumlah laporan yang divalidasi Kadept pada bulan ini — termasuk laporan yang dibuat bulan-bulan sebelumnya. Karena itu angkanya bisa lebih besar dari "Dibuat bulan ini".',
+  terbuka: 'Dari laporan yang dibuat bulan ini, yang belum berstatus Selesai atau Dibatalkan. Bukan hasil pengurangan dua angka di sebelah kiri.',
+  tanggap: 'Median waktu dari laporan dibuat sampai pertama kali dikerjakan (status Dikerjakan).',
+  selesaiMedian: 'Median waktu dari laporan dibuat sampai divalidasi Kadept.',
+  validasi: 'Median waktu dari pengajuan selesai sampai divalidasi Kadept. Angka ini menunjukkan berapa lama laporan menunggu di antrean validasi.',
+  peringkat: `Persentase laporan bulan ini yang sudah divalidasi, dihitung dari departemen PELAPOR. Minimal ${M.MIN_PROBLEM} laporan untuk ikut diberi peringkat.`,
+} as const;
+
+const KOLOM_PERINGKAT = ['#', 'Department', 'Masuk', 'Selesai', 'Terbuka', 'Rasio', 'Median selesai'];
+
+function banding(kini: number, lalu: number, awalan = 'Bulan lalu'): string {
   const d = kini - lalu;
-  return `Bulan lalu ${fmtAngka(lalu)} (${d > 0 ? '+' : ''}${fmtAngka(d)})`;
+  return `${awalan} ${fmtAngka(lalu)} (${d > 0 ? '+' : ''}${fmtAngka(d)})`;
 }
 
-function Angka({ label, n }: { label: string; n: number }) {
+/**
+ * `tanda` memisahkan penanda uji: angka transparansi penutupan harus tetap 0,
+ * sedangkan angka akibat di lini memang berisi. Keduanya dipakai bersama di
+ * halaman ini, jadi satu penanda saja membuat uji MPR-01/03 salah sasaran.
+ */
+function Angka({ label, n, tanda = 'transparansi' }: { label: string; n: number; tanda?: 'transparansi' | 'dampak' }) {
   return (
     <div>
       <dt className="text-meta text-muted-foreground">{label}</dt>
-      <dd className="angka-rata text-h1 font-bold" data-transparansi={label}>
+      <dd className="angka-rata text-h1 font-bold" {...{ [`data-${tanda}`]: label }}>
         {n}
       </dd>
     </div>

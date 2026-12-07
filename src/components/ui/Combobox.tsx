@@ -51,6 +51,24 @@ export function Combobox(props: Props) {
     return () => document.removeEventListener('pointerdown', luar);
   }, [buka]);
 
+  /**
+   * FRM-04: bar aksi yang menempel di bawah layar HP pernah menutupi daftar
+   * pilihan ini. Penanda di <html> memberi tahu bar itu untuk menyingkir
+   * selama daftar terbuka; aturannya ada di app.css. Dihitung, bukan
+   * disimpan per komponen, supaya beberapa combobox tidak saling menimpa.
+   */
+  useEffect(() => {
+    if (!buka) return;
+    const el = document.documentElement;
+    const n = Number(el.dataset.komboBuka ?? '0') + 1;
+    el.dataset.komboBuka = String(n);
+    return () => {
+      const sisa = Number(el.dataset.komboBuka ?? '1') - 1;
+      if (sisa > 0) el.dataset.komboBuka = String(sisa);
+      else delete el.dataset.komboBuka;
+    };
+  }, [buka]);
+
   useEffect(() => {
     if (buka) document.getElementById(`${listId}-${aktif}`)?.scrollIntoView({ block: 'nearest' });
   }, [aktif, buka, listId]);

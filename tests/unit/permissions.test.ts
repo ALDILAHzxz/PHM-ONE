@@ -9,7 +9,10 @@ const s = { report: r, users: SEMUA, now: NOW };
 /** Matriks PRD §4.2 pada laporan dept Produksi → PIC Engineering (kry-eng). */
 const MATRIKS: [Aksi, Partial<Record<keyof typeof U, boolean>>][] = [
   ['department.filter', { kryProd: false, ldrProd: false, kdpProd: false, pmp: true, adm: true }],
-  ['report.view', { kryProd: true, ldrProd: true, kdpProd: true, kryEng: true, kryEng2: false, ldrEng: true, kdpEng: true, kryQc: false, ldrQc: false, kdpQc: false, pmp: true, adm: true }],
+  // ALR-01: Karyawan boleh MEMBACA laporan departemennya sendiri dan laporan yang
+  // di-PIC-kan ke departemennya (kryEng2), tapi tetap tidak boleh mengubahnya.
+  // Karyawan departemen lain (kryQc) tetap tertutup.
+  ['report.view', { kryProd: true, ldrProd: true, kdpProd: true, kryEng: true, kryEng2: true, ldrEng: true, kdpEng: true, kryQc: false, ldrQc: false, kdpQc: false, pmp: true, adm: true }],
   ['report.create', { kryProd: true, ldrProd: true, kdpProd: true, pmp: false, adm: true }],
   ['report.createOnBehalf', { kryProd: false, ldrProd: true, kdpProd: true, pmp: false, adm: true }],
   ['report.edit', { kryProd: true, ldrProd: true, kdpProd: true, kryEng: false, ldrEng: false, kdpEng: false, pmp: false, adm: true }],

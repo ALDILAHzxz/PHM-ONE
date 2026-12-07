@@ -8,6 +8,7 @@ export type JenisLaporan = 'MASALAH' | 'IMPROVEMENT';
 export type Dampak = 'QUALITY' | 'COST' | 'DELIVERY' | 'PRODUCTIVITY' | 'SAFETY' | 'LINGKUNGAN';
 export type VerificationResult = 'VALID' | 'DITOLAK';
 export type MediaKind = 'FOTO_BEFORE' | 'FOTO_AFTER' | 'VIDEO_BEFORE' | 'VIDEO_AFTER';
+export type Shift = '1' | '2' | '3';
 
 export interface Department { id: string; name: string; status: 'ACTIVE' | 'INACTIVE'; }
 export interface Location   { id: string; name: string; departmentId?: string; status: 'ACTIVE' | 'INACTIVE'; } // Line / Area
@@ -39,18 +40,33 @@ export interface ProblemReport {
   locationId: string | null;
   machineId: string;           // wajib
   categoryId: string | null;
+  /** Keterangan wajib saat kategori "Lainnya" (FRM-03). */
+  categoryNote?: string;
   dampak: Dampak[];
   description: string;         // min 10 karakter
   priority: Priority;
   jenis: JenisLaporan;
   dueDate: string | null;      // target selesai
   temporaryAction?: string;
+  // --- Konteks lantai produksi (FRM-06). Semua opsional: data lama tidak punya. ---
+  shift?: Shift;
+  partNumber?: string;
+  customerImpact?: string;
+  /** Jumlah part NG akibat masalah ini. */
+  ngQty?: number;
+  /** Lama lini berhenti, dalam menit. */
+  downtimeMin?: number;
+  lineStopped?: boolean;
   picDepartmentIds: string[];  // min 1
   picUserIds: string[];        // opsional, harus anggota picDepartmentIds
   status: ReportStatus;
   waitingReason?: string;
   rootCause?: string;
   actionDescription?: string;
+  /** CAPA (ALR-02): tindakan korektif = menghentikan masalah yang sudah terjadi. */
+  correctiveAction?: string;
+  /** CAPA (ALR-02): tindakan preventif = mencegah masalah yang sama terulang. */
+  preventiveAction?: string;
   completionDate?: string;
   submittedForValidationById?: string;
   submittedForValidationAt?: string;

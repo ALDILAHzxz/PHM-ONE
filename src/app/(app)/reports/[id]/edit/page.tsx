@@ -20,7 +20,7 @@ export default async function UbahLaporan({ params, searchParams }: { params: Pr
     await requireUser();
     notFound();
   }
-  await requireUser('report.edit', { report: r });
+  const user = await requireUser('report.edit', { report: r });
   const dari = pathAman(sp1(await searchParams, 'from'), '/reports');
   const detail = `/reports/${r.id}?from=${encodeURIComponent(dari)}`;
   return (
@@ -30,11 +30,13 @@ export default async function UbahLaporan({ params, searchParams }: { params: Pr
       <FormLaporan
         mode="ubah"
         kembali={detail}
-        data={dataForm(r.departmentId)}
+        data={dataForm(user, r.departmentId)}
         awal={{
           id: r.id, versi: r.version ?? 0, tanggal: ymd(r.reportedAt), jam: hm(r.reportedAt), section: r.section ?? '', locationId: r.locationId, machineId: r.machineId,
-          categoryId: r.categoryId, dampak: r.dampak, description: r.description, priority: r.priority, jenis: r.jenis, dueDate: r.dueDate ?? '',
-          picDepartmentIds: r.picDepartmentIds, picUserIds: r.picUserIds, temporaryAction: r.temporaryAction ?? '',
+          categoryId: r.categoryId ?? '', categoryNote: r.categoryNote ?? '', dampak: r.dampak, description: r.description, priority: r.priority, jenis: r.jenis,
+          dueDate: r.dueDate ?? '', picDepartmentIds: r.picDepartmentIds, picUserIds: r.picUserIds, temporaryAction: r.temporaryAction ?? '',
+          shift: r.shift ?? '', partNumber: r.partNumber ?? '', customerImpact: r.customerImpact ?? '',
+          ngQty: r.ngQty ?? '', downtimeMin: r.downtimeMin ?? '', lineStopped: r.lineStopped ?? false,
         }}
       />
     </>

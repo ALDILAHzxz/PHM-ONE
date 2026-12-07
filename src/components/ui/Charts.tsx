@@ -13,17 +13,30 @@ export interface Batang {
 
 const CHART_BG = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4', 'bg-chart-5', 'bg-chart-6', 'bg-chart-7'];
 
-export function BarH({ data, warna = 0, satuan = 'laporan' }: { data: Batang[]; warna?: number; satuan?: string }) {
+/**
+ * CHT-01: batang kategori/departemen/mesin diberi warna berbeda per batang.
+ * Satu warna untuk semuanya membuat tujuh batang terbaca sebagai satu
+ * kelompok. `satuWarna` dipakai bila deretnya memang satu makna (mis. status),
+ * dan `warna` menggeser titik mulai palet supaya dua grafik bersebelahan tidak
+ * mulai dari warna yang sama.
+ */
+export function BarH({ data, warna = 0, satuan = 'laporan', satuWarna = false }: { data: Batang[]; warna?: number; satuan?: string; satuWarna?: boolean }) {
   const maks = Math.max(1, ...data.map((d) => d.n));
+  const total = data.reduce((n, d) => n + d.n, 0);
   if (data.length === 0) return <p className="text-meta text-muted-foreground">Belum ada data.</p>;
   return (
     <ul className="space-y-1">
-      {data.map((d) => {
+      {data.map((d, i) => {
+        const bagian = total ? (d.n / total) * 100 : 0;
+        const judul = `${d.label}: ${fmtAngka(d.n)} ${satuan}${total ? ` · ${fmtPersen(bagian)} dari ${fmtAngka(total)}` : ''}`;
         const isi = (
           <>
             <span className="truncate text-meta">{d.label}</span>
             <span className="h-5 overflow-hidden rounded bg-muted">
-              <span className={cn('block h-full rounded', CHART_BG[warna % 7])} style={{ width: `${Math.max(d.n > 0 ? 2 : 0, (d.n / maks) * 100)}%` }} />
+              <span
+                className={cn('block h-full rounded', CHART_BG[(satuWarna ? warna : warna + i) % 7])}
+                style={{ width: `${Math.max(d.n > 0 ? 2 : 0, (d.n / maks) * 100)}%` }}
+              />
             </span>
             <span className="angka-rata text-right text-meta font-semibold">
               {fmtAngka(d.n)}
@@ -35,11 +48,13 @@ export function BarH({ data, warna = 0, satuan = 'laporan' }: { data: Batang[]; 
         return (
           <li key={d.key}>
             {d.href ? (
-              <Link href={d.href} scroll={false} className={cn(kelas, 'hover:bg-accent')}>
+              <Link href={d.href} scroll={false} title={judul} aria-label={`${judul}. Buka daftar.`} className={cn(kelas, 'hover:bg-accent')}>
                 {isi}
               </Link>
             ) : (
-              <div className={kelas}>{isi}</div>
+              <div className={kelas} title={judul}>
+                {isi}
+              </div>
             )}
           </li>
         );
@@ -99,10 +114,11 @@ export function Donat({ data, tengah }: { data: Irisan[]; tengah: string }) {
             </>
           );
           const kelas = 'flex min-h-11 items-center gap-2.5 rounded-kontrol px-2 desktop:min-h-9';
+          const judul = `${d.label}: ${fmtAngka(d.n)} dari ${fmtAngka(total)} (${fmtPersen(total ? (d.n / total) * 100 : 0)})`;
           return (
-            <li key={d.key}>
+            <li key={d.key} title={judul}>
               {d.href ? (
-                <Link href={d.href} scroll={false} className={cn(kelas, 'hover:bg-accent')}>
+                <Link href={d.href} scroll={false} aria-label={`${judul}. Buka daftar.`} className={cn(kelas, 'hover:bg-accent')}>
                   {isi}
                 </Link>
               ) : (

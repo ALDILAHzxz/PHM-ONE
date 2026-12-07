@@ -13,7 +13,8 @@ import type { AksiSah } from '@/lib/services/reports';
 import type { NamaAksi } from '@/lib/server/nama-aksi';
 import type { ProblemReport } from '@/lib/types';
 import { UnggahMedia, useUnggah } from '../media/UnggahMedia';
-import { AlasanNonaktif, Button, IconButton } from '../ui/Button';
+import { AlasanNonaktif, Button, ButtonLink, IconButton } from '../ui/Button';
+import { BarAksiBawah } from '../ui/BarAksiBawah';
 import { DialogKonfirmasi } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Card, Catatan } from '../ui/Layout';
@@ -23,7 +24,18 @@ import { BagianTab } from './TabDetail';
 
 type Lap = Pick<
   ProblemReport,
-  'id' | 'reportNumber' | 'jenis' | 'status' | 'description' | 'rootCause' | 'actionDescription' | 'completionDate' | 'waitingReason' | 'version'
+  | 'id'
+  | 'reportNumber'
+  | 'jenis'
+  | 'status'
+  | 'description'
+  | 'rootCause'
+  | 'actionDescription'
+  | 'correctiveAction'
+  | 'preventiveAction'
+  | 'completionDate'
+  | 'waitingReason'
+  | 'version'
 >;
 
 /** Aksi sesuai role & status (DPR-DET-02). Keputusan boleh/tidak dihitung server. */
@@ -36,6 +48,8 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
   const [dialog, setDialog] = useState<null | 'ajukan' | 'tunggu' | 'validasi' | 'tolak' | 'batal'>(null);
   const [root, setRoot] = useState(r.rootCause ?? '');
   const [tindakan, setTindakan] = useState(r.actionDescription ?? '');
+  const [korektif, setKorektif] = useState(r.correctiveAction ?? '');
+  const [preventif, setPreventif] = useState(r.preventiveAction ?? '');
   const [tgl, setTgl] = useState(r.completionDate ?? '');
   const [alasan, setAlasan] = useState('');
   const unggah = useUnggah(async (media) => {
@@ -61,7 +75,7 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
     return true;
   }
 
-  const isi = { rootCause: root, actionDescription: tindakan, completionDate: tgl };
+  const isi = { rootCause: root, actionDescription: tindakan, correctiveAction: korektif, preventiveAction: preventif, completionDate: tgl };
   const kurang = syaratAjukanSelesai({ jenis: r.jenis, ...isi, fotoAfter }, hariIni);
   const mengunggah = unggah.sibuk;
   const adaAksi = aksi.mulai || aksi.lanjut || aksi.isiPenanganan || aksi.validasi;
@@ -121,6 +135,13 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
               {r.status === 'WAITING' && r.waitingReason && <Catatan icon={Pause}>Menunggu: {r.waitingReason}</Catatan>}
               {aksi.mulai && <p className="text-body text-muted-foreground">Departemen atau nama Anda adalah PIC. Mulai tangani agar pelapor tahu laporan sedang dikerjakan.</p>}
 
+              {/* ALR-09: dulu "Ubah Laporan" hanya ada di menu tiga titik, jadi pelapor tidak menemukannya. */}
+              {aksi.ubah && (
+                <ButtonLink href={`/reports/${r.id}/edit?from=${encodeURIComponent(dari)}`} variant="outline-primary" icon={Pencil} full={!adaAksi}>
+                  Ubah Laporan
+                </ButtonLink>
+              )}
+
               {aksi.isiPenanganan && (
                 <>
                   <Field
@@ -132,6 +153,23 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
                   </Field>
                   <Field id="actionDescription" label="Deskripsi tindakan" wajib bantuan="Apa yang dikerjakan sampai masalah selesai.">
                     <textarea id="actionDescription" rows={3} className="kontrol" value={tindakan} onChange={(e) => setTindakan(e.target.value)} />
+                  </Field>
+                  {/* ALR-02: satu masalah bisa punya kedua tindakan. Keduanya opsional supaya laporan lama tetap bisa diajukan. */}
+                  <Field
+                    id="correctiveAction"
+                    label="Tindakan korektif"
+                    bantuan="Yang dilakukan untuk menghentikan masalah yang sudah terjadi."
+                    contoh="Contoh: dies diganti dengan spare, part NG disortir ulang sebelum dikirim."
+                  >
+                    <textarea id="correctiveAction" rows={2} className="kontrol" value={korektif} onChange={(e) => setKorektif(e.target.value)} />
+                  </Field>
+                  <Field
+                    id="preventiveAction"
+                    label="Tindakan preventif"
+                    bantuan="Yang dilakukan supaya masalah yang sama tidak terulang."
+                    contoh="Contoh: pengecekan baut masuk daftar cek harian, standar setting mesin diperbarui."
+                  >
+                    <textarea id="preventiveAction" rows={2} className="kontrol" value={preventif} onChange={(e) => setPreventif(e.target.value)} />
                   </Field>
                   <Field id="completionDate" label="Tanggal selesai" wajib galat={tgl > hariIni ? 'Tanggal selesai tidak boleh melewati hari ini.' : undefined}>
                     <input id="completionDate" type="date" max={hariIni} className="kontrol" value={tgl} onChange={(e) => setTgl(e.target.value)} />
@@ -157,17 +195,7 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
         </BagianTab>
       )}
 
-      {utama && (
-        <>
-          <div
-            data-testid="aksi-bawah"
-            className="tanpa-cetak fixed inset-x-0 bottom-[calc(var(--h-bottomnav)+env(safe-area-inset-bottom))] z-nav border-t border-border bg-card px-4 py-2.5 shadow-pop desktop:hidden"
-          >
-            {utama}
-          </div>
-          <div className="order-last h-14 desktop:hidden" aria-hidden />
-        </>
-      )}
+      {utama && <BarAksiBawah testId="aksi-bawah">{utama}</BarAksiBawah>}
 
       <DialogKonfirmasi
         open={dialog === 'ajukan'}
@@ -190,6 +218,15 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
             <dt className="text-meta text-muted-foreground">Tindakan</dt>
             <dd>{tindakan}</dd>
           </div>
+          {(korektif || preventif) && (
+            <div>
+              <dt className="text-meta text-muted-foreground">Korektif · Preventif</dt>
+              <dd>
+                {korektif || '–'}
+                <span className="block text-muted-foreground">{preventif || 'Tindakan preventif belum diisi.'}</span>
+              </dd>
+            </div>
+          )}
           <div>
             <dt className="text-meta text-muted-foreground">Tanggal selesai · Foto After</dt>
             <dd>

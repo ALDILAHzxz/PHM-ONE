@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { buatLaporan } from './alur';
+import { buatLaporan, pilihCombo } from './alur';
 import { AKUN, aksi, masuk } from './bantu';
 
 const CITRA = 'PHM-LDR-005';
@@ -59,6 +59,8 @@ test('FIX-02: simpan gagal tetap di form tanpa kehilangan isian', async ({ page 
   await page.locator('#machineId').click();
   await page.locator('#machineId').fill('Press 110T-01');
   await page.getByRole('option', { name: 'Press 110T-01', exact: true }).click();
+  // FRM-03: kategori penyebab wajib sebelum tombol simpan aktif.
+  await pilihCombo(page, 'categoryId', 'Machine');
   await page.getByLabel(/^Deskripsi/).fill('Isian yang tidak boleh hilang');
   await page.getByRole('button', { name: 'LOW', exact: true }).click();
   await page.locator('#dueDate').fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
@@ -129,6 +131,7 @@ test('FIX-05: Citra melapor atas nama anggota tim dari bagian 1 form', async ({ 
   await page.locator('#machineId').click();
   await page.locator('#machineId').fill('Wire Cut WC-01');
   await page.getByRole('option', { name: 'Wire Cut WC-01', exact: true }).click();
+  await pilihCombo(page, 'categoryId', 'Machine');
   await page.getByLabel(/^Deskripsi/).fill('Uji FIX-05 atas nama anggota');
   await page.getByRole('button', { name: 'MEDIUM', exact: true }).click();
   await page.locator('#dueDate').fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));

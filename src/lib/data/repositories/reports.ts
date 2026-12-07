@@ -1,8 +1,8 @@
 import 'server-only';
-import { dalamLingkup, isLintasDepartemen } from '../../auth/permissions';
+import { bisaBaca, dalamLingkup, isLintasDepartemen } from '../../auth/permissions';
 import { ymd } from '../../format';
 import type { FilterLaporan } from '../../report/query';
-import { agingHari, alasanEskalasi, isOverdue, validatorSah, terlibatLangsung, type AlasanEskalasi } from '../../report/status';
+import { agingHari, alasanEskalasi, isOverdue, lewatTargetHari, validatorSah, terlibatLangsung, type AlasanEskalasi } from '../../report/status';
 import type { Page, ProblemReport, ReportHistory, ReportMedia, SessionUser } from '../../types';
 import { db } from '../store';
 
@@ -17,7 +17,10 @@ export interface BarisLaporan extends ProblemReport {
   reportedForName: string | null;
   overdue: boolean;
   ditolak: boolean;
+  /** Umur laporan sejak kejadian, dalam hari. */
   aging: number;
+  /** Berapa hari laporan melewati target (DSH-03). Nol bila belum lewat. */
+  lewatTarget: number;
   apresiasi: number;
 }
 
@@ -45,23 +48,38 @@ export function keBaris(r: ProblemReport, today = hariIni()): BarisLaporan {
     overdue: isOverdue(r, today),
     ditolak: r.wasRejected && r.verificationResult === 'DITOLAK' && (r.status === 'ON_PROGRESS' || r.status === 'WAITING'),
     aging: agingHari(r, today),
+    lewatTarget: lewatTargetHari(r, today),
     apresiasi: d.reactions.reduce((n, x) => n + (x.reportId === r.id ? 1 : 0), 0),
   };
 }
 
 const BOBOT_PRIORITY = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 } as const;
 
+/**
+ * Ruang lingkup daftar.
+ *
+ * - `pribadi` (bawaan): hanya laporan yang terkait langsung dengan pengguna.
+ *   Dipakai Dashboard Saya dan My Problem, yang memang bersifat personal.
+ * - `baca`: tambah laporan departemen yang boleh dibaca (ALR-01). Dipakai
+ *   daftar Problem Report dan ekspornya, supaya Karyawan bisa ikut membaca
+ *   dan membantu laporan departemennya seperti di sistem berjalan.
+ */
+export type Lingkup = 'pribadi' | 'baca';
+
 /** Saring laporan dalam ruang lingkup pengguna. Semua daftar & statistik lewat sini. */
-export function saring(user: SessionUser, f: Partial<FilterLaporan>, predikat?: (r: ProblemReport) => boolean): ProblemReport[] {
+export function saring(
+  user: SessionUser, f: Partial<FilterLaporan>, predikat?: (r: ProblemReport) => boolean, lingkup: Lingkup = 'pribadi',
+): ProblemReport[] {
   const d = db();
   const today = hariIni();
   const q = f.q?.toLowerCase() ?? '';
   const dept = isLintasDepartemen(user) ? f.dept : '';
   const statusSet = f.status ?? [];
+  const terlihat = lingkup === 'baca' ? bisaBaca : dalamLingkup;
 
   return d.reports.filter((r) => {
     if (f.arsip !== 'semua' && r.archived !== Boolean(f.arsip)) return false;
-    if (!dalamLingkup(user, r)) return false;
+    if (!terlihat(user, r)) return false;
     if (dept && r.departmentId !== dept) return false;
     if (statusSet.length || f.overdue) {
       const cocok = statusSet.includes(r.status) || (f.overdue && isOverdue(r, today));
@@ -108,10 +126,10 @@ export function halamankan<T>(arr: T[], page: number, pageSize: number): Page<T>
 }
 
 export function daftarLaporan(
-  user: SessionUser, f: FilterLaporan, page: number, pageSize: number, predikat?: (r: ProblemReport) => boolean,
+  user: SessionUser, f: FilterLaporan, page: number, pageSize: number, predikat?: (r: ProblemReport) => boolean, lingkup: Lingkup = 'pribadi',
 ): Page<BarisLaporan> {
   const today = hariIni();
-  const h = halamankan(urutkan(saring(user, f, predikat), f.urut), page, pageSize);
+  const h = halamankan(urutkan(saring(user, f, predikat, lingkup), f.urut), page, pageSize);
   return { ...h, items: h.items.map((r) => keBaris(r, today)) };
 }
 

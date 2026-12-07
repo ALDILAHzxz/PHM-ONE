@@ -1,17 +1,17 @@
-import { CalendarDays, CalendarRange, CircleCheck, ClipboardList, Clock, Inbox, Repeat } from 'lucide-react';
+import { CalendarDays, CalendarRange, CircleCheck, ClipboardList, Clock, FileSpreadsheet, Inbox, Repeat } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { fDept } from '@/components/reports/filter-def';
 import { PanelLaporan, type DefPanel } from '@/components/reports/PanelLaporan';
 import { SimpanPosisi } from '@/components/reports/SimpanPosisi';
-import { ButtonLink } from '@/components/ui/Button';
+import { ButtonLink, kelasTombol } from '@/components/ui/Button';
 import { BarH, Garis } from '@/components/ui/Charts';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { Card, EmptyState, PageHeader } from '@/components/ui/Layout';
 import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { TombolCetak } from '@/components/ui/TombolCetak';
-import { analisis } from '@/lib/analysis';
-import { isLintasDepartemen } from '@/lib/auth/permissions';
+import { analisis, pecahKunciBerulang } from '@/lib/analysis';
+import { can, isLintasDepartemen } from '@/lib/auth/permissions';
 import { requireUser } from '@/lib/auth/session';
 import { cn } from '@/lib/cn';
 import { namaDepartemen, opsiKategori } from '@/lib/data/repositories/master';
@@ -36,6 +36,10 @@ export default async function Analysis({ searchParams }: { searchParams: Promise
   const a = analisis(arr, dari, today);
   const mesin = (id: string) => db().machines.find((m) => m.id === id)?.name ?? id;
   const kategori = (id: string) => opsiKategori().find((k) => k.value === id)?.label ?? id;
+  const labelMesinKategori = (kunci: string) => {
+    const { machineId, categoryId } = pecahKunciBerulang(kunci);
+    return categoryId ? `${mesin(machineId)} · ${kategori(categoryId)}` : mesin(machineId);
+  };
   const lingkup = lintas ? (dept ? `Departemen ${namaDepartemen(dept)}` : 'Semua Departemen') : `Departemen ${namaDepartemen(user.departmentId)}`;
   const periode = mode === 'bulanan' ? fmtBulan(ym(today)) : `${fmtTanggal(dari)} – ${fmtTanggal(today)}`;
   const href = (p: string) => `/analysis${susunQuery(sp, { panel: p, pp: null })}`;
@@ -55,7 +59,13 @@ export default async function Analysis({ searchParams }: { searchParams: Promise
       case 'hari': return { judul: /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtTanggal(v) : v, predikat: (r) => ymd(r.reportedAt) === v };
       case 'kategori': return { judul: `Kategori ${kategori(v)}`, predikat: (r) => r.categoryId === v };
       case 'dept': return { judul: namaDepartemen(v), predikat: (r) => r.departmentId === v };
-      case 'mesin': return { judul: `Berulang: ${mesin(v)}`, predikat: (r) => r.machineId === v };
+      case 'mesin-kategori': {
+        const { machineId, categoryId } = pecahKunciBerulang(v);
+        return {
+          judul: `Berulang: ${mesin(machineId)}${categoryId ? ` · ${kategori(categoryId)}` : ''}`,
+          predikat: (r) => r.machineId === machineId && (r.categoryId ?? null) === categoryId,
+        };
+      }
       case 'deskripsi': return { judul: 'Deskripsi berulang', predikat: (r) => r.description.toLowerCase().replace(/\s+/g, ' ').trim() === v };
       default: return null;
     }
@@ -67,7 +77,22 @@ export default async function Analysis({ searchParams }: { searchParams: Promise
   return (
     <>
       <SimpanPosisi />
-      <PageHeader title={`Analysis · ${lingkup}`} desc={`Periode ${periode}.`} actions={<TombolCetak>Export PDF</TombolCetak>} />
+      <PageHeader
+        title={`Analysis · ${lingkup}`}
+        desc={`Periode ${periode}.`}
+        actions={
+          <>
+            {/* EXP-01: unduhan mengikuti periode dan departemen yang sedang dilihat. */}
+            {can(user, 'report.export') && a.total > 0 && (
+              <a href={`/api/export/reports?periode=rentang&dari=${dari}&sampai=${today}${dept ? `&dept=${dept}` : ''}`} download className={kelasTombol('secondary')}>
+                <FileSpreadsheet className="size-[18px]" aria-hidden />
+                Export Excel
+              </a>
+            )}
+            <TombolCetak>Export PDF</TombolCetak>
+          </>
+        }
+      />
       <SearchFilterBar
         tanpaCari
         filters={lintas ? [fDept()] : []}
@@ -116,7 +141,7 @@ export default async function Analysis({ searchParams }: { searchParams: Promise
             <Card title="Top kategori">
               <BarH warna={2} data={perKunci(arr, (r) => r.categoryId).slice(0, 7).map((k) => ({ key: k.key, label: kategori(k.key), n: k.n, href: href(`kategori:${k.key}`) }))} />
             </Card>
-            <Card title="Ringkasan harian" desc="Corrective = jenis Masalah, Preventive = jenis Improvement.">
+            <Card title="Ringkasan harian" desc="Corrective = laporan dengan tindakan korektif terisi, Preventive = dengan tindakan preventif terisi. Satu laporan bisa terhitung di keduanya.">
               <ul className="divide-y divide-border lebar:hidden">
                 {[...a.harian].reverse().map((h) => (
                   <li key={h.tanggal} className="angka-rata flex flex-wrap justify-between gap-x-3 py-2 text-meta">
@@ -150,7 +175,22 @@ export default async function Analysis({ searchParams }: { searchParams: Promise
               </table>
             </Card>
             <div className="space-y-4 desktop:space-y-6">
-              <Card title="Masalah berulang" desc="Mesin atau deskripsi sama, minimal 2 kali pada periode ini.">
+              <Card title="Dampak di lini produksi" desc="Dijumlahkan dari laporan periode ini yang mengisi kolom akibat. Laporan lama belum punya kolom ini.">
+                <dl className="grid grid-cols-2 gap-3">
+                  {[
+                    { k: 'Part NG', v: `${fmtAngka(a.ngQty)} pcs` },
+                    { k: 'Downtime', v: `${fmtAngka(a.downtimeMin)} menit` },
+                    { k: 'Lini sempat berhenti', v: `${fmtAngka(a.liniBerhenti)} laporan` },
+                    { k: 'Selesai tanpa CAPA', v: `${fmtAngka(a.tanpaCapa)} laporan` },
+                  ].map((x) => (
+                    <div key={x.k} className="rounded-kontrol bg-muted px-3 py-2">
+                      <dt className="text-meta text-muted-foreground">{x.k}</dt>
+                      <dd className="angka-rata text-body font-semibold">{x.v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Card>
+              <Card title="Masalah berulang" desc="Mesin + kategori yang sama, atau deskripsi yang sama, minimal 2 kali pada periode ini.">
                 {a.berulang.length === 0 ? (
                   <p className="text-meta text-muted-foreground">Tidak ada masalah berulang.</p>
                 ) : (
@@ -159,7 +199,7 @@ export default async function Analysis({ searchParams }: { searchParams: Promise
                     satuan="kali"
                     data={a.berulang.slice(0, 8).map((b) => ({
                       key: `${b.jenis}-${b.kunci}`,
-                      label: b.jenis === 'mesin' ? mesin(b.kunci) : `“${b.kunci}”`,
+                      label: b.jenis === 'mesin-kategori' ? labelMesinKategori(b.kunci) : `“${b.kunci}”`,
                       n: b.n,
                       href: href(`${b.jenis}:${b.kunci}`),
                     }))}

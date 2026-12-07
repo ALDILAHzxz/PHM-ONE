@@ -62,6 +62,11 @@ export function masuk(nikMasukan: string, sandi: string): HasilMasuk {
   return { ok: false, error: PESAN_SALAH };
 }
 
+/** ALR-07: keluar ikut tercatat, supaya rentang sesi bisa ditelusuri utuh. */
+export function catatKeluar(u: { id: string; name: string; nik: string }): void {
+  catatAudit(u, 'LOGOUT', 'User', u.id, { entityName: u.nik });
+}
+
 /** AUTH-02. Mengembalikan pesan galat atau null. */
 export function gantiSandi(userId: string, lama: string, baru: string): string | null {
   const d = db();

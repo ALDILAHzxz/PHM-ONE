@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { dalamLingkup } from '@/lib/auth/permissions';
+import { bisaBaca } from '@/lib/auth/permissions';
 import { getUser } from '@/lib/auth/session';
 import { db, instans } from '@/lib/data/store';
 
@@ -11,7 +11,7 @@ export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) 
   const m = [...db().media.values()].flat().find((x) => x.id === id);
   const r = m && db().reportIndex.get(m.reportId);
   if (!m || !r) return NextResponse.json({ ok: false }, { status: 404 });
-  if (!dalamLingkup(user, r)) return NextResponse.json({ ok: false }, { status: 403 });
+  if (!bisaBaca(user, r)) return NextResponse.json({ ok: false }, { status: 403 });
   const data = await instans().store.bacaThumb(id);
   const cocok = data?.match(/^data:(image\/(?:jpeg|webp|png));base64,(.+)$/);
   if (!cocok) return NextResponse.json({ ok: false }, { status: 404 });
