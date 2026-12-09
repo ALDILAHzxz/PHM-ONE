@@ -22,10 +22,11 @@ import type { StatusHasil, ToolResult } from './amplop';
 import { REGISTRI, type DataAlat } from './alat/registri';
 import type { KonteksAlat } from './alat/dasar';
 import { TAK_TERSEDIA } from './config';
-import { alasanTolak, bolehDomain, domainTersedia, LABEL_DOMAIN, type Domain } from './kebijakan';
+import { alasanTolak, bolehDomain, DOMAIN, domainTersedia, LABEL_DOMAIN, type Domain } from './kebijakan';
 import type { Blok, Jawaban, StatusJawaban } from './jawaban';
 import { DAFTAR_METRIK, catatanMetrik, sumberKodeMetrik, type NamaMetrik } from './katalog-metrik';
 import { CONTOH_DOMAIN, DOMAIN_ALAT, parse, urutDomain } from './niat/parse';
+import { PANDUAN, panduanTerdekat } from './panduan';
 import { isPreset, PRESET_BAWAAN, tentukanPeriode } from './periode';
 import { blokUntuk, type KonteksRender } from './render/templat';
 import { lingkup } from './sumber/proto';
@@ -36,6 +37,8 @@ export interface OpsiTanya {
   rute?: string;
   /** Preset periode yang aktif di halaman itu. Divalidasi ulang di sini. */
   periodeHalaman?: string;
+  /** Konteks jawaban sebelumnya di utas ini, untuk pertanyaan susulan. */
+  lanjutan?: { domain?: string; periode?: string; dept?: string } | null;
   now?: Date;
 }
 
@@ -64,11 +67,16 @@ const DOMAIN_RUTE: readonly [string, Domain][] = [
 const domainRute = (rute?: string): Domain | null =>
   (rute && DOMAIN_RUTE.find(([p]) => rute === p || rute.startsWith(`${p}/`))?.[1]) || null;
 
-const jawab = (status: StatusJawaban, blok: Blok[], extra: { alasan?: string; alat?: string } = {}): Jawaban => ({
+const jawab = (
+  status: StatusJawaban,
+  blok: Blok[],
+  extra: { alasan?: string; alat?: string; konteks?: Jawaban['konteks'] } = {},
+): Jawaban => ({
   id: randomUUID(),
   status,
   ...(extra.alasan ? { alasan: extra.alasan } : {}),
   ...(extra.alat ? { alat: extra.alat } : {}),
+  ...(extra.konteks ? { konteks: extra.konteks } : {}),
   dibuatPada: new Date().toISOString(),
   blok,
 });
@@ -164,6 +172,115 @@ function blokDefinisi(u: SessionUser): Blok[] {
   ];
 }
 
+/** Jawaban "cara pakai": teks SOP, lalu tautan ke halaman tempat melakukannya. */
+function blokPanduan(kunci: string, u: SessionUser): Blok[] {
+  const p = PANDUAN.find((x) => x.kunci === kunci);
+  if (!p) return blokTidakDikenali('', u);
+
+  const blok: Blok[] = [
+    { type: 'ringkasan', teks: p.judul, nada: 'info' },
+    { type: 'teks', paragraf: [...p.paragraf] },
+  ];
+  if (p.tautan?.length)
+    blok.push({ type: 'tautan', judul: 'Halaman terkait', tautan: p.tautan.map((t) => ({ id: t.label, url: t.url })) });
+  blok.push({
+    type: 'lanjutan',
+    chips: unik([
+      ...panduanTerdekat(p.judul.toLowerCase(), 2)
+        .filter((x) => x.kunci !== p.kunci)
+        .map((x) => ({ label: x.judul, kirim: x.judul })),
+      { label: 'Apa saja yang bisa ditanyakan?', kirim: '/bantuan' },
+    ]).slice(0, 3),
+  });
+  return blok;
+}
+
+/** Sapaan dijawab sopan, lalu langsung diarahkan ke yang bisa saya kerjakan. */
+function blokSapaan(u: SessionUser): Blok[] {
+  const bisa = domainTersedia(u);
+  return [
+    {
+      type: 'teks',
+      paragraf: [
+        `Halo ${u.name.split(' ')[0]}, senang membantu.`,
+        `Saya Bheesa, asisten data PHM One. Saya bisa merangkum ${bisa.map((d) => LABEL_DOMAIN[d]).join(', ')} sesuai akses Anda, dan menjelaskan cara memakai aplikasinya.`,
+        'Pilih salah satu di bawah, atau tanyakan apa pun soal angka dan cara kerja PHM One.',
+      ],
+    },
+    {
+      type: 'lanjutan',
+      chips: unik([
+        ...bisa.map((d) => ({ label: LABEL_DOMAIN[d], kirim: CONTOH_DOMAIN[d] })),
+        { label: 'Cara membuat DPR', kirim: 'Bagaimana cara membuat DPR baru?' },
+      ]).slice(0, 4),
+    },
+  ];
+}
+
+/**
+ * Permintaan menulis ditolak dengan jujur, lalu diarahkan ke halaman tempat
+ * aksinya benar-benar bisa dilakukan. Menolak tanpa menunjukkan jalan keluar
+ * membuat pengguna buntu.
+ */
+function blokMutasi(u: SessionUser): Blok[] {
+  return [
+    {
+      type: 'belum',
+      pesan: 'Saya hanya membaca dan merangkum data. Saya tidak bisa membuat, mengubah, menghapus, memvalidasi, memetakan, atau mengirim apa pun.',
+      alternatif: 'Aksi itu dilakukan sendiri di halaman modulnya, supaya tercatat atas nama Anda di jejak audit.',
+      tersedia: domainTersedia(u).map((d) => LABEL_DOMAIN[d]),
+    },
+    {
+      type: 'tautan',
+      judul: 'Lakukan di halaman ini',
+      tautan: [
+        { id: 'Buat DPR baru', url: '/reports/new' },
+        { id: 'Daftar Problem Report', url: '/reports' },
+        { id: 'Antrean validasi', url: '/validasi' },
+      ],
+    },
+    {
+      type: 'lanjutan',
+      chips: unik([
+        { label: 'Cara membuat DPR', kirim: 'Bagaimana cara membuat DPR baru?' },
+        { label: 'Alur validasi', kirim: 'Bagaimana alur validasi laporan?' },
+        { label: 'Apa saja yang bisa ditanyakan?', kirim: '/bantuan' },
+      ]),
+    },
+  ];
+}
+
+/**
+ * Pertanyaan yang benar-benar tidak dikenali.
+ *
+ * Tidak boleh berupa galat dan tidak boleh berupa daftar modul telanjang:
+ * jawabannya menjelaskan apa yang bisa ditanyakan, menawarkan tiga pertanyaan
+ * terdekat, dan menautkan halaman yang relevan.
+ */
+function blokTidakDikenali(teks: string, u: SessionUser): Blok[] {
+  const bisa = domainTersedia(u);
+  const dekat = panduanTerdekat(teks, 3);
+  return [
+    {
+      type: 'teks',
+      paragraf: [
+        'Maaf, saya belum menangkap maksud pertanyaan itu.',
+        `Yang bisa saya jawab: angka dari ${bisa.map((d) => LABEL_DOMAIN[d]).join(', ')} sesuai akses Anda, dan cara memakai PHM One — membuat DPR, arti tiap status, alur validasi, cara ekspor, sampai hak akses tiap role.`,
+        'Saya tidak menjawab hal di luar PHM One, dan saya tidak pernah menebak angka.',
+      ],
+    },
+    {
+      type: 'lanjutan',
+      chips: unik([
+        ...dekat.map((p) => ({ label: p.judul, kirim: p.judul })),
+        ...bisa.slice(0, 2).map((d) => ({ label: LABEL_DOMAIN[d], kirim: CONTOH_DOMAIN[d] })),
+        { label: 'Apa saja yang bisa ditanyakan?', kirim: '/bantuan' },
+      ]).slice(0, 4),
+    },
+    { type: 'tautan', judul: 'Halaman terkait', tautan: [{ id: 'Bantuan & SOP', url: '/bantuan' }, { id: 'Dashboard', url: '/dashboard' }] },
+  ];
+}
+
 function blokBelum(kunci: string, u: SessionUser): Blok[] {
   const t = TAK_TERSEDIA[kunci];
   const tersedia = domainTersedia(u).map((d) => LABEL_DOMAIN[d]);
@@ -187,14 +304,38 @@ export function tanya(u: SessionUser, o: OpsiTanya): Jawaban {
   // petunjuk, dan pengaruhnya terbatas pada urutan chip serta periode bawaan.
   const domainHalaman = domainRute(o.rute);
 
+  /*
+   * Konteks utas dari klien adalah PETUNJUK, bukan perintah: modulnya harus
+   * salah satu domain yang dikenal DAN boleh dilihat pengguna ini, presetnya
+   * harus preset yang sah, dan departemennya harus departemen yang ada.
+   * Tanpa pemeriksaan ini, klien bisa meminta modul di luar aksesnya hanya
+   * dengan menulis konteks sendiri.
+   */
+  const deptSah = new Set(opsiDepartemen().map((x) => x.value));
+  const dl = o.lanjutan;
+  const konteksUtas = dl
+    ? {
+        domain: dl.domain && DOMAIN.includes(dl.domain as Domain) && bolehDomain(u, dl.domain as Domain)
+          ? (dl.domain as Domain)
+          : null,
+        ...(dl.periode && isPreset(dl.periode) ? { periode: dl.periode } : {}),
+        ...(dl.dept && deptSah.has(dl.dept) ? { dept: dl.dept } : {}),
+      }
+    : null;
+
   const niat = parse(o.tanya, {
     hariIni,
     departemen: opsiDepartemen().map((x) => ({ id: x.value, name: x.label })),
     periodeHalaman,
     domainHalaman,
+    lanjutan: konteksUtas,
   });
 
   if (niat.meta === 'bantuan') return jawab('ok', blokBantuan(u));
+  if (niat.meta === 'sapaan') return jawab('ok', blokSapaan(u));
+  // Permintaan menulis ditolak sebelum apa pun menyentuh data.
+  if (niat.meta === 'mutasi') return jawab('unavailable', blokMutasi(u), { alasan: 'read_only' });
+  if (niat.meta === 'panduan' && niat.panduan) return jawab('ok', blokPanduan(niat.panduan, u));
 
   if (niat.belum) {
     // Pertanyaan soal kolom uang PO dari pengguna yang tidak berhak atas PO
@@ -216,7 +357,10 @@ export function tanya(u: SessionUser, o: OpsiTanya): Jawaban {
     ]);
   }
 
-  if (!niat.alat || !niat.domain)
+  if (!niat.alat || !niat.domain) {
+    // Tidak ada satu pun kata yang dikenali: beri jawaban fallback yang
+    // menolong, bukan daftar modul telanjang.
+    if (niat.keyakinan < 0.3) return jawab('clarify', blokTidakDikenali(niat.teks.toLowerCase(), u));
     return jawab('clarify', [
       {
         type: 'klarifikasi',
@@ -228,6 +372,7 @@ export function tanya(u: SessionUser, o: OpsiTanya): Jawaban {
         ),
       },
     ]);
+  }
 
   const domain = DOMAIN_ALAT[niat.alat];
   if (!bolehDomain(u, domain))
@@ -272,5 +417,16 @@ export function tanya(u: SessionUser, o: OpsiTanya): Jawaban {
   const l = lanjutan(u, domain);
   if (l) blok.push(l);
 
-  return jawab(PETA_STATUS[hasil.status], blok, { ...(hasil.reason ? { alasan: hasil.reason } : {}), alat: niat.alat });
+  return jawab(PETA_STATUS[hasil.status], blok, {
+    ...(hasil.reason ? { alasan: hasil.reason } : {}),
+    alat: niat.alat,
+    // Dibawa pulang klien lalu dikirim lagi pada pertanyaan berikutnya.
+    konteks: {
+      domain,
+      // Preset yang BENAR-BENAR dipakai: yang disebut di kalimat, kalau tidak
+      // yang diwarisi dari utas, kalau tidak bawaan "bulan ini".
+      periode: niat.periode.preset && isPreset(niat.periode.preset) ? niat.periode.preset : PRESET_BAWAAN.tren,
+      ...(niat.filter.dept ? { dept: niat.filter.dept } : {}),
+    },
+  });
 }

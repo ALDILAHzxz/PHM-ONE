@@ -58,11 +58,71 @@ export const KATA_BELUM: readonly { kunci: string; kata: readonly string[] }[] =
   { kunci: 'inventory', kata: ['inventory', 'stok', 'stock', 'gudang', 'wip'] },
 ];
 
+/**
+ * Sapaan dan basa-basi. Dijawab sopan lalu diarahkan ke fungsi Bheesa, bukan
+ * dilempar ke klarifikasi modul — "halo" bukan pertanyaan tentang modul.
+ */
+export const KATA_SAPAAN = [
+  'halo', 'hai', 'hallo', 'hi', 'hey', 'woi', 'assalamualaikum', 'salam',
+  'selamat pagi', 'selamat siang', 'selamat sore', 'selamat malam', 'pagi', 'siang', 'sore', 'malam',
+  'terima kasih', 'makasih', 'thanks', 'thank you', 'sip', 'oke', 'ok', 'baik', 'mantap', 'siapa kamu', 'siapa anda',
+];
+
+/**
+ * Permintaan MENULIS. Bheesa baca-saja, jadi ini ditolak dengan jujur dan
+ * diarahkan ke halaman tempat aksinya benar-benar bisa dilakukan. Tanpa ini,
+ * "tolong hapus DPR-202612-0001" terbaca sebagai permintaan detail record itu
+ * dan dijawab seolah-olah perintahnya diterima.
+ */
+export const KATA_MUTASI = [
+  'hapus', 'menghapus', 'buatkan', 'buat dpr untuk', 'tambahkan', 'tambah data', 'ubah status', 'ganti status',
+  'validasi laporan ini', 'tolak laporan', 'setujui', 'approve', 'kirim email', 'kirimkan', 'petakan', 'update',
+  'perbarui data', 'simpan', 'batalkan laporan', 'tutup laporan', 'assign', 'tugaskan',
+];
+
 /** Istilah yang wajib diklarifikasi lebih dulu (SPEC §7, §8.6, §8.7). */
 export const KATA_TERBAIK = ['karyawan terbaik', 'orang terbaik', 'pegawai terbaik', 'operator terbaik', 'siapa terbaik', 'siapa yang terbaik', 'terbaik'];
 export const KATA_RUSAK = ['item rusak', 'barang rusak', 'produk rusak', 'rusak', 'reject', 'cacat', 'ng'];
-/** Kata yang menyebut topik tetapi bukan domain. */
-export const KATA_KABUR = ['performa', 'kinerja', 'laporan', 'data', 'ringkas', 'ringkasan', 'situasi', 'kondisi', 'rekap', 'bagaimana', 'gimana'];
+/**
+ * Kata yang menyebut TOPIK PHM tetapi bukan modul tertentu. Kalimat seperti ini
+ * pantas dijawab "modul mana yang Anda maksud?".
+ *
+ * "bagaimana" dan "gimana" sengaja TIDAK di sini: keduanya kata tanya, bukan
+ * topik. Selama keduanya ikut, "Cuaca Jakarta besok bagaimana?" dijawab dengan
+ * daftar modul PHM — seolah pertanyaannya memang tentang pabrik.
+ */
+export const KATA_KABUR = ['performa', 'kinerja', 'laporan', 'data', 'ringkas', 'ringkasan', 'situasi', 'kondisi', 'rekap'];
+
+/**
+ * Kata tanya tanpa topik. "Bagaimana kondisinya?" memang pertanyaan PHM yang
+ * kabur dan pantas dijawab "modul mana?". "Cuaca Jakarta besok bagaimana?"
+ * memakai kata tanya yang sama tetapi membawa subjeknya sendiri — dan itu
+ * bukan pertanyaan PHM.
+ *
+ * Pembedanya panjang kalimat: kata tanya saja dihitung kabur hanya pada
+ * kalimat sangat pendek (lihat `AMBANG_KATA_KABUR`). Lebih panjang dari itu,
+ * subjeknya sudah disebut dan kalau subjek itu tidak dikenal, jawabannya
+ * adalah fallback "tidak dikenali", bukan daftar modul.
+ */
+export const KATA_TANYA = ['bagaimana', 'gimana', 'apa', 'berapa', 'kapan', 'siapa', 'kenapa', 'mengapa'];
+
+/** Jumlah kata maksimal agar kata tanya saja dianggap pertanyaan PHM yang kabur. */
+export const AMBANG_KATA_KABUR = 3;
+
+/**
+ * Penanda bahwa kalimat ini MELANJUTKAN pertanyaan sebelumnya, bukan membuka
+ * topik baru: "kalau bulan lalu?", "yang department QC saja", "tampilkan
+ * daftarnya".
+ *
+ * Penanda ini wajib ada sebelum konteks utas diwarisi. Tanpa syarat itu,
+ * "Berapa harga saham hari ini?" ikut terwarisi hanya karena menyebut "hari
+ * ini" — dan dijawab dengan angka DPR, yang jauh lebih buruk daripada
+ * mengaku tidak mengerti.
+ */
+export const KATA_LANJUT = [
+  'kalau', 'kalo', 'klo', 'bagaimana dengan', 'gimana dengan', 'yang', 'terus', 'lalu', 'kemudian',
+  'tampilkan', 'sebutkan', 'coba', 'bandingkan', 'itu saja', 'saja', 'juga', 'sekarang',
+];
 
 export const KATA_STATUS = {
   OPEN: ['open', 'terbuka', 'belum ditangani'],

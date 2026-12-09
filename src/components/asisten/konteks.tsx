@@ -85,6 +85,10 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
   const [riwayat, setRiwayat] = useState<Percakapan[]>([]);
   const [idAktif, setIdAktif] = useState<string | null>(null);
   const batalkan = useRef<AbortController | null>(null);
+  // Konteks jawaban terakhir (modul, periode, departemen). Disimpan di ref,
+  // bukan state: ia tidak pernah dirender, dan menaruhnya di state akan
+  // memicu render ulang seluruh utas setiap kali satu jawaban tiba.
+  const konteksTerakhir = useRef<Jawaban['konteks'] | null>(null);
 
   useEffect(() => setRiwayat(bacaSimpanan(user.id)), [user.id]);
 
@@ -134,7 +138,17 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
           const res = await fetch('/api/bheesa', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ tanya: isi, konteks: { rute: window.location.pathname, periode: sp.get('periode') ?? undefined } }),
+            body: JSON.stringify({
+              tanya: isi,
+              konteks: {
+                rute: window.location.pathname,
+                periode: sp.get('periode') ?? undefined,
+                // Konteks jawaban TERAKHIR di utas ini, supaya pertanyaan
+                // susulan ("kalau bulan lalu?") tahu apa yang sedang dibahas.
+                // Server memvalidasi ulang isinya; ini hanya petunjuk.
+                lanjutan: konteksTerakhir.current ?? undefined,
+              },
+            }),
             signal: ac.signal,
             cache: 'no-store',
           });
@@ -154,6 +168,7 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
             setUtas((u) => u.filter((p) => p.id !== putaran.id));
             return;
           }
+          if (sah.data.konteks) konteksTerakhir.current = sah.data.konteks;
           setUtas((u) => {
             const isiBaru = u.map((p) => (p.id === putaran.id ? { ...p, jawaban: sah.data } : p));
             simpan(id, isiBaru);
@@ -186,6 +201,9 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
     setUtas([]);
     setIdAktif(null);
     setGalat(null);
+    // Percakapan baru berarti konteks lama tidak berlaku lagi; tanpa ini
+    // "kalau bulan lalu?" di percakapan baru akan mewarisi modul yang salah.
+    konteksTerakhir.current = null;
   }, [batal]);
 
   const muatPercakapan = useCallback(
@@ -196,6 +214,8 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
       setUtas(c.utas);
       setIdAktif(c.id);
       setGalat(null);
+      // Lanjutkan dari konteks jawaban terakhir percakapan yang dibuka.
+      konteksTerakhir.current = [...c.utas].reverse().find((p) => p.jawaban?.konteks)?.jawaban?.konteks ?? null;
     },
     [batal, riwayat],
   );

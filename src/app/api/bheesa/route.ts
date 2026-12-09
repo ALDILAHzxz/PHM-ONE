@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserBaca } from '@/lib/auth/session';
 import { cekBatas } from '@/lib/asisten/batas';
 import { Permintaan } from '@/lib/asisten/jawaban';
-import { tanya } from '@/lib/asisten/server';
+import { answer } from '@/lib/asisten/jawab';
 
 /**
  * Satu-satunya endpoint Bheesa. POST dipakai karena pertanyaannya ada di badan
@@ -37,10 +37,12 @@ export async function POST(req: Request) {
     );
 
   try {
-    const jawaban = tanya(u, {
-      tanya: p.data.tanya,
+    // `answer()` sudah menangkap kegagalan penjawab dan mengubahnya menjadi
+    // jawaban yang bisa dirender; try/catch di sini hanya jaring terakhir.
+    const jawaban = answer(p.data.tanya, u, {
       ...(p.data.konteks?.rute ? { rute: p.data.konteks.rute } : {}),
       ...(p.data.konteks?.periode ? { periodeHalaman: p.data.konteks.periode } : {}),
+      ...(p.data.konteks?.lanjutan ? { lanjutan: p.data.konteks.lanjutan } : {}),
     });
     // Log teknis tanpa isi pertanyaan dan tanpa identitas lengkap (SPEC §6).
     console.info(`[bheesa] ${jawaban.status} alat=${jawaban.alat ?? '-'} role=${u.role}`);

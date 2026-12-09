@@ -22,10 +22,12 @@ import { DEFINISI_RUSAK, KRITERIA_TERBAIK } from '../config';
 import { DOMAIN, LABEL_DOMAIN, type Domain } from '../kebijakan';
 import type { MasukanPeriode } from '../periode';
 import { periodeDariTeks } from './periode-teks';
+import { cariPanduan, KATA_PANDUAN } from '../panduan';
 import {
   cocok, cocokSalahSatu, hitungCocok, normalkan,
   KATA_ALAT, KATA_BANTUAN, KATA_BELUM, KATA_DEFINISI, KATA_DOMAIN, KATA_IMPROVEMENT, KATA_KABUR, KATA_KUAT, KATA_MILIK_SAYA,
-  KATA_OVERDUE, KATA_PRIORITAS, KATA_RUSAK, KATA_STATUS, KATA_TERBAIK,
+  KATA_LANJUT, KATA_MUTASI, KATA_OVERDUE, KATA_PRIORITAS, KATA_RUSAK, KATA_SAPAAN, KATA_STATUS, KATA_TANYA, KATA_TERBAIK,
+  AMBANG_KATA_KABUR,
 } from './sinonim';
 
 export const ALAT = [
@@ -77,7 +79,9 @@ export interface Niat {
   periodeDisebut: boolean;
   filter: FilterNiat;
   nomor: string | null;
-  meta: 'bantuan' | 'definisi' | null;
+  meta: 'bantuan' | 'definisi' | 'panduan' | 'sapaan' | 'mutasi' | null;
+  /** Kunci entri `PANDUAN` bila `meta === 'panduan'`. */
+  panduan: string | null;
   klarifikasi: Klarifikasi | null;
   /** Kunci `TAK_TERSEDIA` bila pertanyaannya memang belum bisa dijawab. */
   belum: string | null;
@@ -116,6 +120,12 @@ export interface OpsiParse {
   periodeHalaman?: string;
   /** Modul halaman tempat panel dibuka; hanya mengurutkan chip klarifikasi. */
   domainHalaman?: Domain | null;
+  /**
+   * Konteks jawaban sebelumnya di utas ini. Dipakai HANYA untuk melengkapi
+   * pertanyaan susulan yang tidak menyebut modulnya sendiri; ia tidak pernah
+   * menimpa modul yang disebut terang-terangan di kalimat baru.
+   */
+  lanjutan?: { domain?: Domain | null; periode?: string; dept?: string } | null;
 }
 
 /** Pertanyaan contoh per domain; dipakai chip klarifikasi dan chip sambutan. */
@@ -178,6 +188,16 @@ function bacaFilter(t: string, o: OpsiParse): FilterNiat {
   // Departemen dikenali dari master data, bukan daftar kata tetap, supaya
   // departemen baru langsung ikut tanpa mengubah kode.
   for (const d of o.departemen ?? []) if (cocok(t, normalkan(d.name).trim())) f.dept = d.id;
+  /*
+   * Nama pendek: orang menulis "department QC", bukan "QC Proses". Kata
+   * pertama nama departemen dipakai HANYA bila ia menunjuk tepat satu
+   * departemen — kalau dua departemen berbagi kata pertama, menebak salah satu
+   * lebih buruk daripada tidak menyaring sama sekali.
+   */
+  if (!f.dept) {
+    const pendek = (o.departemen ?? []).filter((d) => cocok(t, normalkan(d.name).trim().split(' ')[0]));
+    if (pendek.length === 1) f.dept = pendek[0].id;
+  }
 
   const vendor = t.match(/\bvendor\s+([a-z0-9 ]{2,30}?)\s(?:pada|bulan|periode|hari|minggu|tahun|$)/);
   if (vendor) f.vendor = vendor[1].trim();
@@ -234,7 +254,7 @@ export function parse(teks: string, o: OpsiParse): Niat {
 
   const dasar: Niat = {
     teks: asli, domain: null, alat: null, periode: {}, periodeDisebut: false,
-    filter: bacaFilter(t, o), nomor, meta: null, klarifikasi: null, belum: null, keyakinan: 0,
+    filter: bacaFilter(t, o), nomor, meta: null, panduan: null, klarifikasi: null, belum: null, keyakinan: 0,
   };
 
   const slash = asli.match(/^(\/[a-z]+)/i)?.[1]?.toLowerCase();
@@ -261,10 +281,38 @@ export function parse(teks: string, o: OpsiParse): Niat {
     return lengkapiPeriode(niat, o);
   }
 
+  // Permintaan MENULIS diperiksa paling awal, bahkan sebelum nomor record.
+  // "Tolong hapus DPR-202612-0021" memuat nomor, dan tanpa penjaga ini ia
+  // dijawab dengan detail record itu — seolah perintahnya diterima.
+  if (cocokSalahSatu(t, KATA_MUTASI)) return { ...dasar, meta: 'mutasi', keyakinan: 1 };
+
   // Nomor record: langsung ke detailnya.
   if (nomor) return lengkapiPeriode({ ...dasar, domain: domainNomor(nomor), alat: alatNomor(nomor), keyakinan: 1 }, o);
 
   if (cocokSalahSatu(t, KATA_BANTUAN)) return { ...dasar, meta: 'bantuan', keyakinan: 1 };
+
+  /*
+   * Pertanyaan "cara pakai" HARUS mengalahkan pemilihan domain.
+   *
+   * "Bagaimana cara membuat DPR baru?" memuat kata "dpr", dan dulu kata itu
+   * memenangkan domain sehingga Bheesa menjawabnya dengan ringkasan ANGKA DPR —
+   * jawaban yang terlihat yakin tetapi tidak menjawab pertanyaannya.
+   *
+   * Syaratnya dua: kalimatnya berbentuk pertanyaan cara/arti/letak, DAN ada
+   * entri panduan yang cocok. Hanya salah satunya tidak cukup, supaya
+   * "berapa DPR open bulan ini" tetap menjadi pertanyaan data.
+   */
+  // Dicocokkan sebagai substring, bukan kata utuh: pemicunya memang frasa
+  // berakhiran spasi ("cara ", "apa arti") yang menempel pada kata berikutnya.
+  if (KATA_PANDUAN.some((k) => t.includes(k))) {
+    const p = cariPanduan(t);
+    if (p) return { ...dasar, meta: 'panduan', panduan: p.kunci, keyakinan: 1 };
+  }
+
+  // Sapaan: hanya bila kalimatnya memang pendek dan tidak memuat apa pun yang
+  // lain. "Selamat pagi, berapa DPR open?" tetap pertanyaan data.
+  if (cocokSalahSatu(t, KATA_SAPAAN) && t.trim().split(/\s+/).length <= 4 && !pilihDomain(t).domain)
+    return { ...dasar, meta: 'sapaan', keyakinan: 1 };
 
   // "Belum tersedia" diperiksa sebelum domain: "nilai PO" tidak boleh lolos
   // sebagai pertanyaan PO biasa.
@@ -285,10 +333,46 @@ export function parse(teks: string, o: OpsiParse): Niat {
   const p = periodeDariTeks(t, o.hariIni);
   const niat: Niat = { ...dasar, periode: p.masukan, periodeDisebut: p.disebut };
 
+  /*
+   * Pertanyaan susulan: "kalau bulan lalu?", "yang department QC saja",
+   * "tampilkan daftarnya". Kalimatnya tidak menyebut modul karena modulnya
+   * baru saja dibicarakan. Bila utas ini memang punya modul sebelumnya, dan
+   * kalimat barunya membawa SESUATU yang baru (periode, departemen, status,
+   * prioritas, atau permintaan daftar), lanjutkan modul itu alih-alih bertanya
+   * ulang — bertanya "modul mana?" setelah pengguna baru saja menyebutnya
+   * terasa seperti tidak mendengarkan.
+   */
+  const dariUtas = o.lanjutan?.domain ?? null;
+  // Dua syarat, keduanya wajib: kalimatnya berbunyi seperti lanjutan, DAN ia
+  // membawa sesuatu yang baru untuk diterapkan pada modul sebelumnya.
+  const terdengarLanjutan = cocokSalahSatu(t, KATA_LANJUT);
+  const adaYangBaru =
+    p.disebut || Boolean(niat.filter.dept) || niat.filter.status.length > 0 || niat.filter.priority.length > 0 ||
+    niat.filter.overdue || niat.filter.milikSaya || hitungCocok(t, KATA_ALAT.daftar_dpr) > 0;
+  if (!domain && dariUtas && terdengarLanjutan && adaYangBaru) {
+    const warisan: Niat = { ...niat, domain: dariUtas, alat: pilihAlat(dariUtas, t, niat.filter), keyakinan: 0.7 };
+    // Departemen yang disebut sebelumnya tetap berlaku sampai diganti.
+    if (!warisan.filter.dept && o.lanjutan?.dept) warisan.filter = { ...warisan.filter, dept: o.lanjutan.dept };
+    if (!p.disebut && o.lanjutan?.periode) {
+      warisan.periode = { preset: o.lanjutan.periode };
+      warisan.periodeDisebut = true;
+    }
+    return lengkapiPeriode(warisan, o);
+  }
+
   if (!domain) {
-    // Menyebut topik tetapi bukan modul: tanya modulnya.
-    const kabur = cocokSalahSatu(t, KATA_KABUR);
-    return { ...niat, keyakinan: kabur ? 0.4 : 0.2, klarifikasi: klarifikasiDomain(o.domainHalaman) };
+    // Menyebut topik tetapi bukan modul ("ringkas data bulan ini"): tanya
+    // modulnya. Tidak menyebut apa pun yang dikenal: JANGAN tanya modul —
+    // daftar modul telanjang bukan jawaban untuk "berapa harga saham hari
+    // ini?". Pemanggil (server) menanganinya sebagai pertanyaan tak dikenali
+    // dengan saran yang benar-benar menolong.
+    const nKata = t.trim().split(/\s+/).filter(Boolean).length;
+    const kabur =
+      cocokSalahSatu(t, KATA_KABUR) ||
+      // Kata tanya telanjang pada kalimat sangat pendek: kabur, bukan asing.
+      (nKata <= AMBANG_KATA_KABUR && cocokSalahSatu(t, KATA_TANYA));
+    if (kabur) return { ...niat, keyakinan: 0.4, klarifikasi: klarifikasiDomain(o.domainHalaman) };
+    return { ...niat, keyakinan: 0.2, klarifikasi: null };
   }
 
   // Satu kata domain yang jelas sudah cukup untuk dijawab (0,6 = tepat di
@@ -313,6 +397,25 @@ const alatNomor = (n: string): NamaAlat =>
  * halaman itu pun tidak punya, `tentukanPeriode()` memakai bawaannya.
  */
 function lengkapiPeriode(n: Niat, o: OpsiParse): Niat {
-  if (n.periodeDisebut || !o.periodeHalaman) return n;
-  return { ...n, periode: { preset: o.periodeHalaman } };
+  let hasil = n;
+
+  /*
+   * Konteks utas mengisi apa yang TIDAK disebut di kalimat baru.
+   *
+   * Ini berlaku juga ketika kalimat barunya menyebut modulnya sendiri. Tanpa
+   * itu, "yang overdue saja" sesudah "DPR QC bulan lalu" akan melompat balik
+   * ke bulan ini dan melupakan QC — padahal pengguna jelas masih membicarakan
+   * percakapan yang sama. Yang disebut terang-terangan selalu menang.
+   */
+  if (!hasil.periodeDisebut && o.lanjutan?.periode)
+    hasil = { ...hasil, periode: { preset: o.lanjutan.periode }, periodeDisebut: true };
+
+  // Departemen hanya diwarisi di dalam modul yang sama: filter departemen
+  // belum tentu berarti hal yang sama saat modulnya berganti.
+  if (!hasil.filter.dept && o.lanjutan?.dept && hasil.domain && hasil.domain === o.lanjutan.domain)
+    hasil = { ...hasil, filter: { ...hasil.filter, dept: o.lanjutan.dept } };
+
+  // Periode halaman adalah cadangan terakhir, di bawah konteks utas.
+  if (hasil.periodeDisebut || !o.periodeHalaman) return hasil;
+  return { ...hasil, periode: { preset: o.periodeHalaman } };
 }

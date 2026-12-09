@@ -166,6 +166,17 @@ export const Jawaban = z.object({
   dibuatPada: z.string(),
   /** Nama tool yang dipanggil, untuk audit teknis di klien. */
   alat: z.string().optional(),
+  /**
+   * Konteks percakapan yang DIPAKAI jawaban ini: modul dan preset periodenya.
+   *
+   * Klien menyimpannya lalu mengirimkannya kembali pada pertanyaan berikutnya,
+   * sehingga "kalau bulan lalu?" atau "yang department QC saja" bisa dipahami
+   * sebagai lanjutan. Server tetap memvalidasi ulang nilainya; ini petunjuk,
+   * bukan perintah, dan tidak pernah memuat data atau izin.
+   */
+  konteks: z
+    .object({ domain: z.string().optional(), periode: z.string().optional(), dept: z.string().optional() })
+    .optional(),
   blok: z.array(Blok),
 });
 export type Jawaban = z.infer<typeof Jawaban>;
@@ -179,6 +190,18 @@ export const Permintaan = z.object({
       rute: z.string().max(200).optional(),
       /** Preset periode yang aktif di halaman itu. */
       periode: z.string().max(40).optional(),
+      /**
+       * Konteks jawaban SEBELUMNYA di utas yang sama — bukan konteks halaman.
+       * Dipakai agar pertanyaan susulan ("kalau bulan lalu?") tahu sedang
+       * membicarakan modul dan filter apa. Divalidasi ulang di server.
+       */
+      lanjutan: z
+        .object({
+          domain: z.string().max(20).optional(),
+          periode: z.string().max(40).optional(),
+          dept: z.string().max(60).optional(),
+        })
+        .optional(),
     })
     .optional(),
 });
