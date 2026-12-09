@@ -286,3 +286,33 @@ test.describe('halaman penuh', () => {
     await expect(fab(page)).toHaveCount(0);
   });
 });
+
+test.describe('kegagalan jawaban', () => {
+  test('galat menampilkan pesan ramah dan tombol Coba lagi yang berhasil', async ({ page }) => {
+    await masuk(page, AKUN.ADMIN);
+    await page.goto('/bheesa');
+
+    // Satu kegagalan server, lalu dibiarkan normal: itulah yang membedakan
+    // tombol "Coba lagi" yang bekerja dari tombol yang hanya ada.
+    let gagalSekali = true;
+    await page.route('**/api/bheesa', async (route) => {
+      if (!gagalSekali) return route.fallback();
+      gagalSekali = false;
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Bheesa sedang sibuk. Coba lagi sebentar.' }) });
+    });
+
+    const utama = page.getByRole('main');
+    await kotak(page).fill('Ringkas problem bulan ini');
+    await kirim(utama).click();
+
+    // Dilingkupi `main`: Next menaruh route announcer-nya sendiri dengan role alert.
+    const peringatan = utama.getByRole('alert');
+    await expect(peringatan).toContainText('Coba lagi sebentar');
+    // Pesannya menjelaskan keadaan, bukan menampilkan galat mentah.
+    await expect(peringatan).not.toContainText(/Error|undefined|\[object/);
+
+    await peringatan.getByRole('button', { name: 'Coba lagi' }).click();
+    await expect(utama.getByText(/^Bheesa ·/).first()).toBeVisible();
+    await expect(utama.getByRole('alert')).toHaveCount(0);
+  });
+});

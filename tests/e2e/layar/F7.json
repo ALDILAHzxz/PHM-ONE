@@ -1,0 +1,15 @@
+[
+  { "nama": "masuk", "nik": null, "url": "/masuk", "penuh": true },
+  { "nama": "masuk-gelap", "nik": null, "url": "/masuk", "tema": "gelap", "penuh": true },
+  { "nama": "dashboard", "nik": "PHM-PMP-001", "url": "/dashboard", "penuh": true },
+  { "nama": "dashboard-gelap", "nik": "PHM-PMP-001", "url": "/dashboard", "tema": "gelap", "penuh": true },
+  { "nama": "dashboard-tergulir", "nik": "PHM-PMP-001", "url": "/dashboard", "gulir": 400 },
+  { "nama": "dashboard-tergulir-gelap", "nik": "PHM-PMP-001", "url": "/dashboard", "tema": "gelap", "gulir": 400 },
+  { "nama": "mpr", "nik": "PHM-PMP-001", "url": "/mpr", "penuh": true },
+  { "nama": "mpr-gelap", "nik": "PHM-PMP-001", "url": "/mpr", "tema": "gelap", "penuh": true },
+  { "nama": "analysis", "nik": "PHM-PMP-001", "url": "/analysis", "penuh": true },
+  { "nama": "analysis-gelap", "nik": "PHM-PMP-001", "url": "/analysis", "tema": "gelap", "penuh": true },
+  { "nama": "bheesa", "nik": "PHM-PMP-001", "url": "/bheesa", "penuh": true },
+  { "nama": "bheesa-gelap", "nik": "PHM-PMP-001", "url": "/bheesa", "tema": "gelap", "penuh": true },
+  { "nama": "po", "nik": "PHM-ADM-001", "url": "/purchasing/po", "penuh": true }
+]

@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { LoaderCircle, WifiOff } from 'lucide-react';
+import { LoaderCircle, RotateCcw, WifiOff } from 'lucide-react';
 import { AvatarBheesa } from './AvatarBheesa';
 import { fmtJam } from '@/lib/format';
 import { CONTOH_DOMAIN } from '@/lib/asisten/niat/parse';
@@ -27,6 +27,7 @@ export function Percakapan({
   galat,
   luring,
   onChip,
+  onUlangi,
   ringkas,
 }: {
   user: SessionUser;
@@ -35,6 +36,7 @@ export function Percakapan({
   galat: string | null;
   luring: boolean;
   onChip: (teks: string) => void;
+  onUlangi: () => void;
   /** Panel sempit: sambutan ditulis lebih pendek. */
   ringkas?: boolean;
 }) {
@@ -76,9 +78,22 @@ export function Percakapan({
       {sibuk && <Memuat />}
 
       {galat && (
-        <p role="alert" className="rounded-kontrol border border-status-overdue bg-status-overdue-soft px-3 py-2 text-meta font-semibold text-status-overdue-strong">
-          {galat}
-        </p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 rounded-kontrol border border-status-overdue bg-status-overdue-soft px-3 py-2 text-meta font-semibold text-status-overdue-strong"
+        >
+          <span className="min-w-0 flex-1">{galat}</span>
+          {/* Pertanyaannya dibuang dari utas saat gagal, jadi tanpa tombol ini
+              satu-satunya cara mencoba lagi adalah mengetiknya ulang. */}
+          <button
+            type="button"
+            onClick={onUlangi}
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-kontrol border border-status-overdue bg-card px-3 font-semibold text-status-overdue-strong hover:bg-status-overdue-soft"
+          >
+            <RotateCcw className="size-4" aria-hidden />
+            Coba lagi
+          </button>
+        </div>
       )}
 
       <div ref={bawah} aria-hidden />

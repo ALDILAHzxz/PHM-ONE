@@ -17,6 +17,8 @@ interface Layar {
   klik?: string[];
   tema?: 'gelap';
   teks?: 'besar';
+  /** Digulir sejauh ini sebelum dipotret; untuk memeriksa header melayang. */
+  gulir?: number;
 }
 
 const berkas = `tests/e2e/layar/${fase}.json`;
@@ -45,6 +47,11 @@ for (const [label, viewport, hp] of [
           await page.waitForTimeout(700);
         }
         await tanpaGulirHorizontal(page);
+        if (l.gulir) {
+          await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), l.gulir);
+          // Transisi header 200ms; ditunggu sampai selesai agar potretnya stabil.
+          await page.waitForTimeout(600);
+        }
         fs.mkdirSync(`screenshots/${fase}`, { recursive: true });
         await page.screenshot({ path: `screenshots/${fase}/${l.nama}-${label}.png`, fullPage: l.penuh ?? false });
       });

@@ -30,6 +30,8 @@ interface Nilai {
   galat: string | null;
   luring: boolean;
   kirim: (teks: string) => void;
+  /** Mengirim ulang pertanyaan terakhir. Tidak melakukan apa-apa bila belum ada. */
+  ulangi: () => void;
   batal: () => void;
   baru: () => void;
   riwayat: Percakapan[];
@@ -75,6 +77,14 @@ function tulisSimpanan(userId: string, arr: Percakapan[]): void {
 const idBaru = () => `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 const judulDari = (teks: string) => (teks.length > 48 ? `${teks.slice(0, 47)}…` : teks);
 
+/**
+ * Batas tunggu klien. Lebih lama dari batas server (`BATAS.timeoutMs`, 10 s)
+ * supaya pesan yang muncul adalah penjelasan server bila server masih sempat
+ * menjawab, dan batas ini hanya menangkap permintaan yang benar-benar
+ * menggantung.
+ */
+const BATAS_TUNGGU_MS = 15_000;
+
 export function BheesaProvider({ user, children }: { user: SessionUser; children: ReactNode }) {
   const path = usePathname();
   const [buka, setBuka] = useState(false);
@@ -89,6 +99,10 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
   // bukan state: ia tidak pernah dirender, dan menaruhnya di state akan
   // memicu render ulang seluruh utas setiap kali satu jawaban tiba.
   const konteksTerakhir = useRef<Jawaban['konteks'] | null>(null);
+  /** Pertanyaan terakhir, untuk tombol "Coba lagi". */
+  const terakhir = useRef<string | null>(null);
+  /** Membedakan pembatalan oleh pengguna dari habis waktu. */
+  const habisWaktu = useRef(false);
 
   useEffect(() => setRiwayat(bacaSimpanan(user.id)), [user.id]);
 
@@ -123,6 +137,7 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
       const isi = teks.trim();
       if (!isi || sibuk) return;
       setGalat(null);
+      terakhir.current = isi;
       const id = idAktif ?? idBaru();
       setIdAktif(id);
       const putaran: Putaran = { id: `p-${Date.now().toString(36)}`, tanya: isi, pada: new Date().toISOString(), jawaban: null };
@@ -131,6 +146,14 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
 
       const ac = new AbortController();
       batalkan.current = ac;
+      // Batas waktu di sisi klien juga: tanpa ini permintaan yang menggantung
+      // membuat indikator "sedang menyiapkan jawaban" berputar tanpa akhir,
+      // dan pengguna tidak punya apa pun untuk diklik.
+      habisWaktu.current = false;
+      const jam = window.setTimeout(() => {
+        habisWaktu.current = true;
+        ac.abort();
+      }, BATAS_TUNGGU_MS);
       const sp = new URLSearchParams(window.location.search);
 
       void (async () => {
@@ -177,11 +200,15 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
         } catch (e) {
           if ((e as Error)?.name === 'AbortError') {
             setUtas((u) => u.filter((p) => p.id !== putaran.id));
+            // Dibatalkan pengguna: diam saja. Habis waktu: harus dikatakan,
+            // kalau tidak pertanyaannya hilang tanpa penjelasan.
+            if (habisWaktu.current) setGalat('Jawabannya tidak datang dalam 15 detik. Coba lagi, atau persempit pertanyaannya.');
             return;
           }
           setGalat('Jaringan terputus. Periksa sambungan, lalu coba lagi.');
           setUtas((u) => u.filter((p) => p.id !== putaran.id));
         } finally {
+          window.clearTimeout(jam);
           setSibuk(false);
           batalkan.current = null;
         }
@@ -191,10 +218,16 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
   );
 
   const batal = useCallback(() => {
+    habisWaktu.current = false;
     batalkan.current?.abort();
     batalkan.current = null;
     setSibuk(false);
   }, []);
+
+  const ulangi = useCallback(() => {
+    const t = terakhir.current;
+    if (t) kirim(t);
+  }, [kirim]);
 
   const baru = useCallback(() => {
     batal();
@@ -241,6 +274,7 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
       galat,
       luring,
       kirim,
+      ulangi,
       batal,
       baru,
       riwayat,
@@ -248,7 +282,7 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
       hapusRiwayat,
       idAktif,
     }),
-    [buka, sibuk, utas, galat, luring, kirim, batal, baru, riwayat, muatPercakapan, hapusRiwayat, idAktif],
+    [buka, sibuk, utas, galat, luring, kirim, ulangi, batal, baru, riwayat, muatPercakapan, hapusRiwayat, idAktif],
   );
 
   return <Ctx.Provider value={nilai}>{children}</Ctx.Provider>;
