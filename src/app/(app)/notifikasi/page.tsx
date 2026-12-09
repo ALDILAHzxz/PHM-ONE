@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { DaftarNotifikasi } from '@/components/layout/PanelNotifikasi';
+import { DaftarNotifikasi } from '@/components/layout/DaftarNotifikasi';
 import { PreferensiNotifikasi } from '@/components/layout/PreferensiNotifikasi';
 import { PageHeader } from '@/components/ui/Layout';
 import { Pagination } from '@/components/ui/Pagination';

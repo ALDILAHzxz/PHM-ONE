@@ -2,48 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, List, RotateCcw } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bell, CheckCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { panggilAksi, type HasilAksi } from '@/lib/client/api';
 import { fmtJam, fmtTanggalPendek, selisihHari } from '@/lib/format';
 import type { BarisNotif } from '@/lib/data/repositories/notifications';
-import { Button, ButtonLink } from '../ui/Button';
-import { EmptyState, KartuGalat, SkeletonDaftar } from '../ui/Layout';
+import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/Layout';
 import { useToast } from '../ui/Toast';
-
-export function PanelNotifikasi({ onPilih }: { onPilih: () => void }) {
-  const [items, setItems] = useState<BarisNotif[] | null>(null);
-  const [galat, setGalat] = useState(false);
-
-  const muat = useCallback(async () => {
-    setGalat(false);
-    try {
-      const r = await fetch('/api/notifikasi', { cache: 'no-store' });
-      if (!r.ok) throw new Error();
-      setItems(((await r.json()) as { items: BarisNotif[] }).items);
-    } catch {
-      setGalat(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    void muat();
-  }, [muat]);
-
-  if (galat)
-    return <KartuGalat title="Notifikasi gagal dimuat" desc="Periksa sambungan Anda." action={<Button variant="secondary" icon={RotateCcw} onClick={muat}>Coba lagi</Button>} />;
-  if (!items) return <SkeletonDaftar baris={4} />;
-
-  return (
-    <div className="space-y-3">
-      <ButtonLink href="/notifikasi" variant="secondary" size="sm" icon={List} onClick={onPilih}>
-        Semua notifikasi & preferensi
-      </ButtonLink>
-      <DaftarNotifikasi items={items} onPilih={onPilih} onUbah={muat} />
-    </div>
-  );
-}
 
 function kelompok(iso: string): string {
   const s = selisihHari(iso, new Date());

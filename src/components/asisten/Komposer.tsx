@@ -151,7 +151,7 @@ export function Komposer({
             disabled={kosong || luring}
             title="Tanya (Enter)"
             aria-label="Tanya Bheesa"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-kontrol bg-primary-solid text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="grad-primer inline-flex size-11 shrink-0 items-center justify-center rounded-kontrol text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Send className="size-[18px]" aria-hidden />
           </button>

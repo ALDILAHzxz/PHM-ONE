@@ -2,7 +2,7 @@ import type { Config } from 'tailwindcss';
 import plugin from 'tailwindcss/plugin';
 
 /**
- * Semua warna adalah CSS variable dari globals.css (design.md §2). Dilarang
+ * Semua warna adalah CSS variable dari globals.css (palet PHM-ONE). Dilarang
  * menulis hex di className. Bagian bertanda "legacy" hanya dipakai modul lama
  * PHM One; nilainya didefinisikan di src/legacy/legacy.css (kelas .legacy).
  */
@@ -37,11 +37,20 @@ const config: Config = {
         overlay: 'var(--overlay)',
         sidebar: {
           DEFAULT: 'var(--sidebar)',
+          2: 'var(--sidebar-2)',
           accent: 'var(--sidebar-accent)',
           foreground: 'var(--sidebar-foreground)',
           muted: 'var(--sidebar-muted)',
         },
         demo: { DEFAULT: 'var(--demo)', foreground: 'var(--demo-foreground)' },
+        header: {
+          DEFAULT: 'var(--header)',
+          2: 'var(--header-2)',
+          hover: 'var(--header-hover)',
+          chip: 'var(--header-chip)',
+          foreground: 'var(--header-foreground)',
+          border: 'var(--header-border)',
+        },
         status: {
           open: status('open'),
           progress: status('progress'),
@@ -66,6 +75,8 @@ const config: Config = {
           hover: 'var(--brand-hover)',
           strong: 'var(--brand-strong)',
           soft: 'var(--brand-soft)',
+          coral: 'var(--brand-coral)',
+          peach: 'var(--brand-peach)',
           // legacy
           pekat: 'var(--brand-pekat)',
           muda: 'var(--brand-muda)',
@@ -93,10 +104,10 @@ const config: Config = {
       },
       borderRadius: {
         DEFAULT: '0.5rem',
-        kontrol: '8px',
-        kartu: '12px',
-        modal: '16px',
-        sheet: '20px',
+        kontrol: '10px',
+        kartu: '18px',
+        modal: '20px',
+        sheet: '24px',
         pil: '999px',
       },
       boxShadow: {
@@ -109,6 +120,8 @@ const config: Config = {
         pita: 'var(--h-pita)',
         navbar: 'var(--h-navbar)',
         sidebar: 'var(--w-sidebar)',
+        'sidebar-ciut': 'var(--w-sidebar-ciut)',
+        header: 'var(--h-header)',
         bottomnav: 'var(--h-bottomnav)',
       },
       fontFamily: {

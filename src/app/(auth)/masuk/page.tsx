@@ -28,17 +28,21 @@ export default async function Masuk({ searchParams }: { searchParams: Promise<SP
     : [];
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      {demo && (
-        <div role="note" className="bg-demo px-4 py-1.5 text-center text-meta font-semibold text-demo-foreground">
-          MODE DEMO <span className="font-normal">· seluruh data fiktif</span>
-        </div>
-      )}
-      <main className="mx-auto flex w-full max-w-[26.25rem] flex-1 flex-col justify-center px-4 py-8">
-        <div className="kartu p-6">
+    /*
+     * REV-C: latar tidak lagi polos. Dua lapis di belakang kartu:
+     * 1. gradasi navy -> indigo dengan sentuhan coral di pojok kanan atas;
+     * 2. pola logo PHM berulang dalam grid diagonal (-20deg), opasitas 8%.
+     * Keduanya dekoratif murni, jadi aria-hidden dan tidak bisa difokus.
+     */
+    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-sidebar">
+      <div aria-hidden className="pointer-events-none absolute inset-0 latar-masuk" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 cap-logo" />
+
+      <main className="relative mx-auto flex w-full max-w-[26.25rem] flex-1 flex-col justify-center px-4 py-8">
+        <div className="kartu p-6 shadow-modal">
           <div className="mb-6 text-center">
-            <Logo className="mx-auto size-12 desktop:size-16" />
-            <h1 className="mt-3 text-h1-hp font-bold">DPR-MPR</h1>
+            <Logo className="mx-auto size-14 desktop:size-16" priority />
+            <h1 className="mt-3 text-h1-hp font-bold">PHM-ONE</h1>
             <p className="text-body text-muted-foreground">PT Putra Hatim Mandiri</p>
           </div>
           <FormMasuk next={next} alasan={sp1(sp, 'alasan')} akun={akun} sandiDemo={demo ? SANDI_DEMO : ''} />

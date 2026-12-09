@@ -27,7 +27,7 @@ export const ROLE_DEFAULT_ROUTES: Record<RoleType, string> = {
   sysadmin: '/sistem/pengguna',
 };
 
-/** `sesi` diisi dari sesi server DPR-MPR oleh src/app/(legacy)/layout.tsx. */
+/** `sesi` diisi dari sesi server PHM-ONE oleh src/app/(legacy)/layout.tsx. */
 export const AuthProvider: React.FC<{ children: React.ReactNode; sesi?: User }> = ({ children, sesi }) => {
   const [user, setUser] = useState<User | null>(sesi ?? null);
   const [activeRole, setActiveRole] = useState<RoleType | null>(sesi?.roles[0] ?? null);
@@ -57,7 +57,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; sesi?: User }> 
   const login = async (nik: string, password: string): Promise<{ success: boolean; message?: string }> => {
     void nik;
     void password;
-    return { success: false, message: 'Masuk lewat halaman /masuk DPR-MPR.' };
+    return { success: false, message: 'Masuk lewat halaman /masuk PHM-ONE.' };
   };
 
   const logout = () => {

@@ -31,6 +31,12 @@ interface Props {
   periode?: boolean;
   urut?: readonly OpsiCombo[];
   anak?: ReactNode;
+  /**
+   * REV-D2 & REV-E1: kontrol yang harus SEJAJAR dengan tombol Filter, bukan
+   * di baris baru di bawahnya (pemilih bulan di MPR, toggle Mingguan/Bulanan
+   * di Analysis). Ditempatkan rata kanan pada baris yang sama.
+   */
+  aksiKanan?: ReactNode;
 }
 
 const KUNCI_PERIODE = ['periode', 'dari', 'sampai'];
@@ -44,7 +50,7 @@ function labelPeriode(p: string, dari: string, sampai: string): string | null {
 }
 
 /** Bilah cari & filter (design.md §4.2). Semua nilai hidup di URL. */
-export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci = [], total, satuan = 'hasil', periode, urut, anak }: Props) {
+export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci = [], total, satuan = 'hasil', periode, urut, anak, aksiKanan }: Props) {
   const { params, ubah, memuat } = useQuery();
   const [buka, setBuka] = useState(false);
   const popRef = useRef<HTMLDivElement>(null);
@@ -99,15 +105,15 @@ export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci
 
   return (
     <section aria-label="Cari dan filter" className="tanpa-cetak kartu mb-4 space-y-3 p-3 desktop:p-4" data-tour="cari-filter">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {!tanpaCari && <KolomCari id={idCari} nilai={nilai('q')} placeholder={placeholder ?? 'Cari…'} onCari={(q) => ubah({ q: q || null })} />}
         {filters.length > 0 && (
-          <div ref={popRef} className={cn('relative', tanpaCari && 'flex-1 desktop:flex-none')}>
+          <div ref={popRef} className={cn('relative', tanpaCari && !aksiKanan && 'flex-1 desktop:flex-none')}>
             <Button
               variant="outline-primary"
               icon={ListFilter}
               className="min-h-12 px-3 sm:px-4"
-              full={tanpaCari}
+              full={tanpaCari && !aksiKanan}
               aria-expanded={buka}
               aria-controls={idPanel}
               onClick={() => setBuka((b) => !b)}
@@ -136,6 +142,7 @@ export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci
             </div>
           </div>
         )}
+        {aksiKanan && <div className="ms-auto flex flex-wrap items-center gap-2">{aksiKanan}</div>}
       </div>
 
       <SheetFilter open={buka} onClose={() => setBuka(false)} total={ringkasTotal} reset={reset} memuat={memuat}>

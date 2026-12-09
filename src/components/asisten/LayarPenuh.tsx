@@ -142,6 +142,7 @@ export function BheesaLayarPenuh({
                 galat={b.galat}
                 luring={b.luring}
                 onChip={b.kirim}
+                onUlangi={b.ulangi}
               />
             </div>
           </div>

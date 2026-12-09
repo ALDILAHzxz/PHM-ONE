@@ -15,7 +15,6 @@
  * area aman, supaya ia tidak pernah menutupi menu bawah di ponsel.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Clock, Maximize2, X } from 'lucide-react';
 import { AvatarBheesa } from './AvatarBheesa';
@@ -27,6 +26,7 @@ import { Komposer } from './Komposer';
 import { Percakapan } from './Percakapan';
 import { Riwayat } from './Riwayat';
 import { useBheesa } from './konteks';
+import { bukaBheesaPenuh } from './ModePenuh';
 
 const DESKTOP = '(min-width: 1024px)';
 
@@ -168,6 +168,7 @@ export function Bheesa({ user, demo }: { user: SessionUser; demo: boolean }) {
                   galat={b.galat}
                   luring={b.luring}
                   onChip={b.kirim}
+                  onUlangi={b.ulangi}
                   ringkas
                 />
               </div>
@@ -222,14 +223,18 @@ function Kepala({
       >
         <Clock className="size-5" aria-hidden />
       </button>
-      <Link
-        href="/bheesa"
-        aria-label="Buka Bheesa layar penuh"
-        title="Buka layar penuh"
+      <button
+        type="button"
+        onClick={() => {
+          onTutup();
+          bukaBheesaPenuh();
+        }}
+        aria-label="Perbesar Bheesa ke layar penuh"
+        title="Perbesar"
         className="inline-flex size-11 items-center justify-center rounded-kontrol hover:bg-sidebar-accent"
       >
         <Maximize2 className="size-5" aria-hidden />
-      </Link>
+      </button>
       <button
         type="button"
         onClick={onTutup}

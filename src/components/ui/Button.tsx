@@ -7,10 +7,10 @@ export type VarianTombol = 'primary' | 'secondary' | 'outline-primary' | 'danger
 export type UkuranTombol = 'sm' | 'md' | 'lg';
 
 const VARIAN: Record<VarianTombol, string> = {
-  primary: 'bg-primary-solid text-primary-foreground hover:bg-primary-hover active:bg-primary-active',
+  primary: 'grad-primer text-primary-foreground hover:brightness-110 active:brightness-95',
   secondary: 'border border-border bg-card text-foreground hover:bg-muted active:bg-border',
   'outline-primary': 'border-[1.5px] border-primary bg-card text-primary hover:bg-accent active:bg-accent',
-  danger: 'bg-brand text-primary-foreground hover:bg-brand-hover active:bg-brand-hover',
+  danger: 'grad-bahaya text-primary-foreground hover:brightness-110 active:brightness-95',
   ghost: 'text-primary hover:bg-accent active:bg-accent',
 };
 

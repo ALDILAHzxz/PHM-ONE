@@ -10,7 +10,7 @@ export interface Langkah {
 }
 
 const UMUM: Langkah[] = [
-  { judul: 'Selamat datang di DPR-MPR', isi: 'DPR adalah laporan masalah harian, MPR adalah rangkuman bulanannya. Tur ini memandu Anda sebentar.', path: '/dashboard' },
+  { judul: 'Selamat datang di PHM-ONE', isi: 'DPR adalah laporan masalah harian, MPR adalah rangkuman bulanannya. Tur ini memandu Anda sebentar.', path: '/dashboard' },
   { judul: 'Menu utama', isi: 'Semua halaman Anda ada di sini, sesuai peran Anda. Menu lain ada di tombol Menu bila memakai HP.', target: 'menu', path: '/dashboard' },
   { judul: 'Cari dan filter', isi: 'Ketik nomor, deskripsi, atau nama PIC, lalu saring dengan tombol Filter. Pilihan Anda tetap tersimpan saat kembali dari detail.', target: 'cari-filter', path: '/dashboard' },
   { judul: 'Notifikasi', isi: 'Anda hanya menerima kabar yang terkait dengan Anda. Setiap notifikasi menyebut alasan Anda menerimanya.', target: 'notifikasi', path: '/dashboard' },

@@ -1,48 +1,50 @@
 /* Gaya modul lama PHM One. Dimuat hanya oleh src/app/(legacy)/layout.tsx dan
    dibatasi kelas .legacy agar token lamanya tidak bertabrakan dengan token
-   DPR-MPR di globals.css. */
+   PHM-ONE di globals.css. */
 
 .legacy {
+  /* Nilainya mengikuti palet PHM-ONE di globals.css supaya modul lama tidak
+     lagi memakai warna teal yang berbeda sendiri; strukturnya tidak berubah. */
   /* --- permukaan --- */
-  --latar: #f5f5f7;
+  --latar: #f4f6fb;
   --kartu: #ffffff;
-  --kartu-dalam: #f8fafc;
-  --navy: #072a38;
+  --kartu-dalam: #f8faff;
+  --navy: #141b4d;
 
   /* --- teks --- */
-  --teks: #1f2937;
-  --redup: #6b7280;
+  --teks: #141b4d;
+  --redup: #5a6180;
 
   /* --- garis --- */
-  --garis: #e5e7eb;
-  --garis-kuat: #cbd5e1;
+  --garis: #e3e7f1;
+  --garis-kuat: #b9c1da;
 
   /* --- merek (satu-satunya warna non-status) --- */
-  /* #0d6076 dipilih menggantikan #0e7490: teks putih di atasnya 5,5:1 (AA). */
-  --brand: #0d6076;
-  --brand-pekat: #0a4c5e;
-  --brand-muda: #cffafe;
-  --brand-redup: rgba(13, 96, 118, 0.12);
+  /* Teks putih di atas #2f44b0: 8,2:1 (AA). */
+  --brand: #2f44b0;
+  --brand-pekat: #22307a;
+  --brand-muda: #e7ecfc;
+  --brand-redup: rgba(62, 99, 221, 0.12);
   --brand-teks: #ffffff;
-  --brand-aksen: #0d6076;
+  --brand-aksen: #2c3c96;
 
   /* --- status (hanya untuk keadaan, tidak pernah dekoratif) --- */
-  --aman: #15803d;
-  --aman-latar: #dcfce7;
-  --aman-teks: #14532d;
-  --waspada: #b45309;
-  --waspada-latar: #fef3c7;
-  --waspada-teks: #78350f;
-  --kritis: #b91c1c;
-  --kritis-latar: #fee2e2;
+  --aman: #1a6b3d;
+  --aman-latar: #e6f5ec;
+  --aman-teks: #14512e;
+  --waspada: #8c5207;
+  --waspada-latar: #fbf1e0;
+  --waspada-teks: #6b3f05;
+  --kritis: #b32b2b;
+  --kritis-latar: #fdeceb;
   --kritis-teks: #7f1d1d;
-  --netral: #6b7280;
-  --netral-latar: #f1f5f9;
-  --netral-teks: #334155;
+  --netral: #5a6180;
+  --netral-latar: #eef0f7;
+  --netral-teks: #3c4260;
 
   /* --- bentuk --- */
-  --r-kontrol: 8px;
-  --r-kartu: 12px;
+  --r-kontrol: 10px;
+  --r-kartu: 16px;
   --r-pil: 999px;
 
   /* --- bayangan (tipis; kedalaman dari border, bukan shadow tebal) --- */
@@ -51,7 +53,7 @@
   --sh-modal: 0 20px 60px rgba(0, 0, 0, 0.35);
 
   /* --- pita mode demo: sengaja tidak ikut berganti tema --- */
-  --pita-latar: #b45309;
+  --pita-latar: #8c5207;
   --pita-teks: #ffffff;
 
   /* --- tinggi shell: SATU angka, dipakai navbar + sidebar + drawer --- */
@@ -62,36 +64,36 @@
 }
 
 .dark .legacy {
-  --latar: #071620;
-  --kartu: #0c1c26;
-  --kartu-dalam: #091a23;
-  --navy: #04101a;
+  --latar: #0e1336;
+  --kartu: #182055;
+  --kartu-dalam: #141b45;
+  --navy: #080c28;
 
-  --teks: #e6f1f5;
-  --redup: #9db4c0;
+  --teks: #e7ebfb;
+  --redup: #a8b1da;
 
   --garis: rgba(255, 255, 255, 0.14);
   --garis-kuat: rgba(255, 255, 255, 0.24);
 
-  --brand: #38bdf8;
-  --brand-pekat: #7dd3fc;
-  --brand-muda: rgba(56, 189, 248, 0.18);
-  --brand-redup: rgba(56, 189, 248, 0.14);
-  --brand-teks: #04212b;
-  --brand-aksen: #7dd3fc;
+  --brand: #93a5f7;
+  --brand-pekat: #b3bffa;
+  --brand-muda: rgba(62, 99, 221, 0.22);
+  --brand-redup: rgba(62, 99, 221, 0.16);
+  --brand-teks: #0e1336;
+  --brand-aksen: #b3bffa;
 
-  --aman: #4ade80;
-  --aman-latar: rgba(21, 128, 61, 0.22);
-  --aman-teks: #bbf7d0;
-  --waspada: #fbbf24;
-  --waspada-latar: rgba(180, 83, 9, 0.26);
-  --waspada-teks: #fde68a;
-  --kritis: #f87171;
-  --kritis-latar: rgba(185, 28, 28, 0.26);
-  --kritis-teks: #fecaca;
-  --netral: #94a3b8;
+  --aman: #5ccb8a;
+  --aman-latar: rgba(43, 160, 92, 0.22);
+  --aman-teks: #bdf0d1;
+  --waspada: #efa94a;
+  --waspada-latar: rgba(222, 139, 44, 0.26);
+  --waspada-teks: #fbe0b3;
+  --kritis: #ff8a84;
+  --kritis-latar: rgba(217, 58, 58, 0.26);
+  --kritis-teks: #ffd3d1;
+  --netral: #b2b9d2;
   --netral-latar: rgba(255, 255, 255, 0.08);
-  --netral-teks: #cbd5e1;
+  --netral-teks: #d7dbe9;
 
   --sh-kartu: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.2);
   --sh-pop: 0 8px 24px rgba(0, 0, 0, 0.45);

@@ -17,7 +17,7 @@ export default async function Bheesa() {
     <>
       <PageHeader
         title="Bheesa"
-        desc="Asisten data DPR-MPR. Hanya membaca dan merangkum: tidak mengubah DPR, tidak memetakan laporan Jarwo, tidak mengubah PO, dan tidak mengirim apa pun."
+        desc="Asisten data PHM-ONE. Hanya membaca dan merangkum: tidak mengubah DPR, tidak memetakan laporan Jarwo, tidak mengubah PO, dan tidak mengirim apa pun."
       />
       <HalamanBheesa user={user} demo={isDemoMode()} />
     </>

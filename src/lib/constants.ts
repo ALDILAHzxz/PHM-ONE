@@ -118,4 +118,3 @@ export const MAX_VIDEO_SEC = 60;
 export const CHUNK_BYTES = 5 * 1024 * 1024;
 export const VIDEO_MIME = ['video/mp4', 'video/quicktime', 'video/webm'];
 
-export const APP_VERSION = '0.9.0';

@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { AKUN, masuk } from './bantu';
 
 const belum = (page: Page) => page.locator('#konten').getByText('(belum dibaca)');
-const badge = (page: Page) => page.getByRole('navigation', { name: 'Menu utama' }).locator('..').getByRole('button', { name: /^Notifikasi/ });
+// Lonceng notifikasi kini di header kanan, bukan lagi item sidebar.
+const lonceng = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Notifikasi/ });
 
 test('FIX-09 (NTF-05): klik ganda "Tandai semua dibaca" = 1 permintaan, tanpa sisa label', async ({ page }) => {
   await masuk(page, AKUN.KADEPT);
@@ -16,7 +17,7 @@ test('FIX-09 (NTF-05): klik ganda "Tandai semua dibaca" = 1 permintaan, tanpa si
   await expect(belum(page)).toHaveCount(0);
   await expect(page.locator('#konten').getByRole('button', { name: 'Tandai dibaca' })).toHaveCount(0);
   expect(permintaan).toBe(1);
-  await expect(badge(page)).toHaveText('Notifikasi');
+  await expect(lonceng(page)).toHaveAttribute('aria-label', 'Notifikasi');
   await page.reload();
   await expect(belum(page)).toHaveCount(0);
 });

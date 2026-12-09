@@ -158,7 +158,7 @@ function CatatHasilForm() {
                 type="checkbox"
                 checked={hasIssue}
                 onChange={(e) => setHasIssue(e.target.checked)}
-                className="w-4 h-4 rounded text-brand-aksen border-garis-kuat focus:ring-[#0077C8]"
+                className="w-4 h-4 rounded text-brand-aksen border-garis-kuat focus:ring-primary"
               />
               <span>Terdapat kendala mesin / cacat material selama proses</span>
             </label>

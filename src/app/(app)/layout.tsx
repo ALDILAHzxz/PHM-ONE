@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Bheesa } from '@/components/asisten/Bheesa';
+import { ModePenuhBheesa } from '@/components/asisten/ModePenuh';
 import { BheesaProvider } from '@/components/asisten/konteks';
 import { Shell } from '@/components/layout/Shell';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -25,7 +26,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Shell
           user={user}
           departemen={namaDepartemen(user.departmentId)}
-          demo={isDemoMode()}
           peringatanPenyimpanan={user.role === 'ADMIN' && penyimpananBersamaHilang()}
           ingat={klaim?.ingat ?? false}
           ringkasan={{ notifikasi: jumlahBelumDibaca(user), validasi: jumlahAntrean(user) }}
@@ -34,6 +34,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </Shell>
         {/* Satu kali untuk seluruh grup: panel tetap terbuka saat pindah halaman. */}
         <Bheesa user={user} demo={isDemoMode()} />
+        {/* REV-F2: splash + layar penuh, dipicu menu sidebar atau tombol Perbesar. */}
+        <ModePenuhBheesa user={user} demo={isDemoMode()} />
       </BheesaProvider>
       <Tour role={user.role} userId={user.id} mulaiOtomatis={user.onboardingCompletedAt === null && !wajibGantiSandi(user)} />
     </ToastProvider>

@@ -1,0 +1,7 @@
+[
+  { "nama": "masuk", "nik": null, "url": "/masuk", "penuh": true },
+  { "nama": "dashboard", "nik": "PHM-KDP-001", "url": "/dashboard", "penuh": true },
+  { "nama": "dashboard-gelap", "nik": "PHM-KDP-001", "url": "/dashboard", "tema": "gelap", "penuh": true },
+  { "nama": "notifikasi", "nik": "PHM-KDP-001", "url": "/notifikasi" },
+  { "nama": "bheesa", "nik": "PHM-ADM-001", "url": "/dashboard", "klik": ["nav button:has-text('Bheesa')"] }
+]

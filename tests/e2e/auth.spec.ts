@@ -53,8 +53,12 @@ for (const [role, nik, menu, dept] of [
   test(`menu ${role} sesuai PRD §6.2`, async ({ page }) => {
     await masuk(page, nik);
     const nav = page.getByRole('navigation', { name: 'Menu utama' });
-    const teks = (await nav.locator('> ul > li > a').allInnerTexts()).map((t) => t.replace(/\s*\d+\+?\s*$/, '').trim());
+    // Item Bheesa berupa <button> (membuka layar penuh, bukan pindah rute),
+    // sisanya <a>; keduanya dihitung agar urutan menu tetap teruji utuh.
+    const teks = (await nav.locator('> ul > li > :is(a, button)').allInnerTexts()).map((t) => t.replace(/\s*\d+\+?\s*$/, '').trim());
     expect(teks).toEqual([...menu]);
+    // Identitas pengguna ada di drawer profil (ikon avatar di header kanan).
+    await page.getByRole('button', { name: /^Profil / }).first().click();
     await expect(page.getByTestId('kartu-user').first()).toContainText(dept);
   });
 }
@@ -80,8 +84,10 @@ test('modul lama 404 saat feature flag mati', async ({ page }) => {
 
 test('keluar lewat dialog menghapus sesi', async ({ page }) => {
   await masuk(page, AKUN.LEADER);
+  // Keluar ada di drawer profil (ikon avatar di header kanan).
+  await page.getByRole('button', { name: /^Profil / }).first().click();
   await page.getByRole('button', { name: 'Keluar' }).first().click();
-  const d = page.getByRole('dialog', { name: 'Keluar dari DPR-MPR?' });
+  const d = page.getByRole('dialog', { name: 'Keluar dari PHM-ONE?' });
   await expect(d).toBeVisible();
   await d.getByRole('button', { name: 'Keluar' }).click();
   await expect(page).toHaveURL(/\/masuk/);

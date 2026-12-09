@@ -10,19 +10,16 @@
  * terakhir. Dengan begitu tidak mungkin ada angka di panel yang berbeda dari
  * angka di jawaban.
  */
-import { useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { Clock, Info, PanelLeftClose, PanelRightClose } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { fmtJam, fmtTanggal } from '@/lib/format';
 import { domainTersedia } from '@/lib/asisten/kebijakan';
-import type { Blok } from '@/lib/asisten/jawaban';
 import type { SessionUser } from '@/lib/types';
-import { Badge } from '../ui/Badge';
 import { Dialog } from '../ui/Dialog';
 import { Komposer } from './Komposer';
 import { Percakapan } from './Percakapan';
 import { Riwayat } from './Riwayat';
+import { PanelKonteks } from './PanelKonteks';
 import { useBheesa } from './konteks';
 
 export function HalamanBheesa({ user, demo }: { user: SessionUser; demo: boolean }) {
@@ -30,6 +27,13 @@ export function HalamanBheesa({ user, demo }: { user: SessionUser; demo: boolean
   const [kiri, setKiri] = useState(true);
   const [kanan, setKanan] = useState(true);
   const [sheet, setSheet] = useState<'riwayat' | 'konteks' | null>(null);
+  const gulir = useRef<HTMLDivElement>(null);
+
+  // Jawaban terbaru selalu terlihat tanpa pengguna menggulir sendiri.
+  useEffect(() => {
+    const el = gulir.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [b.utas, b.sibuk]);
 
   const terakhir = [...b.utas].reverse().find((p) => p.jawaban)?.jawaban ?? null;
 
@@ -48,7 +52,7 @@ export function HalamanBheesa({ user, demo }: { user: SessionUser; demo: boolean
       onHapus={b.hapusRiwayat}
     />
   );
-  const panelKonteks = <Konteks blok={terakhir?.blok ?? []} demo={demo} />;
+  const panelKonteks = <PanelKonteks blok={terakhir?.blok ?? []} demo={demo} />;
 
   return (
     <div className="flex min-h-0 gap-4">
@@ -97,9 +101,15 @@ export function HalamanBheesa({ user, demo }: { user: SessionUser; demo: boolean
           </button>
         </div>
 
-        <div className="min-w-0 flex-1 max-w-[52rem]">
-          <Percakapan user={user} utas={b.utas} sibuk={b.sibuk} galat={b.galat} luring={b.luring} onChip={b.kirim} />
-          <div className="sticky bottom-[calc(var(--h-bottomnav)+1rem+env(safe-area-inset-bottom))] mt-4 bg-background pb-2 desktop:bottom-4">
+        <div className="flex min-h-0 w-full max-w-[52rem] flex-1 flex-col rounded-kartu border border-border bg-card">
+          <div
+            ref={gulir}
+            className="min-h-0 flex-1 overflow-y-auto p-3 desktop:p-4"
+            style={{ maxHeight: 'calc(100dvh - 19rem)' }}
+          >
+            <Percakapan user={user} utas={b.utas} sibuk={b.sibuk} galat={b.galat} luring={b.luring} onChip={b.kirim} onUlangi={b.ulangi} />
+          </div>
+          <div className="shrink-0 border-t border-border p-3 desktop:p-4">
             <Komposer onKirim={b.kirim} onBatal={b.batal} sibuk={b.sibuk} luring={b.luring} tersedia={domainTersedia(user)} />
           </div>
         </div>
@@ -120,112 +130,3 @@ export function HalamanBheesa({ user, demo }: { user: SessionUser; demo: boolean
     </div>
   );
 }
-
-/** Ringkasan sumber, periode dan record dari jawaban terakhir. */
-function Konteks({ blok, demo }: { blok: Blok[]; demo: boolean }) {
-  const sumber = blok.find((b) => b.type === 'sumber');
-  const filter = blok.find((b) => b.type === 'filter');
-  const kpi = blok.find((b) => b.type === 'kpi');
-  const item = blok.find((b) => b.type === 'item');
-
-  if (!sumber)
-    return (
-      <div className="kartu">
-        <p className="text-formlabel font-semibold">Konteks jawaban</p>
-        <p className="mt-1 text-meta text-muted-foreground">
-          Belum ada jawaban. Setelah Anda bertanya, di sini akan tampil periode, lingkup, sumber, waktu pengambilan data, dan
-          record yang ditautkan.
-        </p>
-        {demo && (
-          <p className="mt-2">
-            <Badge nada="progress">DEMO</Badge>
-          </p>
-        )}
-      </div>
-    );
-
-  return (
-    <div className="space-y-3">
-      <div className="kartu">
-        <p className="text-formlabel font-semibold">Sumber angka</p>
-        <dl className="mt-1.5 space-y-1 text-th">
-          <Baris k="Sumber" v={sumber.sumber} />
-          <Baris k="Periode" v={`${fmtTanggal(sumber.periode.from)} – ${fmtTanggal(sumber.periode.to)} (${sumber.periode.label})`} />
-          <Baris k="Lingkup" v={sumber.lingkup} />
-          <Baris k="Diambil" v={`${fmtTanggal(sumber.diambil)}, ${fmtJam(sumber.diambil)} WIB`} />
-          <Baris k="Mode data" v={sumber.demo ? 'DEMO — seluruh data fiktif' : 'Produksi'} />
-        </dl>
-      </div>
-
-      {filter && filter.chips.length > 0 && (
-        <div className="kartu">
-          <p className="text-formlabel font-semibold">Filter aktif</p>
-          <ul className="mt-1.5 space-y-1 text-th">
-            {filter.chips.map((c) => (
-              <li key={`${c.label}-${c.nilai}`}>
-                <span className="font-semibold text-muted-foreground">{c.label}:</span> {c.nilai}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {kpi && (
-        <div className="kartu">
-          <p className="text-formlabel font-semibold">Angka kunci</p>
-          <ul className="mt-1.5 space-y-1 text-th">
-            {kpi.kartu.map((k) => (
-              <li key={k.label} className="flex items-baseline justify-between gap-2">
-                <span className="text-muted-foreground">{k.label}</span>
-                <span className="angka-rata font-semibold">{k.nilai}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {item && (
-        <div className="kartu">
-          <p className="text-formlabel font-semibold">Item teratas</p>
-          <ul className="mt-1.5 space-y-1 text-th">
-            {item.grup
-              .flatMap((g) => g.items)
-              .slice(0, 6)
-              .map((it) => (
-                <li key={it.id}>
-                  {it.href ? (
-                    <Link href={it.href} className="font-semibold text-primary underline underline-offset-2">
-                      {it.id}
-                    </Link>
-                  ) : (
-                    <span className="font-semibold">{it.id}</span>
-                  )}{' '}
-                  <span className="text-muted-foreground">{it.judul}</span>
-                </li>
-              ))}
-          </ul>
-        </div>
-      )}
-
-      {sumber.metrik.length > 0 && (
-        <div className="kartu">
-          <p className="text-formlabel font-semibold">Definisi metrik</p>
-          {sumber.metrik.map((m) => (
-            <p key={m.nama} className="mt-1.5 text-th">
-              <span className="font-semibold">{m.nama}</span> <span className="text-muted-foreground">(versi {m.versi})</span>
-              <br />
-              <span className="text-muted-foreground">{m.rumus}</span>
-            </p>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const Baris = ({ k, v }: { k: string; v: string }) => (
-  <div className="flex gap-2">
-    <dt className="w-20 shrink-0 text-muted-foreground">{k}</dt>
-    <dd className="min-w-0 flex-1 break-words">{v}</dd>
-  </div>
-);

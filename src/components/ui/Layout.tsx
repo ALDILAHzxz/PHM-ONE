@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ChevronRight, CircleHelp, Inbox, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { Reveal } from './Reveal';
 
 export function PageHeader({ title, desc, actions, children }: { title: ReactNode; desc?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
@@ -26,8 +27,9 @@ export function Card({ title, desc, actions, children, className, as: As = 'sect
   as?: 'section' | 'div' | 'article';
   id?: string;
 }) {
+  // REV-G1: setiap kartu memudar naik saat pertama kali terlihat.
   return (
-    <As className={cn('kartu min-w-0', className)} id={id}>
+    <Reveal as={As} className={cn('kartu min-w-0', className)} id={id}>
       {(title || actions) && (
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -38,7 +40,7 @@ export function Card({ title, desc, actions, children, className, as: As = 'sect
         </div>
       )}
       {children}
-    </As>
+    </Reveal>
   );
 }
 

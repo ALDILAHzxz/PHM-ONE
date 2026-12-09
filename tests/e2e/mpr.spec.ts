@@ -72,7 +72,7 @@ for (const [role, nik, judul] of [
       }
       const tur = page.getByTestId('tur');
       await expect(tur).toBeVisible();
-      const semua = ['Selamat datang di DPR-MPR', 'Menu utama', 'Cari dan filter', 'Notifikasi', 'Tanya Bheesa', ...judul];
+      const semua = ['Selamat datang di PHM-ONE', 'Menu utama', 'Cari dan filter', 'Notifikasi', 'Tanya Bheesa', ...judul];
       for (const [i, j] of semua.entries()) {
         await expect(tur.getByRole('heading')).toHaveText(j);
         await expect(tur.getByText(`${i + 1} / ${semua.length}`)).toBeVisible();
