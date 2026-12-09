@@ -143,9 +143,11 @@ Diperbaiki pada sumbernya, bukan dengan menekan peringatannya:
   hitung-naik tetap terlihat penuh, dan pengguna "kurangi gerak" tidak pernah
   melihat angka 0 berkelip.
 
-Dijaga tiga uji yang sebelumnya gagal: `hidrasi.spec.ts` (nol galat konsol),
-`kerangka.spec.ts` (tema bertahan setelah muat ulang), dan `pelengkap.spec.ts`
-UI-06 (ukuran Besar + gelap bertahan).
+Dijaga lima uji yang sebelumnya gagal: dua di `hidrasi.spec.ts` (nol galat
+konsol, juga saat ekstensi pengisi formulir ikut menyentuh DOM),
+`kerangka.spec.ts` (tema bertahan setelah muat ulang), `pelengkap.spec.ts`
+UI-06 (ukuran Besar + gelap bertahan), dan `bheesa.spec.ts` BHS-03 (wajah
+Bheesa di mode Besar/gelap).
 
 ### 13. NOTIF-02 menguji panel notifikasi yang sudah tidak ada
 
