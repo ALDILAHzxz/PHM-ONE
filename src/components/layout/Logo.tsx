@@ -1,16 +1,46 @@
+import Image from 'next/image';
 import { cn } from '@/lib/cn';
 
-/** Tanda logo sederhana untuk prototipe (bukan berkas logo resmi). */
-export function Logo({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 40 40" className={cn('shrink-0', className)} role="img" aria-label="Logo PHM">
-      <rect width="40" height="40" rx="8" className="fill-brand" />
-      <path
-        fillRule="evenodd"
-        d="M7 29V11h7a5.5 5.5 0 0 1 0 11h-3v7zm4-10.5h2.6a2 2 0 0 0 0-4H11z"
-        className="fill-primary-foreground"
+/**
+ * Logo resmi PHM, berkas `public/brand/logo-phm.png`.
+ *
+ * Berkas itu TURUNAN dari `public/brand/logo-phm-asli.png` lewat
+ * `npm run brand:logo` — tidak pernah digambar ulang sebagai SVG, supaya
+ * bentuk dan warnanya tidak bisa melenceng dari logo aslinya.
+ *
+ * `object-contain` dengan kotak berukuran tetap: logo tidak gepeng dan tidak
+ * terpotong berapa pun rasio berkasnya.
+ *
+ * `tile`: logo diletakkan di atas kotak putih membulat. Wajib di atas latar
+ * gelap (sidebar navy) — tanpa itu huruf "HM" birunya nyaris tidak terlihat.
+ */
+export function Logo({
+  className,
+  priority,
+  tile,
+}: {
+  className?: string;
+  priority?: boolean;
+  tile?: boolean;
+}) {
+  const gambar = (
+    <span className={cn('relative block shrink-0', tile ? 'size-[76%]' : className)}>
+      <Image
+        src="/brand/logo-phm.png"
+        alt="Logo PT Putra Hatim Mandiri"
+        fill
+        sizes="128px"
+        priority={priority}
+        className="object-contain"
       />
-      <path d="M21 11h4v7h4v-7h4v18h-4v-7.5h-4V29h-4z" className="fill-primary-foreground" />
-    </svg>
+    </span>
+  );
+
+  if (!tile) return gambar;
+
+  return (
+    <span className={cn('inline-flex shrink-0 items-center justify-center rounded-[12px] bg-white shadow-kartu', className)}>
+      {gambar}
+    </span>
   );
 }

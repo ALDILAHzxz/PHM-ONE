@@ -186,12 +186,12 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
               title="Tampilkan menu"
               className="inline-flex size-12 items-center justify-center rounded-kontrol transition-colors hover:bg-sidebar-accent focus-visible:outline-sidebar-foreground"
             >
-              <Logo className="size-9" priority />
+              <Logo className="size-10" priority tile />
             </button>
           ) : (
             <>
               <Link href="/dashboard" className="flex min-w-0 flex-1 items-center gap-3">
-                <Logo className="size-10" priority />
+                <Logo className="size-10" priority tile />
                 <span className="min-w-0 leading-tight">
                   <span className="block text-h3 font-bold">PHM-ONE</span>
                   <span className="block text-badge text-sidebar-muted">Putra Hatim Mandiri</span>
@@ -246,7 +246,7 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
         className="tanpa-cetak grad-sidebar header-melayang sticky top-0 z-nav flex h-14 items-center justify-between gap-2 bg-sidebar px-3 text-sidebar-foreground desktop:hidden"
       >
         <Link href="/dashboard" className="flex min-h-11 min-w-0 items-center gap-2">
-          <Logo className="size-8" />
+          <Logo className="size-8" tile />
           <span className="text-h3 font-bold">PHM-ONE</span>
         </Link>
         <div className="flex items-center gap-1">
