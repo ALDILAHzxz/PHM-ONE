@@ -52,8 +52,10 @@ const SKRIP_BERSIH_EKSTENSI = `
 (function(){try{
 var A='fdprocessedid';
 function buang(n){if(n&&n.nodeType===1&&n.hasAttribute(A))n.removeAttribute(A);}
+/* Satu sapuan per batch mutasi, bukan satu per rekaman: selama hidrasi
+   rekamannya ratusan, dan querySelectorAll penuh untuk tiap rekaman terasa. */
 function sapu(){var s=document.querySelectorAll('['+A+']');for(var i=0;i<s.length;i++)buang(s[i]);}
-var o=new MutationObserver(function(m){for(var i=0;i<m.length;i++){if(m[i].type==='attributes')buang(m[i].target);else sapu();}});
+var o=new MutationObserver(function(m){var p=false;for(var i=0;i<m.length;i++){if(m[i].type==='attributes')buang(m[i].target);else p=true;}if(p)sapu();});
 o.observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:[A]});
 addEventListener('load',function(){setTimeout(function(){o.disconnect();},2000);});
 }catch(e){}})();`;
