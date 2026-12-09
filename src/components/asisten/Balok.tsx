@@ -247,8 +247,11 @@ function SatuBlok({ blok: b, onChip }: { blok: Blok; onChip: (teks: string) => v
             <span>{b.pertanyaan}</span>
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
-            {b.opsi.map((o) => (
-              <li key={o.kirim}>
+            {/* Kunci memuat indeks: dua chip dengan `kirim` sama sudah dibuang
+                di server, tapi kunci yang unik membuat React tidak pernah lagi
+                diam-diam membuang salah satu chip bila itu terlewat. */}
+            {b.opsi.map((o, i) => (
+              <li key={`${i}-${o.kirim}`}>
                 <Chip onClick={() => onChip(o.kirim)}>{o.label}</Chip>
               </li>
             ))}
@@ -274,8 +277,8 @@ function SatuBlok({ blok: b, onChip }: { blok: Blok; onChip: (teks: string) => v
     case 'lanjutan':
       return (
         <ul className="flex flex-wrap gap-1.5">
-          {b.chips.map((c) => (
-            <li key={c.kirim}>
+          {b.chips.map((c, i) => (
+            <li key={`${i}-${c.kirim}`}>
               <Chip onClick={() => onChip(c.kirim)}>{c.label}</Chip>
             </li>
           ))}

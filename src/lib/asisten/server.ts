@@ -82,6 +82,20 @@ const PETA_STATUS: Record<StatusHasil, StatusJawaban> = {
   error: 'error',
 };
 
+/**
+ * Membuang chip yang `kirim`-nya sudah ada.
+ *
+ * Wajib: `Balok.tsx` memberi kunci React dari `kirim`. Dua chip dengan `kirim`
+ * sama membuat React membuang atau menggandakan salah satunya — chip yang
+ * diklik lalu tidak bereaksi. Itu persis keluhan "rekomendasi pertanyaan
+ * diklik, Bheesa tidak menjawab". Dua chip dengan pertanyaan identik juga
+ * memang tidak ada gunanya, berapa pun label yang ditempelkan di atasnya.
+ */
+function unik<T extends { kirim: string }>(chips: T[]): T[] {
+  const ada = new Set<string>();
+  return chips.filter((c) => (ada.has(c.kirim) ? false : (ada.add(c.kirim), true)));
+}
+
 /** Chip lanjutan per domain; hanya domain yang boleh dilihat pengguna. */
 function lanjutan(u: SessionUser, d: Domain | null): Blok | null {
   const tersedia = domainTersedia(u).filter((x) => x !== d);
@@ -92,9 +106,12 @@ function lanjutan(u: SessionUser, d: Domain | null): Blok | null {
   if ((d === 'dpr' || d === 'analysis') && bolehDomain(u, 'analysis'))
     chips.push({ label: 'Masalah berulang', kirim: 'Masalah apa yang paling sering berulang bulan ini?' });
   if (d === 'mpr') chips.push({ label: 'Peringkat MPR', kirim: 'Peringkat problem tervalidasi terbanyak bulan ini' });
-  for (const x of tersedia.slice(0, 2)) chips.push({ label: LABEL_DOMAIN[x], kirim: CONTOH_DOMAIN[x] });
+  for (const x of tersedia) chips.push({ label: LABEL_DOMAIN[x], kirim: CONTOH_DOMAIN[x] });
   chips.push({ label: 'Ganti periode: bulan lalu', kirim: `${d ? CONTOH_DOMAIN[d] : 'Ringkas problem'} bulan lalu` });
-  return chips.length ? { type: 'lanjutan', chips: chips.slice(0, 4) } : null;
+  // Dedupe dulu, baru dipotong: memotong lebih dulu bisa menyisakan tiga chip
+  // ketika salah satunya ternyata kembaran.
+  const bersih = unik(chips).slice(0, 4);
+  return bersih.length ? { type: 'lanjutan', chips: bersih } : null;
 }
 
 function blokBantuan(u: SessionUser): Blok[] {
@@ -112,7 +129,7 @@ function blokBantuan(u: SessionUser): Blok[] {
     },
     {
       type: 'lanjutan',
-      chips: bisa.slice(0, 4).map((d) => ({ label: LABEL_DOMAIN[d], kirim: CONTOH_DOMAIN[d] })),
+      chips: unik(bisa.map((d) => ({ label: LABEL_DOMAIN[d], kirim: CONTOH_DOMAIN[d] }))).slice(0, 4),
     },
   ];
 }
@@ -157,7 +174,7 @@ function blokBelum(kunci: string, u: SessionUser): Blok[] {
       ...(t?.alternatif ? { alternatif: t.alternatif } : {}),
       tersedia,
     },
-    { type: 'lanjutan', chips: domainTersedia(u).slice(0, 3).map((d) => ({ label: LABEL_DOMAIN[d], kirim: CONTOH_DOMAIN[d] })) },
+    { type: 'lanjutan', chips: unik(domainTersedia(u).map((d) => ({ label: LABEL_DOMAIN[d], kirim: CONTOH_DOMAIN[d] }))).slice(0, 3) },
   ];
 }
 
@@ -195,7 +212,7 @@ export function tanya(u: SessionUser, o: OpsiTanya): Jawaban {
   if (niat.klarifikasi) {
     const k = niat.klarifikasi;
     return jawab('clarify', [
-      { type: 'klarifikasi', pertanyaan: k.pertanyaan, opsi: k.opsi, ...(k.catatan ? { catatan: k.catatan } : {}) },
+      { type: 'klarifikasi', pertanyaan: k.pertanyaan, opsi: unik(k.opsi), ...(k.catatan ? { catatan: k.catatan } : {}) },
     ]);
   }
 
@@ -204,9 +221,11 @@ export function tanya(u: SessionUser, o: OpsiTanya): Jawaban {
       {
         type: 'klarifikasi',
         pertanyaan: 'Saya belum menangkap modul yang Anda maksud. Pilih salah satu:',
-        opsi: urutDomain(domainHalaman)
-          .filter((d) => bolehDomain(u, d))
-          .map((d) => ({ label: LABEL_DOMAIN[d], kirim: CONTOH_DOMAIN[d] })),
+        opsi: unik(
+          urutDomain(domainHalaman)
+            .filter((d) => bolehDomain(u, d))
+            .map((d) => ({ label: LABEL_DOMAIN[d], kirim: CONTOH_DOMAIN[d] })),
+        ),
       },
     ]);
 
