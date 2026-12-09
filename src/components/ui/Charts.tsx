@@ -1,8 +1,11 @@
-/** Grafik ringan (HTML/SVG) yang dirender server. Setiap elemen adalah tautan ke panel. */
+'use client';
+
+/** Grafik ringan (HTML/SVG). Setiap elemen adalah tautan ke panel. */
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { fmtAngka, fmtPersen, fmtTanggal, fmtTanggalPendek } from '@/lib/format';
 import { NADA_LATAR, type NadaBadge } from './Badge';
+import { AngkaNaik, BatangTumbuh, DURASI_GRAFIK, useTampil } from './Animasi';
 
 export interface Batang {
   key: string;
@@ -33,9 +36,10 @@ export function BarH({ data, warna = 0, satuan = 'laporan', satuWarna = false }:
           <>
             <span className="truncate text-meta">{d.label}</span>
             <span className="h-5 overflow-hidden rounded bg-muted">
-              <span
+              <BatangTumbuh
+                panjang={Math.max(d.n > 0 ? 2 : 0, (d.n / maks) * 100)}
+                delay={i * 0.05}
                 className={cn('block h-full rounded', CHART_BG[(satuWarna ? warna : warna + i) % 7])}
-                style={{ width: `${Math.max(d.n > 0 ? 2 : 0, (d.n / maks) * 100)}%` }}
               />
             </span>
             <span className="angka-rata text-right text-meta font-semibold">
@@ -67,44 +71,62 @@ export interface Irisan extends Batang {
   nada: NadaBadge;
 }
 
+/**
+ * REV-G2: cincin digambar melingkar dari 0°, satu irisan demi satu irisan.
+ *
+ * Yang dianimasikan `stroke-dasharray`, bukan `stroke-dashoffset`: offset
+ * menahan posisi awal tiap irisan (akumulasi irisan sebelumnya), jadi
+ * memanjangkan dasharray membuat setiap busur tumbuh dari titik mulainya
+ * sendiri. Jeda berurutan membuatnya terbaca sebagai satu garis yang
+ * mengelilingi cincin.
+ */
 export function Donat({ data, tengah }: { data: Irisan[]; tengah: string }) {
   const total = data.reduce((n, d) => n + d.n, 0);
   const R = 42;
   const K = 2 * Math.PI * R;
+  const { ref, jalan, diam } = useTampil<HTMLDivElement>(0.3);
+  const isi = data.filter((d) => d.n > 0);
+  const jedaIrisan = isi.length ? DURASI_GRAFIK / Math.max(4, isi.length) : 0;
   let geser = 0;
   return (
-    <div className="flex flex-col items-center gap-5 sm:flex-row">
+    <div ref={ref} className="flex flex-col items-center gap-5 sm:flex-row">
       <div className="relative size-44 shrink-0">
         <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
           <circle cx="50" cy="50" r={R} fill="none" strokeWidth="14" stroke="var(--muted)" />
-          {data
-            .filter((d) => d.n > 0)
-            .map((d) => {
-              const panjang = (d.n / Math.max(1, total)) * K;
-              const el = (
-                <circle
-                  key={d.key}
-                  cx="50"
-                  cy="50"
-                  r={R}
-                  fill="none"
-                  strokeWidth="14"
-                  stroke={`var(--status-${d.nada})`}
-                  strokeDasharray={`${Math.max(0, panjang - 0.8)} ${K}`}
-                  strokeDashoffset={-geser}
-                />
-              );
-              geser += panjang;
-              return el;
-            })}
+          {isi.map((d, i) => {
+            const panjang = (d.n / Math.max(1, total)) * K;
+            const akhir = Math.max(0, panjang - 0.8);
+            const el = (
+              <circle
+                key={d.key}
+                cx="50"
+                cy="50"
+                r={R}
+                fill="none"
+                strokeWidth="14"
+                stroke={`var(--status-${d.nada})`}
+                strokeDasharray={jalan ? `${akhir} ${K}` : `0 ${K}`}
+                strokeDashoffset={-geser}
+                style={
+                  diam
+                    ? undefined
+                    : { transition: `stroke-dasharray ${DURASI_GRAFIK}ms cubic-bezier(.22,.61,.36,1) ${i * jedaIrisan}ms` }
+                }
+              />
+            );
+            geser += panjang;
+            return el;
+          })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="angka-rata text-angka font-bold">{fmtAngka(total)}</span>
+          <span className="angka-rata text-angka font-bold">
+            <AngkaNaik nilai={total} />
+          </span>
           <span className="text-meta text-muted-foreground">{tengah}</span>
         </div>
       </div>
       <ul className="w-full min-w-0 flex-1 space-y-0.5">
-        {data.map((d) => {
+        {data.map((d, i) => {
           const isi = (
             <>
               <span className={cn('size-3 shrink-0 rounded-pil', NADA_LATAR[d.nada])} aria-hidden />
@@ -116,7 +138,16 @@ export function Donat({ data, tengah }: { data: Irisan[]; tengah: string }) {
           const kelas = 'flex min-h-11 items-center gap-2.5 rounded-kontrol px-2 desktop:min-h-9';
           const judul = `${d.label}: ${fmtAngka(d.n)} dari ${fmtAngka(total)} (${fmtPersen(total ? (d.n / total) * 100 : 0)})`;
           return (
-            <li key={d.key} title={judul}>
+            <li
+              key={d.key}
+              title={judul}
+              // Legenda muncul bertahap mengikuti irisan yang sedang digambar.
+              style={
+                diam
+                  ? undefined
+                  : { opacity: jalan ? 1 : 0, transition: `opacity 320ms ease-out ${i * 70}ms` }
+              }
+            >
               {d.href ? (
                 <Link href={d.href} scroll={false} aria-label={`${judul}. Buka daftar.`} className={cn(kelas, 'hover:bg-accent')}>
                   {isi}
@@ -137,6 +168,7 @@ export function Donat({ data, tengah }: { data: Irisan[]; tengah: string }) {
  * tetap terbaca di HP; hanya garis yang diregangkan.
  */
 export function Garis({ data, label }: { data: { tanggal: string; n: number; href?: string }[]; label: string }) {
+  const { ref, jalan, diam } = useTampil<HTMLElement>(0.25);
   const langkah = Math.ceil(Math.max(4, ...data.map((d) => d.n)) / 4);
   const atas = langkah * 4;
   const x = (i: number) => (data.length > 1 ? (i / (data.length - 1)) * 100 : 50);
@@ -144,7 +176,7 @@ export function Garis({ data, label }: { data: { tanggal: string; n: number; hre
   const garis = data.map((d, i) => `${x(i).toFixed(2)},${y(d.n).toFixed(2)}`).join(' ');
   const tanda = [0, Math.floor((data.length - 1) / 2), data.length - 1].filter((v, i, a) => a.indexOf(v) === i);
   return (
-    <figure aria-label={label} className="min-w-0">
+    <figure ref={ref} aria-label={label} className="min-w-0">
       <div className="flex gap-2">
         <div className="angka-rata relative h-44 w-7 shrink-0 text-right text-th text-muted-foreground" aria-hidden>
           {[0, 1, 2, 3, 4].map((k) => (
@@ -158,11 +190,45 @@ export function Garis({ data, label }: { data: { tanggal: string; n: number; hre
             {[0, 1, 2, 3, 4].map((k) => (
               <line key={k} x1="0" x2="100" y1={y(k * langkah)} y2={y(k * langkah)} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
             ))}
-            <polygon points={`${x(0)},100 ${garis} ${x(data.length - 1)},100`} fill="var(--chart-1)" opacity="0.1" />
-            <polyline points={garis} fill="none" stroke="var(--chart-1)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            {/* Area memudar masuk setelah garisnya hampir selesai digambar. */}
+            <polygon
+              points={`${x(0)},100 ${garis} ${x(data.length - 1)},100`}
+              fill="var(--chart-1)"
+              opacity={jalan ? 0.1 : 0}
+              style={diam ? undefined : { transition: `opacity 420ms ease-out ${DURASI_GRAFIK * 0.55}ms` }}
+            />
+            {/*
+              `pathLength="1"` menormalkan panjang garis menjadi 1 berapa pun
+              jumlah titiknya, sehingga dasharray/offset 1→0 menggambar garis
+              dari kiri ke kanan tanpa perlu mengukur panjang sebenarnya.
+            */}
+            <polyline
+              points={garis}
+              fill="none"
+              stroke="var(--chart-1)"
+              strokeWidth="2"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+              pathLength={1}
+              strokeDasharray="1 1"
+              strokeDashoffset={jalan ? 0 : 1}
+              style={diam ? undefined : { transition: `stroke-dashoffset ${DURASI_GRAFIK}ms cubic-bezier(.33,.1,.3,1)` }}
+            />
           </svg>
           {data.map((d, i) => {
-            const gaya = { left: `${x(i)}%`, top: `${y(d.n)}%` };
+            const gaya = {
+              left: `${x(i)}%`,
+              top: `${y(d.n)}%`,
+              // Titik menyusul garis: muncul tepat saat garis melewatinya.
+              ...(diam
+                ? {}
+                : {
+                    opacity: jalan ? 1 : 0,
+                    transition: `opacity 220ms ease-out ${
+                      data.length > 1 ? (i / (data.length - 1)) * DURASI_GRAFIK : 0
+                    }ms`,
+                  }),
+            };
             const judul = `${fmtTanggal(d.tanggal)}: ${d.n} laporan`;
             return d.href && d.n > 0 ? (
               <Link

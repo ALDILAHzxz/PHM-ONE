@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Heart, Medal, Trophy } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { fmtDurasi, fmtPersen } from '@/lib/format';
+import { BatangTumbuh } from '../ui/Animasi';
 
 export interface Juara {
   key: string;
@@ -73,7 +74,11 @@ export function Podium({ judul, data, satuan = 'problem' }: { judul: string; dat
                   </span>
                   {/* Batang pembanding: selisih antar juara langsung terlihat, bukan hanya angkanya. */}
                   <span className="mt-2 block h-1.5 overflow-hidden rounded-pil bg-muted" aria-hidden>
-                    <span className={cn('block h-full rounded-pil', i === 0 ? 'bg-primary-solid' : 'bg-border')} style={{ width: `${(j.n / puncak) * 100}%` }} />
+                    <BatangTumbuh
+                      panjang={(j.n / puncak) * 100}
+                      delay={i * 0.08}
+                      className={cn('block h-full rounded-pil', i === 0 ? 'bg-primary-solid' : 'bg-border')}
+                    />
                   </span>
                 </Link>
               </li>
