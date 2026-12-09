@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import zlib from 'node:zlib';
+import ExcelJS from 'exceljs';
 import { expect, test, type Page } from '@playwright/test';
 import { AKUN, aksi, masuk, tanpaGulirHorizontal } from './bantu';
 import { buatLaporan, pilihCombo } from './alur';
@@ -149,6 +151,28 @@ test('PO-01: cari, filter, kembali', async ({ page }) => {
   await expect(page).toHaveURL(/\/purchasing\/po\?status=DRAFT/);
 });
 
+test('PO-01: export Excel mengikuti filter; tanpa akses PO ditolak', async ({ page }) => {
+  await masuk(page, AKUN.PIMPINAN);
+  await page.goto('/purchasing/po?status=DRAFT');
+  const terlihat = await page.locator('tr[data-po]').count();
+  const [unduh] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Export Excel' }).click()]);
+  expect(unduh.suggestedFilename()).toBe('PHM-ONE_Purchase-Order_semua-periode.xlsx');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(fs.readFileSync(await unduh.path()) as unknown as ArrayBuffer);
+  const ws = wb.worksheets[0];
+  expect(ws.name).toBe('Purchase Order');
+  // Berkas memuat seluruh hasil filter, jadi barisnya tidak boleh kurang dari
+  // yang terlihat di halaman pertama.
+  expect(ws.rowCount - 1).toBeGreaterThanOrEqual(terlihat);
+  const kol = (ws.getRow(1).values as string[]).findIndex((v) => v === 'Status');
+  expect(new Set(ws.getColumn(kol).values.slice(2))).toEqual(new Set(['DRAFT']));
+  // Tenggat benar-benar sel tanggal, bukan teks.
+  const kTenggat = (ws.getRow(1).values as string[]).findIndex((v) => v === 'Tenggat');
+  expect(ws.getColumn(kTenggat).numFmt).toBe('dd/mm/yyyy');
+  await masuk(page, AKUN.KARYAWAN);
+  expect((await page.request.get('/api/export/po')).status()).toBe(403);
+});
+
 test('DPR-DET-04/05: bagikan, apresiasi, subscribe', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await masuk(page, AKUN.PIMPINAN);
@@ -215,7 +239,7 @@ test('MPR-04: Excel dan PNG; Karyawan tanpa Excel', async ({ page }) => {
   await masuk(page, AKUN.PIMPINAN);
   await page.goto('/mpr');
   const [x] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Export Excel' }).click()]);
-  expect(x.suggestedFilename()).toMatch(/^MPR_Semua-Departemen_\d{4}-\d{2}\.xlsx$/);
+  expect(x.suggestedFilename()).toMatch(/^PHM-ONE_MPR_Semua-Departemen_\d{4}-\d{2}\.xlsx$/);
   const [p] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh gambar' }).click()]);
   expect(p.suggestedFilename()).toMatch(/^best-performance-.*\.png$/);
   await masuk(page, AKUN.KARYAWAN);

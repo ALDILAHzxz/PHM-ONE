@@ -2,7 +2,7 @@
 
 export const TZ = 'Asia/Jakarta';
 /** WIB tetap UTC+7 tanpa musim panas, sehingga offset konstan aman dipakai. */
-const WIB_MS = 7 * 3600_000;
+export const TZ_OFFSET_MS = 7 * 3600_000;
 
 type Masukan = string | number | Date;
 
@@ -36,14 +36,14 @@ export const fmtBulanPendek = (ym: string) => blnPendek.format(keDate(`${ym}-15`
 /** Tanggal kalender WIB (`YYYY-MM-DD`) dari sebuah instan. */
 export function ymd(v: Masukan): string {
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
-  return new Date(new Date(v).getTime() + WIB_MS).toISOString().slice(0, 10);
+  return new Date(new Date(v).getTime() + TZ_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 export const ym = (v: Masukan) => ymd(v).slice(0, 7);
 
 /** Jam WIB `HH:mm` untuk input type=time. */
 export function hm(v: Masukan): string {
-  return new Date(new Date(v).getTime() + WIB_MS).toISOString().slice(11, 16);
+  return new Date(new Date(v).getTime() + TZ_OFFSET_MS).toISOString().slice(11, 16);
 }
 
 export function tambahHari(tanggal: string, n: number): string {

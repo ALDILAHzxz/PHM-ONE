@@ -89,7 +89,7 @@ export default async function ProblemList({ searchParams }: { searchParams: Prom
         <div>
           {can(user, 'report.export') && (
             <div className="mb-3 flex justify-end">
-              <a href={`/api/export/reports${susunQuery(sp, { page: null, size: null })}`} download className={kelasTombol('secondary', 'sm')}>
+              <a href={`/api/export/reports${susunQuery(sp, { page: null, size: null, asal: 'reports' })}`} download className={kelasTombol('secondary', 'sm')}>
                 <FileSpreadsheet className="size-[18px]" aria-hidden />
                 Export Excel
               </a>

@@ -83,7 +83,7 @@ test('DPR-LIST-05: export Excel sesuai filter dan lingkup; Karyawan 403', async 
   await page.goto('/reports?status=OPEN');
   const total = Number((await page.locator('[aria-live="polite"]').first().innerText()).match(/[\d.]+/)![0].replace('.', ''));
   const [unduh] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Export Excel' }).click()]);
-  expect(unduh.suggestedFilename()).toBe('DPR_QC-Proses_semua-periode.xlsx');
+  expect(unduh.suggestedFilename()).toBe('PHM-ONE_Problem-Report_QC-Proses_semua-periode.xlsx');
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(fs.readFileSync(await unduh.path()) as unknown as ArrayBuffer);
   const ws = wb.worksheets[0];
@@ -256,7 +256,7 @@ test('ADM-03: audit filter & export', async ({ page }) => {
   await expect(page.locator('tr[data-audit]').first()).toBeVisible();
   expect(await page.locator('tr[data-audit]:not([data-audit="LOGIN_BERHASIL"])').count()).toBe(0);
   const [u] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Export Excel' }).click()]);
-  expect(u.suggestedFilename()).toMatch(/^Audit_.*\.xlsx$/);
+  expect(u.suggestedFilename()).toMatch(/^PHM-ONE_Audit_.*\.xlsx$/);
 });
 
 test('AUTH-02: ganti kata sandi', async ({ page }) => {

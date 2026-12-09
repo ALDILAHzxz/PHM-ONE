@@ -74,7 +74,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <>
             {/* EXP-01: unduhan memakai filter yang sedang aktif, bukan seluruh data. */}
             {can(user, 'report.export') && s.total > 0 && (
-              <a href={`/api/export/reports${susunQuery(sp, { panel: null, pp: null, page: null, size: null })}`} download className={kelasTombol('secondary')}>
+              <a href={`/api/export/reports${susunQuery(sp, { panel: null, pp: null, page: null, size: null, asal: 'dashboard' })}`} download className={kelasTombol('secondary')}>
                 <FileSpreadsheet className="size-[18px]" aria-hidden />
                 Export Excel
               </a>

@@ -85,7 +85,7 @@ export default async function Analysis({ searchParams }: { searchParams: Promise
           <>
             {/* EXP-01: unduhan mengikuti periode dan departemen yang sedang dilihat. */}
             {can(user, 'report.export') && a.total > 0 && (
-              <a href={`/api/export/reports?periode=rentang&dari=${dari}&sampai=${today}${dept ? `&dept=${dept}` : ''}`} download className={kelasTombol('secondary')}>
+              <a href={`/api/export/reports?asal=analysis&periode=rentang&dari=${dari}&sampai=${today}${dept ? `&dept=${dept}` : ''}`} download className={kelasTombol('secondary')}>
                 <FileSpreadsheet className="size-[18px]" aria-hidden />
                 Export Excel
               </a>

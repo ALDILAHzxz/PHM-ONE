@@ -7,7 +7,7 @@ import { hariIni, namaUser } from '@/lib/data/repositories/reports';
 import { fmtBulan, fmtDurasi, ym } from '@/lib/format';
 import * as M from '@/lib/mpr';
 import { bacaFilter, sp1, type SP } from '@/lib/report/query';
-import { buatExcel, namaAman } from '@/lib/server/excel';
+import { buatExcel, namaBerkas } from '@/lib/server/excel';
 
 /** MPR-04: satu lembar berisi KPI dan semua peringkat bulan terpilih. */
 export async function GET(req: Request) {
@@ -49,6 +49,6 @@ export async function GET(req: Request) {
       { judul: 'Keterangan', lebar: 50, nilai: (r) => r[4] },
     ],
     rows,
-    `MPR_${dept ? namaAman(namaDepartemen(dept)) : 'Semua-Departemen'}_${bulan}.xlsx`,
+    namaBerkas('MPR', dept ? namaDepartemen(dept) : 'Semua-Departemen', bulan),
   );
 }

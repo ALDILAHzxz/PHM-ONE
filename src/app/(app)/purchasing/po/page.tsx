@@ -1,9 +1,9 @@
-import { FileText, MailPlus, SearchX } from 'lucide-react';
+import { FileSpreadsheet, FileText, MailPlus, SearchX } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SimpanPosisi } from '@/components/reports/SimpanPosisi';
 import { PoBadge } from '@/components/ui/Badge';
-import { ButtonLink } from '@/components/ui/Button';
+import { ButtonLink, kelasTombol } from '@/components/ui/Button';
 import { EmptyState, PageHeader } from '@/components/ui/Layout';
 import { Pagination } from '@/components/ui/Pagination';
 import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
@@ -37,11 +37,20 @@ export default async function DaftarPo({ searchParams }: { searchParams: Promise
         title="Purchase Order"
         desc="Pesanan ke mitra, dibuat dari email."
         actions={
-          buat && (
-            <ButtonLink href="/purchasing/po/new" icon={MailPlus}>
-              Buat PO dari Email
-            </ButtonLink>
-          )
+          <>
+            {/* EXP-01: unduhan memakai filter yang sedang aktif, bukan seluruh data. */}
+            {h.total > 0 && (
+              <a href={`/api/export/po${susunQuery(sp, { page: null, size: null })}`} download className={kelasTombol('secondary')}>
+                <FileSpreadsheet className="size-[18px]" aria-hidden />
+                Export Excel
+              </a>
+            )}
+            {buat && (
+              <ButtonLink href="/purchasing/po/new" icon={MailPlus}>
+                Buat PO dari Email
+              </ButtonLink>
+            )}
+          </>
         }
       />
       <SearchFilterBar
