@@ -64,6 +64,48 @@ export const NADA_LATAR: Record<NadaBadge, string> = {
   overdue: 'bg-status-overdue',
 };
 
+/** Latar lembut untuk lingkaran ikon KPI (REV-B1); memakai token `-soft`. */
+export const NADA_SOFT: Record<NadaBadge, string> = {
+  open: 'bg-status-open-soft',
+  progress: 'bg-status-progress-soft',
+  waiting: 'bg-status-waiting-soft',
+  pending: 'bg-status-pending-soft',
+  completed: 'bg-status-completed-soft',
+  cancelled: 'bg-status-cancelled-soft',
+  rejected: 'bg-status-rejected-soft',
+  overdue: 'bg-status-overdue-soft',
+};
+
+/**
+ * Nada kartu KPI = nada status + tiga nada yang BUKAN status: `total` (angka
+ * keseluruhan), `hariini` dan `bulanini` (potongan waktu).
+ *
+ * Dipisah dari `NadaBadge` dengan sengaja: ketiganya tidak pernah menjadi
+ * lencana status dan tidak punya pasangan `--status-*-soft/-strong`. Sebelum
+ * ini ketiganya tidak punya nada sama sekali, jadi jatuh ke `--grad-primer`
+ * dan tiga kartu terlihat sewarna (REV-H2).
+ */
+export type NadaKpi = NadaBadge | 'total' | 'hariini' | 'bulanini';
+
+/**
+ * Kelas gradasi untuk badge ikon (kartu KPI). Nilai gradasinya ada di
+ * globals.css (`--grad-*`); di sini hanya nama kelasnya, supaya Tailwind tetap
+ * bisa memindai kelas yang dipakai.
+ */
+export const NADA_GRAD: Record<NadaKpi, string> = {
+  total: 'nada-total',
+  open: 'nada-open',
+  progress: 'nada-progress',
+  waiting: 'nada-waiting',
+  pending: 'nada-pending',
+  completed: 'nada-completed',
+  cancelled: 'nada-cancelled',
+  rejected: 'nada-rejected',
+  overdue: 'nada-overdue',
+  hariini: 'nada-hariini',
+  bulanini: 'nada-bulanini',
+};
+
 export const NADA_TEKS: Record<NadaBadge, string> = {
   open: 'text-status-open-strong',
   progress: 'text-status-progress-strong',

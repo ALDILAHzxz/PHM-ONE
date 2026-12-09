@@ -1,4 +1,4 @@
-import { CircleCheck, Clock, FileSpreadsheet, Hourglass, Inbox, Info, Lightbulb, ShieldCheck, Zap } from 'lucide-react';
+import { CircleCheckBig, FileSpreadsheet, Hourglass, Inbox, Info, Lightbulb, ShieldCheck, Timer, Zap } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -117,7 +117,7 @@ export default async function Mpr({ searchParams }: { searchParams: Promise<SP> 
         terkunci={terkunci}
         total={masuk.length}
         satuan="problem masuk"
-        anak={<KontrolBulan bulan={bulan} maks={bulanIni} pilihan={bulanTersedia()} />}
+        aksiKanan={<KontrolBulan bulan={bulan} maks={bulanIni} pilihan={bulanTersedia()} />}
       />
 
       {masuk.length === 0 && kini.selesai === 0 ? (
@@ -152,20 +152,20 @@ export default async function Mpr({ searchParams }: { searchParams: Promise<SP> 
           </Card>
 
           <section aria-label="KPI bulanan" className="grid grid-cols-2 gap-3 desktop:grid-cols-3 desktop:gap-4 lebar:grid-cols-6">
-            <KpiCard label="Dibuat bulan ini" nilai={kini.masuk} ket={banding(kini.masuk, lalu.masuk, bandingKet)} icon={Inbox} nada="open" href={panelHref('masuk')} info={DEF.masuk} />
+            <KpiCard label="Dibuat bulan ini" nilai={kini.masuk} ket={banding(kini.masuk, lalu.masuk, bandingKet)} icon={Inbox} nada="bulanini" href={panelHref('masuk')} info={DEF.masuk} />
             <KpiCard
               label="Diselesaikan bulan ini"
               nilai={kini.selesai}
               ket={banding(kini.selesai, lalu.selesai, bandingKet)}
-              icon={CircleCheck}
+              icon={CircleCheckBig}
               nada="completed"
               href={panelHref('selesai')}
               info={DEF.selesai}
             />
-            <KpiCard label="Masih terbuka" nilai={kini.terbuka} ket={banding(kini.terbuka, lalu.terbuka, bandingKet)} icon={Hourglass} nada="progress" href={panelHref('terbuka')} info={DEF.terbuka} />
-            <KpiCard label="Median tanggap" nilai={fmtDurasi(kini.medianTanggap)} ket={`${bandingKet} ${fmtDurasi(lalu.medianTanggap)}`} icon={Zap} nada="pending" info={DEF.tanggap} />
-            <KpiCard label="Median selesai" nilai={fmtDurasi(kini.medianSelesai)} ket={`${bandingKet} ${fmtDurasi(lalu.medianSelesai)}`} icon={Clock} nada="waiting" info={DEF.selesaiMedian} />
-            <KpiCard label="Median tunggu validasi" nilai={fmtDurasi(kini.medianValidasi)} ket={`${bandingKet} ${fmtDurasi(lalu.medianValidasi)}`} icon={ShieldCheck} info={DEF.validasi} />
+            <KpiCard label="Masih terbuka" nilai={kini.terbuka} ket={banding(kini.terbuka, lalu.terbuka, bandingKet)} icon={Hourglass} nada="open" href={panelHref('terbuka')} info={DEF.terbuka} />
+            <KpiCard label="Median tanggap" nilai={fmtDurasi(kini.medianTanggap)} ket={`${bandingKet} ${fmtDurasi(lalu.medianTanggap)}`} icon={Zap} nada="hariini" info={DEF.tanggap} />
+            <KpiCard label="Median selesai" nilai={fmtDurasi(kini.medianSelesai)} ket={`${bandingKet} ${fmtDurasi(lalu.medianSelesai)}`} icon={Timer} nada="progress" info={DEF.selesaiMedian} />
+            <KpiCard label="Median tunggu validasi" nilai={fmtDurasi(kini.medianValidasi)} ket={`${bandingKet} ${fmtDurasi(lalu.medianValidasi)}`} icon={ShieldCheck} nada="pending" info={DEF.validasi} />
           </section>
           <DefinisiAngka
             items={[

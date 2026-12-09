@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, CircleCheck, ClipboardList, Clock, FileSpreadsheet, Inbox, Repeat } from 'lucide-react';
+import { CalendarDays, CalendarRange, CircleCheckBig, FileSpreadsheet, Inbox, Layers, Repeat, Timer } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { fDept } from '@/components/reports/filter-def';
@@ -6,6 +6,7 @@ import { PanelLaporan, type DefPanel } from '@/components/reports/PanelLaporan';
 import { SimpanPosisi } from '@/components/reports/SimpanPosisi';
 import { ButtonLink, kelasTombol } from '@/components/ui/Button';
 import { BarH, Garis } from '@/components/ui/Charts';
+import { BarV } from '@/components/ui/BarV';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { Card, EmptyState, PageHeader } from '@/components/ui/Layout';
 import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
@@ -99,7 +100,7 @@ export default async function Analysis({ searchParams }: { searchParams: Promise
         terkunci={lintas ? [] : [`Department: ${namaDepartemen(user.departmentId)}`]}
         total={a.total}
         satuan="laporan"
-        anak={
+        aksiKanan={
           <nav aria-label="Periode analysis" className="inline-flex rounded-kontrol border border-border bg-card p-1">
             {([['mingguan', 'Mingguan (7 hari)', CalendarDays], ['bulanan', 'Bulanan', CalendarRange]] as const).map(([k, l, Ikon]) => (
               <Link
@@ -129,17 +130,17 @@ export default async function Analysis({ searchParams }: { searchParams: Promise
       ) : (
         <div className="space-y-4 desktop:space-y-6" data-daftar>
           <section aria-label="Ringkasan" className="grid grid-cols-2 gap-3 desktop:grid-cols-4 desktop:gap-4">
-            <KpiCard label="Rata-rata penyelesaian" nilai={fmtDurasi(a.rataSelesai)} ket="dibuat → divalidasi" icon={Clock} nada="waiting" />
-            <KpiCard label="Completion rate" nilai={fmtPersen(a.completionRate)} ket="sudah divalidasi" icon={CircleCheck} nada="completed" href={href('selesai')} />
+            <KpiCard label="Rata-rata penyelesaian" nilai={fmtDurasi(a.rataSelesai)} ket="dibuat → divalidasi" icon={Timer} nada="waiting" />
+            <KpiCard label="Completion rate" nilai={fmtPersen(a.completionRate)} ket="sudah divalidasi" icon={CircleCheckBig} nada="completed" href={href('selesai')} />
             <KpiCard label="Masalah berulang" nilai={a.nBerulang} ket={`laporan, dari ${fmtAngka(a.berulang.length)} kelompok`} icon={Repeat} nada="overdue" />
-            <KpiCard label="Total laporan" nilai={a.total} icon={ClipboardList} href={href('total')} />
+            <KpiCard label="Total laporan" nilai={a.total} icon={Layers} nada="total" href={href('total')} />
           </section>
           <div className="grid gap-4 desktop:grid-cols-2 desktop:gap-6">
             <Card title="Tren per hari">
               <Garis label="Tren laporan per hari" data={a.harian.map((h) => ({ tanggal: h.tanggal, n: h.total, href: href(`hari:${h.tanggal}`) }))} />
             </Card>
             <Card title="Top kategori">
-              <BarH warna={2} data={perKunci(arr, (r) => r.categoryId).slice(0, 7).map((k) => ({ key: k.key, label: kategori(k.key), n: k.n, href: href(`kategori:${k.key}`) }))} />
+              <BarV warna={2} data={perKunci(arr, (r) => r.categoryId).slice(0, 7).map((k) => ({ key: k.key, label: kategori(k.key), n: k.n, href: href(`kategori:${k.key}`) }))} />
             </Card>
             <Card title="Ringkasan harian" desc="Corrective = laporan dengan tindakan korektif terisi, Preventive = dengan tindakan preventif terisi. Satu laporan bisa terhitung di keduanya.">
               <ul className="divide-y divide-border lebar:hidden">

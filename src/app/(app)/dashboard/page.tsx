@@ -1,11 +1,12 @@
 import {
-  AlarmClock, CalendarDays, CalendarRange, CircleCheck, CircleDot, CirclePlus, ClipboardList, FileSpreadsheet, Loader, PauseCircle, ShieldQuestion,
-  Sparkles,
+  AlarmClock, CalendarCheck, CalendarRange, CircleCheckBig, CirclePlus, FileSpreadsheet, FolderOpen, Hourglass, Layers, ShieldCheck,
+  Sparkles, Wrench,
 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { STATUS_NADA } from '@/components/ui/Badge';
 import { ButtonLink, kelasTombol } from '@/components/ui/Button';
 import { BarH, Donat, Garis } from '@/components/ui/Charts';
+import { BarV } from '@/components/ui/BarV';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { Card, DefinisiAngka, EmptyState, PageHeader } from '@/components/ui/Layout';
 import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
@@ -49,16 +50,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const p = sp1(sp, 'panel') ? tafsirPanel(sp1(sp, 'panel'), today, { dept: namaDepartemen, kategori: namaKategori }) : null;
   const { filters, terkunci } = filterDept(user);
 
+  // Ikon kartu KPI: satu set lucide yang maknanya langsung terbaca, bukan ikon
+  // jam/kalender generik. Ikon putih di atas badge bergradasi (KpiCard).
   const kpi = [
-    { label: 'Total', nilai: s.total, ket: 'problem report', icon: ClipboardList, panel: 'kpi:total', info: DEF.total },
-    { label: 'OPEN', nilai: s.status.OPEN, ket: persen(s.status.OPEN), icon: CircleDot, nada: 'open' as const, panel: 'status:OPEN', info: DEF.OPEN },
-    { label: 'ON PROGRESS', nilai: s.status.ON_PROGRESS, ket: persen(s.status.ON_PROGRESS), icon: Loader, nada: 'progress' as const, panel: 'status:ON_PROGRESS', info: DEF.ON_PROGRESS },
-    { label: 'WAITING', nilai: s.status.WAITING, ket: persen(s.status.WAITING), icon: PauseCircle, nada: 'waiting' as const, panel: 'status:WAITING', info: DEF.WAITING },
-    { label: 'MENUNGGU VALIDASI', nilai: s.status.PENDING_VALIDATION, ket: persen(s.status.PENDING_VALIDATION), icon: ShieldQuestion, nada: 'pending' as const, panel: 'status:PENDING_VALIDATION', info: DEF.PENDING_VALIDATION },
-    { label: 'COMPLETED', nilai: s.status.COMPLETED, ket: persen(s.status.COMPLETED), icon: CircleCheck, nada: 'completed' as const, panel: 'status:COMPLETED', info: DEF.COMPLETED },
+    { label: 'Total', nilai: s.total, ket: 'problem report', icon: Layers, nada: 'total' as const, panel: 'kpi:total', info: DEF.total },
+    { label: 'OPEN', nilai: s.status.OPEN, ket: persen(s.status.OPEN), icon: FolderOpen, nada: 'open' as const, panel: 'status:OPEN', info: DEF.OPEN },
+    { label: 'ON PROGRESS', nilai: s.status.ON_PROGRESS, ket: persen(s.status.ON_PROGRESS), icon: Wrench, nada: 'progress' as const, panel: 'status:ON_PROGRESS', info: DEF.ON_PROGRESS },
+    { label: 'WAITING', nilai: s.status.WAITING, ket: persen(s.status.WAITING), icon: Hourglass, nada: 'waiting' as const, panel: 'status:WAITING', info: DEF.WAITING },
+    { label: 'MENUNGGU VALIDASI', nilai: s.status.PENDING_VALIDATION, ket: persen(s.status.PENDING_VALIDATION), icon: ShieldCheck, nada: 'pending' as const, panel: 'status:PENDING_VALIDATION', info: DEF.PENDING_VALIDATION },
+    { label: 'COMPLETED', nilai: s.status.COMPLETED, ket: persen(s.status.COMPLETED), icon: CircleCheckBig, nada: 'completed' as const, panel: 'status:COMPLETED', info: DEF.COMPLETED },
     { label: 'OVERDUE', nilai: s.overdue, ket: persen(s.overdue), icon: AlarmClock, nada: 'overdue' as const, panel: 'status:OVERDUE', info: DEF.OVERDUE },
-    { label: 'Hari ini', nilai: s.hariIni, ket: 'laporan masuk', icon: CalendarDays, panel: 'kpi:hari-ini', info: DEF.hariIni },
-    { label: 'Bulan ini', nilai: s.bulanIni, ket: 'laporan masuk', icon: CalendarRange, panel: 'kpi:bulan-ini', info: DEF.bulanIni },
+    { label: 'Hari ini', nilai: s.hariIni, ket: 'laporan masuk', icon: CalendarCheck, nada: 'hariini' as const, panel: 'kpi:hari-ini', info: DEF.hariIni },
+    { label: 'Bulan ini', nilai: s.bulanIni, ket: 'laporan masuk', icon: CalendarRange, nada: 'bulanini' as const, panel: 'kpi:bulan-ini', info: DEF.bulanIni },
   ];
 
   return (
@@ -105,7 +108,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         />
       ) : (
         <div className="space-y-4 desktop:space-y-6">
-          <section aria-label="Ringkasan angka" className="grid grid-cols-2 gap-3 desktop:grid-cols-4 desktop:gap-4" data-tour="kpi">
+          {/* 9 kartu: 5 + 4 di desktop, dan di HP kartu terakhir melebar dua kolom
+              supaya tidak ada kartu yang tersisa sendirian di baris terakhir. */}
+          <section
+            aria-label="Ringkasan angka"
+            className="grid grid-cols-2 gap-3 [&>*:last-child]:col-span-2 desktop:grid-cols-5 desktop:gap-4 desktop:[&>*:last-child]:col-span-1"
+            data-tour="kpi"
+          >
             {kpi.map(({ panel, ...k }) => (
               <KpiCard key={k.label} {...k} href={panelHref(panel)} />
             ))}
@@ -128,7 +137,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <Garis label="Tren laporan masuk 30 hari terakhir" data={s.tren.map((t) => ({ ...t, href: panelHref(`hari:${t.tanggal}`) }))} />
             </Card>
             <Card title="Top kategori" desc="Kategori terbanyak.">
-              <BarH warna={2} data={s.perKategori.slice(0, 7).map((k) => ({ key: k.id, label: k.name, n: k.n, href: panelHref(`kategori:${k.id}`) }))} />
+              <BarV warna={2} data={s.perKategori.slice(0, 7).map((k) => ({ key: k.id, label: k.name, n: k.n, href: panelHref(`kategori:${k.id}`) }))} />
             </Card>
           </div>
 
@@ -141,7 +150,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {s.perhatian.length ? (
               <KartuList rows={s.perhatian} dari={`/dashboard${susunQuery(sp)}`} label="Laporan overdue dan CRITICAL yang belum selesai" />
             ) : (
-              <EmptyState icon={CircleCheck} title="Tidak ada yang mendesak" desc="Tidak ada laporan overdue atau CRITICAL yang belum selesai." />
+              <EmptyState icon={CircleCheckBig} title="Tidak ada yang mendesak" desc="Tidak ada laporan overdue atau CRITICAL yang belum selesai." />
             )}
           </section>
         </div>

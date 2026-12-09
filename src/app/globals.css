@@ -98,15 +98,36 @@
   --grad-primer: linear-gradient(135deg, #22307a 0%, #3e63dd 100%);
   --grad-bahaya: linear-gradient(135deg, #d93a3a 0%, #f0645a 100%);
 
-  /* Gradasi badge ikon per status (ikon putih di atasnya ≥ 3:1). */
-  --grad-open: linear-gradient(135deg, #2b49ae 0%, #4f74e8 100%);
-  --grad-progress: linear-gradient(135deg, #8c5207 0%, #de8b2c 100%);
-  --grad-waiting: linear-gradient(135deg, #5243a3 0%, #8a7ae0 100%);
-  --grad-pending: linear-gradient(135deg, #0f6168 0%, #1c9ca5 100%);
-  --grad-completed: linear-gradient(135deg, #1a6b3d 0%, #2fae65 100%);
+  /*
+   * Gradasi badge ikon kartu KPI (REV-H2). Satu nada per MAKNA metrik, bukan
+   * per status saja — sebelumnya "Total", "Hari ini" dan "Bulan ini" sama-sama
+   * memakai `--grad-primer`, sehingga tiga kartu terlihat sewarna.
+   *
+   * Setiap nada punya pasangan `--aksen-*`: warna akhir gradasinya, dipakai
+   * sebagai garis tipis di tepi atas kartu. Ikon putih di atas badge ≥ 3:1.
+   */
+  --grad-total: linear-gradient(135deg, #22307a 0%, #3e4fb5 100%);
+  --aksen-total: #3e4fb5;
+  --grad-open: linear-gradient(135deg, #2563eb 0%, #60a5fa 100%);
+  --aksen-open: #2563eb;
+  --grad-progress: linear-gradient(135deg, #ea580c 0%, #f59e0b 100%);
+  --aksen-progress: #ea580c;
+  --grad-waiting: linear-gradient(135deg, #7c3aed 0%, #a78bfa 100%);
+  --aksen-waiting: #7c3aed;
+  --grad-pending: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+  --aksen-pending: #0f766e;
+  --grad-completed: linear-gradient(135deg, #15803d 0%, #22c55e 100%);
+  --aksen-completed: #15803d;
+  --grad-overdue: linear-gradient(135deg, #b91c1c 0%, #f0645a 100%);
+  --aksen-overdue: #b91c1c;
+  --grad-hariini: linear-gradient(135deg, #0891b2 0%, #22d3ee 100%);
+  --aksen-hariini: #0891b2;
+  --grad-bulanini: linear-gradient(135deg, #be185d 0%, #f472b6 100%);
+  --aksen-bulanini: #be185d;
   --grad-cancelled: linear-gradient(135deg, #4c5370 0%, #7d85a4 100%);
+  --aksen-cancelled: #4c5370;
   --grad-rejected: linear-gradient(135deg, #b32b2b 0%, #f0645a 100%);
-  --grad-overdue: linear-gradient(135deg, #b32b2b 0%, #f0645a 100%);
+  --aksen-rejected: #b32b2b;
 
   /* Header merah→coral (REV-A2). Tingginya = tinggi blok logo di atas sidebar,
      sehingga garis bawah header dan garis bawah blok logo sejajar. */
@@ -394,29 +415,69 @@
   .badge-ikon {
     background-image: var(--grad, var(--grad-primer));
   }
+
+  /*
+   * Satu kelas `nada-*` menetapkan DUA variabel: gradasi badge ikon dan warna
+   * aksen kartunya. Keduanya di satu tempat supaya tidak mungkin badge dan
+   * garis aksen berbeda warna.
+   */
+  .nada-total {
+    --grad: var(--grad-total);
+    --aksen: var(--aksen-total);
+  }
   .nada-open {
     --grad: var(--grad-open);
+    --aksen: var(--aksen-open);
   }
   .nada-progress {
     --grad: var(--grad-progress);
+    --aksen: var(--aksen-progress);
   }
   .nada-waiting {
     --grad: var(--grad-waiting);
+    --aksen: var(--aksen-waiting);
   }
   .nada-pending {
     --grad: var(--grad-pending);
+    --aksen: var(--aksen-pending);
   }
   .nada-completed {
     --grad: var(--grad-completed);
+    --aksen: var(--aksen-completed);
   }
   .nada-cancelled {
     --grad: var(--grad-cancelled);
+    --aksen: var(--aksen-cancelled);
   }
   .nada-rejected {
     --grad: var(--grad-rejected);
+    --aksen: var(--aksen-rejected);
   }
   .nada-overdue {
     --grad: var(--grad-overdue);
+    --aksen: var(--aksen-overdue);
+  }
+  .nada-hariini {
+    --grad: var(--grad-hariini);
+    --aksen: var(--aksen-hariini);
+  }
+  .nada-bulanini {
+    --grad: var(--grad-bulanini);
+    --aksen: var(--aksen-bulanini);
+  }
+
+  /*
+   * Aksen kartu KPI: garis tipis di tepi atas, bukan bingkai tebal. Dibuat
+   * dengan pseudo-element supaya tidak menambah node DOM dan tidak mengubah
+   * ukuran kartu (tidak ada pergeseran tata letak).
+   */
+  .aksen-atas::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--aksen, var(--primary));
+    opacity: 0.9;
   }
 }
 
