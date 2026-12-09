@@ -21,8 +21,15 @@ export interface DataPo {
 
 export function alatPo(k: KonteksAlat): ToolResult<DataPo> {
   const f = k.niat.filter;
-  const h = ringkasanPo(k.user, { periode: k.periode, vendor: f.vendor ?? undefined, limit: batasiLimit(10) });
-  const a = amplop(k, SUMBER.po, { vendor: f.vendor ?? 'semua', nilaiUang: 'tidak disajikan' });
+  // Pertanyaan yang menyebut satu nomor PO dijawab dengan PO itu, bukan dengan
+  // ringkasan periode yang kebetulan memuatnya — atau, lebih buruk, "kosong"
+  // karena PO-nya dibuat di luar periode bawaan.
+  const nomor = k.niat.nomor?.startsWith('PO-') ? k.niat.nomor : undefined;
+  const h = ringkasanPo(k.user, { periode: k.periode, vendor: f.vendor ?? undefined, limit: batasiLimit(10), nomor });
+  const a = amplop(k, SUMBER.po, {
+    ...(nomor ? { nomor } : { vendor: f.vendor ?? 'semua' }),
+    nilaiUang: 'tidak disajikan',
+  });
   const data: DataPo = {
     alat: 'ringkasan_po',
     total: h.total,

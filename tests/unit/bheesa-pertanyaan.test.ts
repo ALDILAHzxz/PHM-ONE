@@ -284,6 +284,49 @@ describe('konteks percakapan', () => {
   });
 });
 
+describe('detail satu catatan berdasarkan nomornya', () => {
+  /**
+   * Nomornya dibaca dari store, bukan ditulis tetap: data seed tidak lagi
+   * kembali ke nilai yang sama setiap kali, jadi nomor tetap akan membuat uji
+   * ini gagal karena alasan yang salah.
+   */
+  it('nomor DPR dalam lingkup pengguna menghasilkan detailnya, bukan daftar', () => {
+    const u = orang.find((o) => o.role === 'PIMPINAN')!;
+    const r = dbf().reports.find((x) => !x.archived)!;
+    for (const t of [r.reportNumber, `Detail ${r.reportNumber}`, `apa isi ${r.reportNumber.toLowerCase()}?`]) {
+      const j = jawabSah(u, t, `detail DPR "${t}"`);
+      expect(j.status, `"${t}"`).toBe('ok');
+      const teks = JSON.stringify(j.blok);
+      expect(teks, `"${t}" tidak menyebut nomornya`).toContain(r.reportNumber);
+    }
+  });
+
+  it('nomor PO menghasilkan detail PO-nya', () => {
+    const u = orang.find((o) => o.role === 'ADMIN')!;
+    const p = dbf().pos[0];
+    const j = jawabSah(u, `Detail ${p.poNumber}`, 'detail PO');
+    expect(j.status).toBe('ok');
+    expect(JSON.stringify(j.blok)).toContain(p.poNumber);
+  });
+
+  it('nomor laporan Jarwo menghasilkan laporan itu', () => {
+    const u = orang.find((o) => o.role === 'ADMIN')!;
+    // Yang TERTUTUP dianggap arsip dan tidak muncul di inbox.
+    const j0 = dbf().jarwo.find((x) => x.jarwoStatus === 'TERBUKA')!;
+    const j = jawabSah(u, `Detail ${j0.sourceNumber}`, 'detail Jarwo');
+    expect(j.status).toBe('ok');
+    expect(JSON.stringify(j.blok)).toContain(j0.sourceNumber);
+  });
+
+  it('nomor yang tidak ada dijawab apa adanya, bukan galat', () => {
+    const u = orang.find((o) => o.role === 'PIMPINAN')!;
+    const j = jawabSah(u, 'Detail DPR-209912-9999', 'nomor tidak ada');
+    expect(j.status).not.toBe('error');
+    // Tidak boleh mengarang detail untuk nomor yang tidak pernah ada.
+    expect(JSON.stringify(j.blok)).not.toMatch(/Departemen.*Produksi/);
+  });
+});
+
 describe('lingkup role dihormati', () => {
   it('domain di luar akses dijawab forbidden yang sopan, tanpa angka', () => {
     for (const u of orang)

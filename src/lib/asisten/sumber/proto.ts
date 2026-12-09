@@ -296,6 +296,8 @@ export interface OpsiInbox {
   mapped?: boolean;
   severity?: Priority[];
   limit?: number;
+  /** Satu nomor laporan Jarwo. Bila diisi, periode dan filter lain diabaikan. */
+  nomor?: string;
 }
 
 export interface HasilInbox {
@@ -308,15 +310,18 @@ export interface HasilInbox {
 }
 
 export function ringkasanInboxJarwo(u: SessionUser, o: OpsiInbox): HasilInbox {
-  const f: FilterJarwo = {
-    q: '',
-    dept: o.mapped === false ? 'belum' : '',
-    status: [],
-    priority: o.severity ?? [],
-    dari: o.periode.from,
-    sampai: o.periode.to,
-    arsip: false,
-  };
+  // Nomor laporan tidak dibatasi periode, sama seperti pencarian nomor PO.
+  const f: FilterJarwo = o.nomor
+    ? { q: o.nomor, dept: '', status: [], priority: [], dari: null, sampai: null, arsip: false }
+    : {
+        q: '',
+        dept: o.mapped === false ? 'belum' : '',
+        status: [],
+        priority: o.severity ?? [],
+        dari: o.periode.from,
+        sampai: o.periode.to,
+        arsip: false,
+      };
   const h = daftarJarwo(u, f, 1, batasiLimit(o.limit));
   // Hitungan harus atas seluruh hasil, bukan hanya halaman pertama.
   const semua = daftarJarwo(u, f, 1, BATAS_HITUNG);
@@ -337,6 +342,8 @@ export interface OpsiPo {
   status?: string[];
   vendor?: string;
   limit?: number;
+  /** Satu nomor PO. Bila diisi, periode dan filter lain diabaikan. */
+  nomor?: string;
 }
 
 export interface HasilPo {
@@ -348,7 +355,11 @@ export interface HasilPo {
 
 /** Tanpa nilai uang: §A3 melarangnya, jadi field itu tidak pernah dikembalikan. */
 export function ringkasanPo(u: SessionUser, o: OpsiPo): HasilPo {
-  const f: FilterPo = { q: o.vendor ?? '', status: o.status ?? [], dari: o.periode.from, sampai: o.periode.to };
+  // Nomor PO tidak dibatasi periode: orang yang menyebut nomornya ingin PO itu,
+  // bukan "PO itu kalau kebetulan dibuat dalam periode yang sedang dilihat".
+  const f: FilterPo = o.nomor
+    ? { q: o.nomor, status: [], dari: null, sampai: null }
+    : { q: o.vendor ?? '', status: o.status ?? [], dari: o.periode.from, sampai: o.periode.to };
   const h = daftarPo(u, f, 1, batasiLimit(o.limit));
   const semua = daftarPo(u, f, 1, BATAS_HITUNG);
   const m = new Map<string, number>();

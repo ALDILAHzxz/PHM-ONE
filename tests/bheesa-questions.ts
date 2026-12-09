@@ -94,6 +94,10 @@ export const PERTANYAAN: readonly PertanyaanUji[] = [
   // Kolom nilai uang memang tidak disajikan: harus "belum tersedia" yang jujur,
   // atau "tidak punya akses" bagi yang tidak berhak atas PO — bukan angka.
   { t: 'Berapa total nilai PO bulan ini?', grup: 'data-po', status: ['unavailable', 'forbidden'] },
+  // Nomor yang tidak ada: jujur kosong, bukan detail karangan. Pencarian satu
+  // nomor yang BENAR-BENAR ada diuji terpisah, dengan nomor dibaca dari store
+  // — nomor tetap di berkas ini akan ikut berubah bersama data seed.
+  { t: 'Detail PO-PHM-2099-9999', grup: 'data-po', status: ['empty', 'forbidden'] },
 
   // --- Cara pakai aplikasi ------------------------------------------------
   { t: '/bantuan', grup: 'cara-pakai', status: ['ok'] },

@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 3100;
+/** `PW_PORT` dipakai bila 3100 sedang dipegang server lain di mesin ini. */
+const PORT = Number(process.env.PW_PORT ?? 3100);
 
 /** Memakai build produksi. Browser: Edge bawaan Windows; ganti lewat PW_CHANNEL. */
 export default defineConfig({

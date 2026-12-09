@@ -21,15 +21,19 @@ export interface DataJarwo {
 
 export function alatJarwo(k: KonteksAlat): ToolResult<DataJarwo> {
   const f = k.niat.filter;
+  // Pertanyaan yang menyebut satu nomor laporan dijawab dengan laporan itu,
+  // bukan dengan ringkasan periode — atau "kosong" karena laporannya masuk di
+  // luar periode bawaan.
+  const nomor = k.niat.nomor?.startsWith('JRW-') ? k.niat.nomor : undefined;
   const h = ringkasanInboxJarwo(k.user, {
     periode: k.periode,
     mapped: f.mapped === false ? false : undefined,
     severity: f.priority,
     limit: batasiLimit(10),
+    nomor,
   });
   const a = amplop(k, SUMBER.jarwoInbox, {
-    dipetakan: f.mapped === false ? 'belum' : 'semua',
-    severity: f.priority.length ? f.priority : 'semua',
+    ...(nomor ? { nomor } : { dipetakan: f.mapped === false ? 'belum' : 'semua', severity: f.priority.length ? f.priority : 'semua' }),
     arsip: false,
   });
   const data: DataJarwo = {
