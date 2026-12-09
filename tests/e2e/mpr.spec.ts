@@ -64,12 +64,17 @@ for (const [role, nik, judul] of [
   for (const [vp, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]] as const)
     test(`HELP-01: tur ${role} ${vp}`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await masuk(page, nik, { biarkanTur: true });
-      if (!(await page.getByTestId('tur').isVisible())) {
-        // Tur sudah pernah selesai (uji sebelumnya): ulangi dari Bantuan.
-        await page.goto('/bantuan');
-        await page.getByRole('button', { name: 'Ulangi tur' }).click();
-      }
+      // Turnya selalu dimulai dari Bantuan, bukan dari tur login pertama.
+      // Tanda "tur sudah selesai" tersimpan di server dan dipakai bersama
+      // seluruh suite, jadi apakah ia muncul otomatis bergantung pada urutan
+      // tes — dan `isVisible()` yang dibaca sekali bisa mendahuluinya: begitu
+      // lapisan turnya menyusul terpasang di halaman Bantuan, ia menutupi
+      // tombol "Ulangi tur" yang sedang diklik dan tes habis di timeout.
+      // `masuk` bawaan mematikan tur otomatis; munculnya sendiri diuji
+      // terpisah di tes sesudah blok ini.
+      await masuk(page, nik);
+      await page.goto('/bantuan');
+      await page.getByRole('button', { name: 'Ulangi tur' }).click();
       const tur = page.getByTestId('tur');
       await expect(tur).toBeVisible();
       const semua = ['Selamat datang di PHM-ONE', 'Menu utama', 'Cari dan filter', 'Notifikasi', 'Tanya Bheesa', ...judul];
@@ -92,3 +97,29 @@ for (const [role, nik, judul] of [
       await expect(page.getByTestId('tur')).toHaveCount(0);
       await tanpaGulirHorizontal(page);
     });
+
+/**
+ * Tur login pertama: yang diuji di sini justru hal yang sengaja tidak
+ * diandalkan blok di atas — bahwa tur muncul sendiri tanpa diminta, dan tidak
+ * muncul lagi sesudah dilewati.
+ *
+ * `PHM-KRY-005` tidak dipakai tes lain, jadi tanda "tur selesai" miliknya
+ * masih kosong sampai tes ini menyetelnya sendiri.
+ */
+test('HELP-01: tur muncul sendiri saat login pertama, lalu tidak lagi sesudah dilewati', async ({ page }) => {
+  await masuk(page, 'PHM-KRY-005', { biarkanTur: true });
+  const tur = page.getByTestId('tur');
+  await expect(tur).toBeVisible();
+  await expect(tur.getByRole('heading')).toHaveText('Selamat datang di PHM-ONE');
+
+  await tur.getByRole('button', { name: 'Lewati' }).click();
+  await expect(tur).toHaveCount(0);
+
+  // Tidak kembali sesudah muat ulang maupun pindah halaman.
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(tur).toHaveCount(0);
+  await page.goto('/reports');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(tur).toHaveCount(0);
+});

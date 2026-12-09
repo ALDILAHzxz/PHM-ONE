@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ajukanSelesai, buatLaporan, foto, mulaiTangani, pilihCombo } from './alur';
-import { AKUN, aksi, masuk, tanpaGulirHorizontal } from './bantu';
+import { AKUN, aksi, masuk, tanpaGulirHorizontal, teksTenang } from './bantu';
 
 test.describe('buat → tangani → ajukan', () => {
   for (const [nama, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]] as const) {
@@ -69,7 +69,10 @@ test('DPR-FORM-03: server menolak isian tak lengkap dan identitas dari form diab
   await page.goto(`/reports/${id}`);
   await expect(page.locator('[data-riwayat="CREATED"]')).toContainText('Rina Kusuma');
   await expect(page.getByText('OPEN', { exact: true }).first()).toBeVisible();
-  await expect(page.locator('dd', { hasText: /^Produksi$/ })).toBeVisible();
+  // Departemen diambil dari sesi pelapor (Produksi), bukan dari `departmentId`
+  // yang dikirim form. Dibaca lewat labelnya: "Produksi" juga muncul di <dd>
+  // lain, jadi pencocokan teks saja tidak cukup tepat.
+  await expect(page.locator('div:has(> dt:text-is("Department pelapor")) > dd')).toHaveText('Produksi');
 });
 
 test('aksi tulis di luar hak → 403', async ({ page }) => {
@@ -175,7 +178,7 @@ test('NAV-02: klik KPI membuka panel di URL; kembali dari detail membuka panel l
   const panel = page.getByTestId('panel-laporan');
   await expect(panel).toBeVisible();
   const judul = await page.getByRole('dialog').getByRole('heading').first().innerText();
-  const angka = (await page.locator('[data-kpi="OPEN"] span.angka-rata').innerText()).trim();
+  const angka = await teksTenang(page.locator('[data-kpi="OPEN"] span.angka-rata'));
   expect(judul).toContain(`(${angka})`);
   await panel.locator('a[data-detail]').first().click();
   await expect(page).toHaveURL(/\/reports\/r-/);

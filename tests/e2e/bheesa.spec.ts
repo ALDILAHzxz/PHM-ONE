@@ -8,7 +8,7 @@
  * Jarwo eksternal selama memakai Bheesa.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { AKUN, masuk, tanpaGulirHorizontal } from './bantu';
+import { AKUN, aturTampilan, masuk, tanpaGulirHorizontal } from './bantu';
 
 const fab = (page: Page) => page.getByRole('button', { name: 'Buka Bheesa, asisten data' });
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Bheesa, asisten data' });
@@ -131,9 +131,7 @@ test.describe('panel', () => {
     await expect(panel(page)).toHaveCount(0);
 
     // Mode Besar menaikkan ukuran akar; wajahnya harus ikut, bukan tetap.
-    await page.getByRole('button', { name: 'Tampilan & sandi' }).click();
-    await page.getByRole('button', { name: 'Besar' }).click();
-    await page.getByRole('button', { name: 'Gelap' }).click();
+    await aturTampilan(page, { teks: 'besar', tema: 'gelap' });
     await page.goto('/dashboard');
     await expect(fab(page)).toBeVisible();
     expect(await page.evaluate(() => [document.documentElement.dataset.teks, document.documentElement.classList.contains('dark')])).toEqual(['besar', true]);
@@ -278,12 +276,42 @@ test.describe('halaman penuh', () => {
     await tanpaGulirHorizontal(page);
   });
 
-  test('tombol layar penuh di panel membawa ke /bheesa', async ({ page }) => {
+  /**
+   * REV-F2 mengganti tautan ke `/bheesa` dengan lapisan layar penuh di tempat,
+   * didahului splash. Yang penting: panelnya tertutup, lapisannya benar-benar
+   * terbuka, dan menutupnya mengembalikan halaman semula apa adanya — bukan
+   * meninggalkan `overflow: hidden` pada body.
+   */
+  test('tombol Perbesar membuka lapisan layar penuh dan menutupnya memulihkan halaman', async ({ page }) => {
     await masuk(page, AKUN.ADMIN);
+    await page.goto('/dashboard');
     await fab(page).click();
-    await panel(page).getByRole('link', { name: 'Buka Bheesa layar penuh' }).click();
-    await expect(page).toHaveURL(/\/bheesa/);
-    await expect(fab(page)).toHaveCount(0);
+    await panel(page).getByRole('button', { name: 'Perbesar Bheesa ke layar penuh' }).click();
+    await expect(panel(page)).toHaveCount(0);
+
+    const keluar = page.getByRole('button', { name: 'Kembali ke PHM-ONE' });
+    await expect(keluar).toBeVisible({ timeout: 15_000 });
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+
+    await keluar.click();
+    await expect(keluar).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(fab(page)).toBeVisible();
+  });
+
+  test('lapisan penuh tidak dibuka di atas halaman /bheesa', async ({ page }) => {
+    // Dua salinan asisten yang sama bertumpuk, dan lapisan `fixed` itu menelan
+    // setiap klik chip di halaman bawahnya. Ini bug yang pernah terjadi.
+    await masuk(page, AKUN.ADMIN);
+    await page.goto('/bheesa');
+    await expect(page.getByRole('heading', { level: 1, name: 'Bheesa' })).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('phm:bheesa-penuh')));
+    await page.waitForTimeout(1500);
+    await expect(page.getByRole('button', { name: 'Kembali ke PHM-ONE' })).toHaveCount(0);
+    // Chip di halaman tetap bisa diklik dan menghasilkan jawaban.
+    await page.getByRole('main').getByRole('button').filter({ hasText: /\?$/ }).first().click();
+    await expect(page.getByRole('main').getByText(/^Bheesa ·/).first()).toBeVisible({ timeout: 15_000 });
   });
 });
 

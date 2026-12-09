@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import ExcelJS from 'exceljs';
 import { expect, test } from '@playwright/test';
 import { buatLaporan, foto, mulaiTangani, pilihCombo } from './alur';
-import { AKUN, aksi, masuk, tanpaGulirHorizontal } from './bantu';
+import { AKUN, aksi, aturTampilan, masuk, tanpaGulirHorizontal } from './bantu';
 
 test('DPR-FORM-02: lapor atas nama anggota tim', async ({ page }) => {
   await masuk(page, AKUN.LEADER);
@@ -283,9 +283,7 @@ test('AUTH-02: ganti kata sandi', async ({ page }) => {
 test('UI-06 & NFR-02: ukuran Besar dan gelap bertahan; tanpa gulir horizontal 360–1920px', async ({ page }) => {
   test.setTimeout(120_000);
   await masuk(page, AKUN.ADMIN);
-  await page.getByRole('button', { name: 'Tampilan & sandi' }).click();
-  await page.getByRole('button', { name: 'Besar' }).click();
-  await page.getByRole('button', { name: 'Gelap' }).click();
+  await aturTampilan(page, { teks: 'besar', tema: 'gelap' });
   await page.reload();
   expect(await page.evaluate(() => [document.documentElement.dataset.teks, document.documentElement.classList.contains('dark')])).toEqual(['besar', true]);
   for (const w of [360, 390, 768, 1024, 1440, 1920]) {

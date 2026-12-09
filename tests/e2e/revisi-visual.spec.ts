@@ -174,37 +174,43 @@ test('FASE 3 logo: berkas asli, tidak tergencet, dan ada di sidebar + login', as
   expect(rgb(latar)[0]?.slice(0, 3).every((v) => v > 240), `tile logo tidak putih: ${latar || '(tanpa latar)'}`).toBe(true);
 });
 
-test('FASE 4 grafik dan angka beranimasi saat masuk pandangan', async ({ page }) => {
-  await masuk(page, AKUN.PIMPINAN);
-  await page.goto('/dashboard');
+// Satu-satunya blok yang menyalakan gerak: konfigurasi memakai `reduce` sebagai
+// bawaan supaya tes lain membaca angka yang sudah final.
+test.describe('dengan gerak menyala', () => {
+  test.use({ reducedMotion: 'no-preference' });
 
-  // Donat: tiap irisan digambar lewat stroke-dasharray, jadi atributnya ada
-  // dan nilainya tidak nol lagi setelah animasinya selesai.
-  const donat = page.locator('svg circle[stroke-dasharray]').first();
-  await expect(donat).toBeAttached();
-  // Animasinya menunggu elemennya masuk pandangan, jadi harus digulir dulu —
-  // itu justru yang diuji: sebelum digulir nilainya masih 0.
-  expect(Number((await donat.getAttribute('stroke-dasharray'))!.split(' ')[0])).toBe(0);
-  await donat.scrollIntoViewIfNeeded();
-  await expect
-    .poll(async () => Number((await donat.getAttribute('stroke-dasharray'))!.split(' ')[0]), { timeout: 5_000 })
-    .toBeGreaterThan(0);
+  test('FASE 4 grafik dan angka beranimasi saat masuk pandangan', async ({ page }) => {
+    await masuk(page, AKUN.PIMPINAN);
+    await page.goto('/dashboard');
 
-  // Garis tren: digambar kiri→kanan dengan stroke-dashoffset 1 → 0.
-  await page.goto('/analysis');
-  const garis = page.locator('figure polyline[stroke-dasharray]').first();
-  await expect(garis).toBeAttached();
-  await garis.scrollIntoViewIfNeeded();
-  await expect
-    // Nilai terhitungnya panjang ("0px"), jadi parseFloat, bukan Number.
-    .poll(async () => parseFloat(await garis.evaluate((el) => getComputedStyle(el).strokeDashoffset)), { timeout: 5_000 })
-    .toBeLessThan(0.05);
+    // Donat: tiap irisan digambar lewat stroke-dasharray, jadi atributnya ada
+    // dan nilainya tidak nol lagi setelah animasinya selesai.
+    const donat = page.locator('svg circle[stroke-dasharray]').first();
+    await expect(donat).toBeAttached();
+    // Animasinya menunggu elemennya masuk pandangan, jadi harus digulir dulu —
+    // itu justru yang diuji: sebelum digulir nilainya masih 0.
+    expect(Number((await donat.getAttribute('stroke-dasharray'))!.split(' ')[0])).toBe(0);
+    await donat.scrollIntoViewIfNeeded();
+    await expect
+      .poll(async () => Number((await donat.getAttribute('stroke-dasharray'))!.split(' ')[0]), { timeout: 5_000 })
+      .toBeGreaterThan(0);
 
-  // Angka KPI berakhir di nilai sebenarnya, bukan tertinggal di 0.
-  await page.goto('/dashboard');
-  const angka = page.locator('[data-kpi]').first().locator('.angka-rata');
-  await angka.scrollIntoViewIfNeeded();
-  await expect.poll(async () => (await angka.innerText()).trim(), { timeout: 5_000 }).not.toBe('0');
+    // Garis tren: digambar kiri→kanan dengan stroke-dashoffset 1 → 0.
+    await page.goto('/analysis');
+    const garis = page.locator('figure polyline[stroke-dasharray]').first();
+    await expect(garis).toBeAttached();
+    await garis.scrollIntoViewIfNeeded();
+    await expect
+      // Nilai terhitungnya panjang ("0px"), jadi parseFloat, bukan Number.
+      .poll(async () => parseFloat(await garis.evaluate((el) => getComputedStyle(el).strokeDashoffset)), { timeout: 5_000 })
+      .toBeLessThan(0.05);
+
+    // Angka KPI berakhir di nilai sebenarnya, bukan tertinggal di 0.
+    await page.goto('/dashboard');
+    const angka = page.locator('[data-kpi]').first().locator('.angka-rata');
+    await angka.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await angka.innerText()).trim(), { timeout: 5_000 }).not.toBe('0');
+  });
 });
 
 test('FASE 4 prefers-reduced-motion: isi langsung tampil tanpa gerak', async ({ browser }) => {

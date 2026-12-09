@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buatLaporan, pilihCombo } from './alur';
-import { AKUN, aksi, masuk } from './bantu';
+import { AKUN, aksi, masuk, teksTenang } from './bantu';
 
 const CITRA = 'PHM-LDR-005';
 
@@ -11,7 +11,7 @@ async function ada(page: Page, url: string, nomor: string) {
 
 async function totalDashboard(page: Page) {
   await page.goto('/dashboard');
-  return Number((await page.locator('[data-kpi="Total"] .angka-rata').innerText()).replace(/\D/g, ''));
+  return Number((await teksTenang(page.locator('[data-kpi="Total"] .angka-rata'))).replace(/\D/g, ''));
 }
 
 // FIX-02 (DPR-01): pembuat dari empat role, PIC Engineering + Citra.

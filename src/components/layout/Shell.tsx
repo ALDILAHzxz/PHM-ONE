@@ -243,7 +243,7 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
       {/* ---------- Header mobile ---------- */}
       <header
         data-melayang={melayang ? '1' : '0'}
-        className="tanpa-cetak grad-sidebar header-melayang sticky top-0 z-nav flex h-14 items-center justify-between gap-2 bg-sidebar px-3 text-sidebar-foreground desktop:hidden"
+        className="tanpa-cetak grad-header header-melayang sticky top-0 z-nav flex h-14 items-center justify-between gap-2 border-b border-header-border bg-header px-3 text-header-foreground desktop:hidden"
       >
         <Link href="/dashboard" className="flex min-h-11 min-w-0 items-center gap-2">
           <Logo className="size-8" tile />
@@ -254,7 +254,7 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
             href="/notifikasi"
             data-tour="notifikasi"
             aria-label={`Notifikasi${ringkasan.notifikasi ? `, ${ringkasan.notifikasi} belum dibaca` : ''}`}
-            className="relative inline-flex size-11 items-center justify-center rounded-kontrol hover:bg-sidebar-accent"
+            className="relative inline-flex size-11 items-center justify-center rounded-kontrol hover:bg-header-hover"
           >
             <Bell className="size-5" aria-hidden />
             <AngkaBadge n={ringkasan.notifikasi} className="absolute -right-0.5 top-0.5" />
@@ -262,9 +262,12 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
           <button
             type="button"
             onClick={() => setDrawer(true)}
-            className="inline-flex size-11 items-center justify-center rounded-pil"
+            className="inline-flex size-11 items-center justify-center rounded-pil transition-colors hover:bg-header-hover"
           >
-            <span aria-hidden className="inline-flex size-9 items-center justify-center rounded-pil bg-sidebar-accent text-meta font-bold">
+            <span
+              aria-hidden
+              className="inline-flex size-9 items-center justify-center rounded-pil bg-header-chip text-meta font-bold ring-1 ring-header-foreground/30"
+            >
               {inisial(user.name)}
             </span>
             <span className="sr-only">Profil {user.name}</span>

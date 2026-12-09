@@ -17,6 +17,11 @@ export default defineConfig({
     locale: 'id-ID',
     timezoneId: 'Asia/Jakarta',
     trace: 'retain-on-failure',
+    // Bawaan: gerak dikurangi. Angka KPI dan grafik langsung berada di nilai
+    // akhirnya, jadi tes yang membaca angka tidak pernah menangkapnya di
+    // tengah hitung-naik. Tes yang memang menguji animasi memakai
+    // `test.use({ reducedMotion: 'no-preference' })` sendiri.
+    reducedMotion: 'reduce',
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL ?? 'msedge', viewport: { width: 1440, height: 900 } } },

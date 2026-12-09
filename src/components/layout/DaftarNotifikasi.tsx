@@ -108,7 +108,7 @@ export function DaftarNotifikasi({ items, onPilih, onUbah }: { items: BarisNotif
                     </span>
                   </span>
                   <span className="mt-0.5 line-clamp-2 block text-meta text-foreground">{n.body}</span>
-                  <span className="mt-1 block text-meta text-muted-foreground">{n.reason}</span>
+                  <span data-alasan className="mt-1 block text-meta text-muted-foreground">{n.reason}</span>
                 </>
               );
               return (

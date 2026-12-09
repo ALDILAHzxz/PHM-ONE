@@ -140,15 +140,26 @@ test('(f) notifikasi laporan baru tidak sampai ke departemen tak terkait', async
 
 test('NOTIF-02: lonceng, kelompok, alasan, tandai dibaca', async ({ page }) => {
   await masuk(page, AKUN.KADEPT_QC);
-  await page.getByRole('button', { name: /^Notifikasi/ }).click();
-  const d = page.getByRole('dialog', { name: 'Notifikasi' });
-  await expect(d.getByRole('region').first()).toBeVisible();
-  await d.getByRole('button', { name: 'Tandai semua dibaca' }).click();
-  await expect(d.getByRole('button', { name: 'Tandai semua dibaca' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Notifikasi$/ })).toBeAttached();
-  await page.goto('/notifikasi');
+
+  // Lonceng di header adalah tautan ke /notifikasi, bukan pembuka panel samping
+  // (keputusan REV-A6; lihat komentar di `HeaderAtas`). Jumlah yang belum
+  // dibaca ikut di nama aksesibelnya.
+  await page.getByRole('link', { name: /^Notifikasi, \d+ belum dibaca$/ }).click();
   await expect(page.getByRole('heading', { name: 'Notifikasi', level: 1 })).toBeVisible();
-  await page.locator('#konten a[href^="/reports/"]').first().click();
+
+  const daftar = page.locator('[data-daftar]');
+  // Dikelompokkan per waktu: tiap kelompok satu <section aria-label>.
+  await expect(daftar.getByRole('region').first()).toBeVisible();
+  // Setiap item menuliskan alasan ia sampai ke orang ini.
+  await expect(daftar.locator('[data-alasan]').first()).not.toBeEmpty();
+
+  await daftar.getByRole('button', { name: 'Tandai semua dibaca' }).click();
+  // Tombolnya tetap ada sebagai keterangan, tapi mati dan berganti kalimat.
+  await expect(daftar.getByRole('button', { name: 'Tidak ada notifikasi baru' })).toBeDisabled();
+  // Badge di lonceng ikut hilang, jadi namanya tinggal "Notifikasi".
+  await expect(page.getByRole('link', { name: 'Notifikasi', exact: true })).toBeVisible();
+
+  await daftar.locator('a[href^="/reports/"]').first().click();
   await expect(page).toHaveURL(/\/reports\//);
 });
 

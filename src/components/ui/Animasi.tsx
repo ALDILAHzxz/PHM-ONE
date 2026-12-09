@@ -1,7 +1,7 @@
 'use client';
 
 import { motion, useInView, useReducedMotion, type Variants } from 'motion/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtAngka } from '@/lib/format';
 
 /**
@@ -13,22 +13,53 @@ import { fmtAngka } from '@/lib/format';
  * - Tidak ada pergeseran tata letak (CLS): yang dianimasikan hanya `opacity`
  *   dan `transform`, tidak pernah tinggi/lebar/margin.
  * - Animasi masuk berjalan sekali per elemen (`once: true`).
+ * - **Render pertama di klien selalu sama dengan HTML dari server.** Nilai
+ *   `prefers-reduced-motion` tidak ada saat render di server, jadi tidak boleh
+ *   dipakai untuk memilih markup render pertama. Lihat `useGerakAman`.
  */
 
 const JARAK = 16;
 const DURASI = 0.38;
 
+/**
+ * `useLayoutEffect` di klien, `useEffect` di server — isinya memang tidak
+ * pernah perlu jalan di server, pemetaan ini hanya menghindari peringatan
+ * "useLayoutEffect does nothing on the server".
+ */
+const useEfekSebelumLukis = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/**
+ * `true` bila pengguna meminta gerak dikurangi — tapi baru **sesudah** komponen
+ * terpasang.
+ *
+ * Penundaannya bukan gaya-gayaan. Media query ini tidak bisa dibaca saat render
+ * di server, jadi bila render pertama di klien sudah memakai nilainya, markup
+ * klien berbeda dari HTML server untuk setiap pengguna yang menyalakan
+ * "kurangi gerak". React 19 lalu membuang seluruh HTML server dan merender
+ * ulang dari nol — dan render ulang itu ikut menimpa `class` di `<html>`,
+ * sehingga kelas `dark` yang dipasang skrip di `<head>` hilang: tema gelap
+ * selalu kembali terang setiap halaman dimuat, dengan galat hidrasi React #418
+ * di konsol. Dijaga oleh `tests/e2e/hidrasi.spec.ts` dan `kerangka.spec.ts`.
+ *
+ * Akibatnya satu frame pertama masih memakai keadaan awal animasi; sesudah itu
+ * komponen di bawah ini langsung melompat ke keadaan akhir tanpa gerak.
+ */
 export function useGerakAman() {
-  return useReducedMotion() ?? false;
+  const kurangi = useReducedMotion() ?? false;
+  const [terpasang, setTerpasang] = useState(false);
+  useEffect(() => {
+    setTerpasang(true);
+  }, []);
+  return terpasang && kurangi;
 }
 
 /**
  * Satu pintu bagi semua grafik: pasang `ref` pada bungkusnya, lalu pakai
  * `jalan` untuk memilih keadaan akhir.
  *
- * `jalan` sudah bernilai `true` sejak render pertama bila pengguna meminta
- * gerak dikurangi — jadi pemanggil cukup menulis satu keadaan akhir, tidak
- * perlu mencabangkan markup. Yang dicabangkan hanya `transition`-nya.
+ * `jalan` bernilai `true` segera sesudah terpasang bila pengguna meminta gerak
+ * dikurangi — jadi pemanggil cukup menulis satu keadaan akhir, tidak perlu
+ * mencabangkan markup. Yang dicabangkan hanya `transition`-nya.
  *
  * Berjalan sekali per elemen (`once: true`), seperti primitif lain di berkas ini.
  */
@@ -129,12 +160,26 @@ export function Anak({ children, className }: { children: ReactNode; className?:
  *
  * Lebar sel tidak berubah selama hitungan karena angka dirender dengan
  * `angka-rata` (tabular-nums) di pemanggilnya.
+ *
+ * Yang dirender pertama adalah **angka akhirnya**, sama seperti HTML server:
+ * teks yang berbeda di render pertama adalah galat hidrasi React #418, dan di
+ * halaman dengan sembilan kartu KPI itu berarti sembilan ketidakcocokan. Nolnya
+ * dipasang di efek sebelum frame pertama dilukis, jadi hitung-naiknya tetap
+ * terlihat penuh untuk pengguna yang gerakannya tidak dikurangi, sementara
+ * pengguna "kurangi gerak" tidak pernah melihat angka 0 berkelip.
  */
 export function AngkaNaik({ nilai, durasi = 900 }: { nilai: number; durasi?: number }) {
-  const diam = useGerakAman();
+  // Sengaja bukan `useGerakAman()`: nilainya hanya dipakai di dalam efek, tidak
+  // untuk memilih apa yang dirender, jadi tidak perlu ditunda sampai terpasang.
+  const diam = useReducedMotion() ?? false;
   const ref = useRef<HTMLSpanElement>(null);
   const terlihat = useInView(ref, { once: true, amount: 0.4 });
-  const [tampil, setTampil] = useState(diam ? nilai : 0);
+  const [tampil, setTampil] = useState(nilai);
+
+  useEfekSebelumLukis(() => {
+    // Sekali saja, saat terpasang: sesudah itu hitungannya diurus efek di bawah.
+    if (!diam) setTampil(0);
+  }, []);
 
   useEffect(() => {
     if (diam || !terlihat) {

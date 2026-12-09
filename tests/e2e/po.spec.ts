@@ -276,7 +276,9 @@ test('NOTIF-03: tombol aktifkan notifikasi browser', async ({ page, context }) =
 test('ADM-04: pengaturan Bheesa simulasi, tanpa permintaan keluar', async ({ page }) => {
   await masuk(page, AKUN.ADMIN);
   const keluar: string[] = [];
-  page.on('request', (r) => !r.url().startsWith('http://localhost:3100') && !r.url().startsWith('data:') && keluar.push(r.url()));
+  // Port aplikasinya bisa digeser lewat PW_PORT, jadi yang diperiksa host-nya,
+  // bukan satu nomor port yang ditulis tetap.
+  page.on('request', (r) => !/^(https?:\/\/localhost:\d+\/|data:)/.test(r.url()) && keluar.push(r.url()));
   await page.goto('/admin/pengaturan');
   await page.getByRole('button', { name: 'Uji sambungan' }).click();
   await expect(page.getByText('URL webhook masih kosong')).toBeVisible();
