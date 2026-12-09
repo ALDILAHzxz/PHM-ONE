@@ -1,6 +1,7 @@
 # Laporan Penyempurnaan PHM-ONE
 
-Dasar: `b4f4806`. Sepuluh commit lokal, belum di-push.
+Dasar: `b4f4806`. Seluruh pekerjaan ada di commit lokal di atasnya; tidak ada
+yang di-push.
 
 ## Ringkasan per fase
 
