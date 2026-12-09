@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, CirclePlus, LogOut, Menu as MenuIcon, ShieldQuestion, TriangleAlert, Type } from 'lucide-react';
+import { Bell, CirclePlus, LogOut, Menu as MenuIcon, PanelLeftClose, ShieldQuestion, TriangleAlert } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { PERISTIWA_SEGARKAN } from '@/lib/client/api';
-import { APP_VERSION, ROLE_LABEL } from '@/lib/constants';
+import { ROLE_LABEL } from '@/lib/constants';
 import { inisial } from '@/lib/format';
 import type { SessionUser } from '@/lib/types';
 import { AngkaBadge } from '../ui/Badge';
@@ -17,8 +17,11 @@ import { IsiHalaman } from './IsiHalaman';
 import { Logo } from './Logo';
 import { menuAktif, menuUntuk, type ItemMenu } from './menu';
 import { PengaturanTampilan } from './PengaturanTampilan';
-import { PanelNotifikasi } from './PanelNotifikasi';
+import { bukaBheesaPenuh } from '../asisten/ModePenuh';
+import { HeaderAtas } from './HeaderAtas';
+import { DrawerProfil } from './DrawerProfil';
 import { PenjagaDiam } from './PenjagaDiam';
+import { useTergulir } from './gulir';
 
 export interface Ringkasan {
   notifikasi: number;
@@ -28,10 +31,9 @@ export interface Ringkasan {
 const RingkasanCtx = createContext<Ringkasan>({ notifikasi: 0, validasi: 0 });
 export const useRingkasan = () => useContext(RingkasanCtx);
 
-export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan: awal, ingat, children }: {
+export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal, ingat, children }: {
   user: SessionUser;
   departemen: string;
-  demo: boolean;
   peringatanPenyimpanan?: boolean;
   ringkasan: Ringkasan;
   ingat: boolean;
@@ -42,8 +44,9 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
   const aktif = menuAktif(menu, path);
   const [drawer, setDrawer] = useState(false);
   const [keluar, setKeluar] = useState(false);
-  const [tampilan, setTampilan] = useState(false);
-  const [notif, setNotif] = useState(false);
+  const [profil, setProfil] = useState(false);
+  // REV-A3: status ciut sidebar bertahan antar halaman.
+  const [ciut, setCiut] = useState(false);
   const [ringkasan, setRingkasan] = useState(awal);
   const terakhir = useRef(awal.notifikasi);
   // Hitungan notifikasi hanya diterima dari permintaan yang dimulai SETELAH
@@ -51,6 +54,26 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
   // angka lama dan akan membalik lencana; ini bukan soal penyimpanan, jadi
   // penjaganya memakai nomor urut permintaan, bukan tenggat waktu.
   const bacaKe = useRef(0);
+
+  useEffect(() => {
+    try {
+      setCiut(localStorage.getItem('phm-sidebar') === 'ciut');
+    } catch {
+      /* penyimpanan diblokir: sidebar tetap terbuka */
+    }
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setCiut((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem('phm-sidebar', next ? 'ciut' : 'buka');
+      } catch {
+        /* abaikan */
+      }
+      return next;
+    });
+  }, []);
 
   const segarkan = useCallback(async () => {
     try {
@@ -122,12 +145,13 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
     if (pathAwal.current === path) return;
     pathAwal.current = path;
     setDrawer(false);
-    setNotif(false);
+    setProfil(false);
     void segarkan();
   }, [path, segarkan]);
 
   const bawah = menuBawah(menu, user);
   const badge = (x: ItemMenu) => (x.badge === 'validasi' ? ringkasan.validasi : 0);
+  const melayang = useTergulir();
 
   return (
     <RingkasanCtx.Provider value={ringkasan}>
@@ -139,20 +163,59 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
       </a>
 
       {/* ---------- Sidebar desktop ---------- */}
-      <aside className="tanpa-cetak fixed inset-y-0 left-0 z-nav hidden w-sidebar flex-col bg-sidebar text-sidebar-foreground desktop:flex">
-        <Link href="/dashboard" className="flex items-center gap-3 px-4 py-4">
-          <Logo className="size-10" />
-          <span className="min-w-0 leading-tight">
-            <span className="block text-h3 font-bold">DPR-MPR</span>
-            <span className="block text-badge text-sidebar-muted">Putra Hatim Mandiri · v{APP_VERSION}</span>
-          </span>
-        </Link>
+      <aside
+        className={cn(
+          'tanpa-cetak grad-sidebar fixed inset-y-0 left-0 z-nav hidden flex-col bg-sidebar text-sidebar-foreground desktop:flex',
+          'transition-[width] duration-300 ease-out motion-reduce:transition-none',
+          ciut ? 'w-sidebar-ciut' : 'w-sidebar',
+        )}
+      >
+        {/*
+          Blok logo setinggi header (h-header) supaya garis bawah blok ini dan
+          garis bawah header sejajar. Tombol sembunyikan/tampilkan sidebar ada
+          di sini, bukan di header. Saat ciut, blok ini hanya berisi logo dan
+          logo itulah tombolnya — satu-satunya cara membuka kembali.
+        */}
+        <div className={cn('flex h-header shrink-0 items-center border-b border-sidebar-accent', ciut ? 'justify-center px-2' : 'gap-3 px-4')}>
+          {ciut ? (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-expanded={false}
+              aria-label="Tampilkan menu samping"
+              title="Tampilkan menu"
+              className="inline-flex size-12 items-center justify-center rounded-kontrol transition-colors hover:bg-sidebar-accent focus-visible:outline-sidebar-foreground"
+            >
+              <Logo className="size-9" priority />
+            </button>
+          ) : (
+            <>
+              <Link href="/dashboard" className="flex min-w-0 flex-1 items-center gap-3">
+                <Logo className="size-10" priority />
+                <span className="min-w-0 leading-tight">
+                  <span className="block text-h3 font-bold">PHM-ONE</span>
+                  <span className="block text-badge text-sidebar-muted">Putra Hatim Mandiri</span>
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-expanded
+                aria-label="Sembunyikan menu samping"
+                title="Sembunyikan menu"
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-kontrol text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-sidebar-foreground"
+              >
+                <PanelLeftClose className="size-4" aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
         <nav aria-label="Menu utama" className="min-h-0 flex-1 overflow-y-auto px-2 py-1" data-tour="menu">
           <ul className="space-y-1">
             {menu.map((x) => (
               <li key={x.key}>
-                <TautanMenu item={x} aktif={aktif === x.key} badge={badge(x)} />
-                {x.anak && aktif === x.key && (
+                <TautanMenu item={x} aktif={aktif === x.key} badge={badge(x)} ciut={ciut} />
+                {x.anak && aktif === x.key && !ciut && (
                   <ul className="mt-1 space-y-1 pl-8">
                     {x.anak.map((a) => (
                       <li key={a.href}>
@@ -172,31 +235,19 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
                 )}
               </li>
             ))}
+
           </ul>
         </nav>
-        <div className="border-t border-sidebar-accent px-2 py-2">
-          <button type="button" onClick={() => setNotif(true)} className={kelasMenu(false)} data-tour="notifikasi">
-            <Bell className="size-5 shrink-0" aria-hidden />
-            <span className="flex-1 text-left">Notifikasi</span>
-            <AngkaBadge n={ringkasan.notifikasi} />
-          </button>
-          <button type="button" onClick={() => setTampilan(true)} className={kelasMenu(false)}>
-            <Type className="size-5 shrink-0" aria-hidden />
-            <span className="flex-1 text-left">Tampilan & sandi</span>
-          </button>
-          <KartuUser user={user} departemen={departemen} />
-          <button type="button" onClick={() => setKeluar(true)} className={kelasMenu(false)}>
-            <LogOut className="size-5 shrink-0" aria-hidden />
-            <span className="flex-1 text-left">Keluar</span>
-          </button>
-        </div>
       </aside>
 
       {/* ---------- Header mobile ---------- */}
-      <header className="tanpa-cetak sticky top-0 z-nav flex h-14 items-center justify-between gap-2 bg-sidebar px-3 text-sidebar-foreground desktop:hidden">
+      <header
+        data-melayang={melayang ? '1' : '0'}
+        className="tanpa-cetak grad-sidebar header-melayang sticky top-0 z-nav flex h-14 items-center justify-between gap-2 bg-sidebar px-3 text-sidebar-foreground desktop:hidden"
+      >
         <Link href="/dashboard" className="flex min-h-11 min-w-0 items-center gap-2">
           <Logo className="size-8" />
-          <span className="text-h3 font-bold">DPR-MPR</span>
+          <span className="text-h3 font-bold">PHM-ONE</span>
         </Link>
         <div className="flex items-center gap-1">
           <Link
@@ -221,16 +272,22 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
         </div>
       </header>
 
-      <div className="desktop:pl-sidebar">
+      <div
+        className={cn(
+          'transition-[padding] duration-300 ease-out motion-reduce:transition-none',
+          ciut ? 'desktop:pl-sidebar-ciut' : 'desktop:pl-sidebar',
+        )}
+      >
+        <HeaderAtas
+          user={user}
+          judul={judulHalaman(menu, aktif)}
+          notifikasi={ringkasan.notifikasi}
+          onBukaProfil={() => setProfil(true)}
+        />
         {peringatanPenyimpanan && (
           <div role="alert" className="tanpa-cetak flex items-center justify-center gap-2 bg-brand px-4 py-2 text-center text-meta font-semibold text-primary-foreground">
             <TriangleAlert className="size-[18px] shrink-0" aria-hidden />
             Penyimpanan bersama belum dikonfigurasi. Data bisa hilang atau tidak sinkron antar pengguna.
-          </div>
-        )}
-        {demo && (
-          <div role="note" className="tanpa-cetak bg-demo px-4 py-1.5 text-center text-meta font-semibold text-demo-foreground">
-            MODE DEMO <span className="font-normal">· seluruh data fiktif, unggah dan pesan hanya simulasi</span>
           </div>
         )}
         {/*
@@ -369,18 +426,18 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
         </div>
       </Dialog>
 
-      <Dialog open={tampilan} onClose={() => setTampilan(false)} title="Tampilan & sandi">
-        <PengaturanTampilan onSandi={() => setTampilan(false)} />
-      </Dialog>
-
-      <Dialog open={notif} onClose={() => setNotif(false)} title="Notifikasi" bentuk="panel">
-        <PanelNotifikasi onPilih={() => setNotif(false)} />
-      </Dialog>
+      <DrawerProfil
+        open={profil}
+        onClose={() => setProfil(false)}
+        onKeluar={() => setKeluar(true)}
+        user={user}
+        departemen={departemen}
+      />
 
       <DialogKonfirmasi
         open={keluar}
         onClose={() => setKeluar(false)}
-        title="Keluar dari DPR-MPR?"
+        title="Keluar dari PHM-ONE?"
         aksi={
           <form action="/api/auth/keluar" method="post">
             <Button type="submit" icon={LogOut} full>
@@ -397,28 +454,66 @@ export function Shell({ user, departemen, demo, peringatanPenyimpanan, ringkasan
   );
 }
 
-function kelasMenu(on: boolean) {
+/** Judul yang tampil di header merah: label menu yang sedang aktif. */
+function judulHalaman(menu: ItemMenu[], aktif: string | null) {
+  return menu.find((x) => x.key === aktif)?.label ?? 'PHM-ONE';
+}
+
+function kelasMenu(on: boolean, ciut = false) {
   return cn(
-    'relative flex min-h-11 w-full items-center gap-3 rounded-kontrol px-3 text-formlabel transition-colors hover:bg-sidebar-accent',
+    // `text-left` wajib: elemen <button> (mis. item Bheesa) memusatkan teksnya
+    // sendiri, sehingga labelnya menjorok dibanding item <a> lain.
+    'relative flex min-h-11 w-full items-center rounded-kontrol text-left text-formlabel transition-colors hover:bg-sidebar-accent',
     'focus-visible:outline-sidebar-foreground',
+    ciut ? 'justify-center px-0' : 'gap-3 px-3',
     on && 'bg-sidebar-accent font-semibold',
   );
 }
 
-function TautanMenu({ item, aktif, badge }: { item: ItemMenu; aktif: boolean; badge: number }) {
+function TautanMenu({ item, aktif, badge, ciut }: { item: ItemMenu; aktif: boolean; badge: number; ciut: boolean }) {
+  const isi = (
+    <>
+      {aktif && <span className="absolute inset-y-1 left-0 w-1 rounded-r-pil bg-brand-coral" aria-hidden />}
+      <span className="relative shrink-0">
+        <item.icon className="size-5" aria-hidden />
+        {ciut && badge > 0 && <span className="absolute -right-1 -top-1 size-2 rounded-pil bg-brand" aria-hidden />}
+      </span>
+      {!ciut && (
+        <>
+          <span className="flex-1">{item.label}</span>
+          <AngkaBadge n={badge} />
+        </>
+      )}
+    </>
+  );
+
+  // REV-F2: Bheesa dari sidebar membuka splash lalu layar penuh, bukan
+  // berpindah ke halaman /bheesa. Halaman itu tetap ada untuk akses langsung.
+  if (item.key === 'bheesa')
+    return (
+      <button
+        type="button"
+        onClick={bukaBheesaPenuh}
+        title={ciut ? item.label : undefined}
+        aria-label={ciut ? item.label : undefined}
+        className={kelasMenu(aktif, ciut)}
+      >
+        {isi}
+      </button>
+    );
+
   return (
     <Link
       href={item.href}
       aria-current={aktif ? 'page' : undefined}
+      title={ciut ? item.label : undefined}
+      aria-label={ciut ? item.label : undefined}
       data-tour={
         { new: 'new-problem', my: 'my-problem', validasi: 'validasi', mpr: 'mpr', admin: 'admin' }[item.key]
       }
-      className={kelasMenu(aktif)}
+      className={kelasMenu(aktif, ciut)}
     >
-      {aktif && <span className="absolute inset-y-1 left-0 w-1 rounded-r-pil bg-brand" aria-hidden />}
-      <item.icon className="size-5 shrink-0" aria-hidden />
-      <span className="flex-1">{item.label}</span>
-      <AngkaBadge n={badge} />
+      {isi}
     </Link>
   );
 }

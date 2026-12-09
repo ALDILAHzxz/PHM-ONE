@@ -22,6 +22,10 @@ const konfigurasi = [
     // flag yang mati, dan melintnya hanya menghasilkan kebisingan.
     ignores: [
       '.next/**',
+      // Build sementara untuk verifikasi visual (`.next-rev/`, dst.) — sudah
+      // di .gitignore, tapi ESLint tetap memindainya dan menghasilkan ribuan
+      // galat dari berkas tipe yang dihasilkan Next.
+      '.next-*/**',
       'node_modules/**',
       'legacy-laravel/**',
       'src/legacy/**',
