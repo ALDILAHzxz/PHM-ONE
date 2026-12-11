@@ -95,3 +95,12 @@ export function slug(teks: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
 }
+
+/**
+ * Nama untuk sapaan: kata pertama yang bukan gelar. "Ir. Hartono Putra" →
+ * "Hartono", bukan "Ir." (sapaan Bheesa dulu berbunyi "Halo Ir..").
+ */
+export function namaSapaan(nama: string): string {
+  const kata = nama.trim().split(/\s+/).filter(Boolean);
+  return kata.find((k) => !k.endsWith('.')) ?? kata[0] ?? nama;
+}

@@ -52,7 +52,7 @@ const galat = (): Jawaban => ({
     {
       type: 'lanjutan',
       chips: [
-        { label: 'Apa saja yang bisa ditanyakan?', kirim: '/bantuan' },
+        { label: 'Apa saja yang bisa ditanyakan?', kirim: 'Apa saja yang bisa ditanyakan?' },
         { label: 'Ringkas problem bulan ini', kirim: 'Ringkas problem bulan ini' },
         { label: 'Definisi metrik', kirim: '/definisi' },
       ],

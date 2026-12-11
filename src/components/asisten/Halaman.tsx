@@ -10,7 +10,7 @@
  * terakhir. Dengan begitu tidak mungkin ada angka di panel yang berbeda dari
  * angka di jawaban.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Clock, Info, PanelLeftClose, PanelRightClose } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { domainTersedia } from '@/lib/asisten/kebijakan';
@@ -29,11 +29,7 @@ export function HalamanBheesa({ user, demo }: { user: SessionUser; demo: boolean
   const [sheet, setSheet] = useState<'riwayat' | 'konteks' | null>(null);
   const gulir = useRef<HTMLDivElement>(null);
 
-  // Jawaban terbaru selalu terlihat tanpa pengguna menggulir sendiri.
-  useEffect(() => {
-    const el = gulir.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [b.utas, b.sibuk]);
+  // Gulir otomatis diurus <Percakapan> (satu aturan untuk panel, halaman, dan layar penuh).
 
   const terakhir = [...b.utas].reverse().find((p) => p.jawaban)?.jawaban ?? null;
 
@@ -107,7 +103,7 @@ export function HalamanBheesa({ user, demo }: { user: SessionUser; demo: boolean
             className="min-h-0 flex-1 overflow-y-auto p-3 desktop:p-4"
             style={{ maxHeight: 'calc(100dvh - 19rem)' }}
           >
-            <Percakapan user={user} utas={b.utas} sibuk={b.sibuk} galat={b.galat} luring={b.luring} onChip={b.kirim} onUlangi={b.ulangi} />
+            <Percakapan user={user} utas={b.utas} sibuk={b.sibuk} galat={b.galat} sesiHabis={b.sesiHabis} luring={b.luring} onChip={b.kirim} onUlangi={b.ulangi} />
           </div>
           <div className="shrink-0 border-t border-border p-3 desktop:p-4">
             <Komposer onKirim={b.kirim} onBatal={b.batal} sibuk={b.sibuk} luring={b.luring} tersedia={domainTersedia(user)} />

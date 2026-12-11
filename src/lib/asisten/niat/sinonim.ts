@@ -99,15 +99,27 @@ export const KATA_KABUR = ['performa', 'kinerja', 'laporan', 'data', 'ringkas', 
  * memakai kata tanya yang sama tetapi membawa subjeknya sendiri — dan itu
  * bukan pertanyaan PHM.
  *
- * Pembedanya panjang kalimat: kata tanya saja dihitung kabur hanya pada
- * kalimat sangat pendek (lihat `AMBANG_KATA_KABUR`). Lebih panjang dari itu,
- * subjeknya sudah disebut dan kalau subjek itu tidak dikenal, jawabannya
- * adalah fallback "tidak dikenali", bukan daftar modul.
+ * Pembedanya dua: kalimatnya sangat pendek (lihat `AMBANG_KATA_KABUR`) DAN
+ * tidak ada kata lain selain kata tanya, kata pengisi, atau kata waktu
+ * (`KATA_PENGISI`). Revisi 2026-12: "siapa presiden indonesia?" hanya tiga
+ * kata, tetapi membawa subjeknya sendiri; dulu dijawab "modul mana?", kini
+ * jatuh ke fallback "belum bisa menjawab" yang jujur.
  */
 export const KATA_TANYA = ['bagaimana', 'gimana', 'apa', 'berapa', 'kapan', 'siapa', 'kenapa', 'mengapa'];
 
 /** Jumlah kata maksimal agar kata tanya saja dianggap pertanyaan PHM yang kabur. */
 export const AMBANG_KATA_KABUR = 3;
+
+/**
+ * Kata yang tidak membawa subjek: pengisi percakapan dan penunjuk waktu.
+ * "Berapa bulan ini?" tetap kabur (tanya modulnya); "cuaca besok bagaimana"
+ * tidak, karena "cuaca" adalah subjek yang bukan milik PHM One.
+ */
+export const KATA_PENGISI = [
+  'ya', 'sih', 'dong', 'deh', 'nih', 'aja', 'saja', 'itu', 'ini', 'yang', 'ada', 'kah', 'nya', 'tuh',
+  'sekarang', 'hari', 'minggu', 'bulan', 'tahun', 'lalu', 'kemarin', 'besok', 'tadi', 'kini',
+  'saya', 'kita', 'kami', 'di', 'ke', 'dari', 'untuk', 'dengan', 'dan', 'atau', 'sudah', 'belum',
+];
 
 /**
  * Penanda bahwa kalimat ini MELANJUTKAN pertanyaan sebelumnya, bukan membuka

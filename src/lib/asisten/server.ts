@@ -16,7 +16,7 @@ import 'server-only';
  */
 import { randomUUID } from 'node:crypto';
 import { opsiDepartemen } from '../data/repositories/master';
-import { ymd } from '../format';
+import { namaSapaan, ymd } from '../format';
 import type { SessionUser } from '../types';
 import type { StatusHasil, ToolResult } from './amplop';
 import { REGISTRI, type DataAlat } from './alat/registri';
@@ -129,7 +129,7 @@ function blokBantuan(u: SessionUser): Blok[] {
     {
       type: 'teks',
       paragraf: [
-        `Halo ${u.name.split(' ')[0]}. Saya Bheesa, asisten data di PHM One. Saya hanya membaca dan merangkum — saya tidak bisa mengubah DPR, memetakan laporan Jarwo, mengubah PO, atau mengirim apa pun.`,
+        `Halo ${namaSapaan(u.name)}. Saya Bheesa, asisten data di PHM One. Saya hanya membaca dan merangkum — saya tidak bisa mengubah DPR, memetakan laporan Jarwo, mengubah PO, atau mengirim apa pun.`,
         `Yang bisa saya ringkas sesuai akses Anda: ${bisa.map((d) => LABEL_DOMAIN[d]).join(', ')}.`,
         'Setiap jawaban saya menyertakan periode yang dipakai, lingkup data Anda, sumbernya, waktu pengambilan, dan definisi metriknya.',
         `Yang belum bisa saya jawab: ${belum.join(' ')}`,
@@ -189,7 +189,7 @@ function blokPanduan(kunci: string, u: SessionUser): Blok[] {
       ...panduanTerdekat(p.judul.toLowerCase(), 2)
         .filter((x) => x.kunci !== p.kunci)
         .map((x) => ({ label: x.judul, kirim: x.judul })),
-      { label: 'Apa saja yang bisa ditanyakan?', kirim: '/bantuan' },
+      { label: 'Apa saja yang bisa ditanyakan?', kirim: 'Apa saja yang bisa ditanyakan?' },
     ]).slice(0, 3),
   });
   return blok;
@@ -202,7 +202,7 @@ function blokSapaan(u: SessionUser): Blok[] {
     {
       type: 'teks',
       paragraf: [
-        `Halo ${u.name.split(' ')[0]}, senang membantu.`,
+        `Halo ${namaSapaan(u.name)}, senang membantu.`,
         `Saya Bheesa, asisten data PHM One. Saya bisa merangkum ${bisa.map((d) => LABEL_DOMAIN[d]).join(', ')} sesuai akses Anda, dan menjelaskan cara memakai aplikasinya.`,
         'Pilih salah satu di bawah, atau tanyakan apa pun soal angka dan cara kerja PHM One.',
       ],
@@ -244,7 +244,7 @@ function blokMutasi(u: SessionUser): Blok[] {
       chips: unik([
         { label: 'Cara membuat DPR', kirim: 'Bagaimana cara membuat DPR baru?' },
         { label: 'Alur validasi', kirim: 'Bagaimana alur validasi laporan?' },
-        { label: 'Apa saja yang bisa ditanyakan?', kirim: '/bantuan' },
+        { label: 'Apa saja yang bisa ditanyakan?', kirim: 'Apa saja yang bisa ditanyakan?' },
       ]),
     },
   ];
@@ -264,7 +264,8 @@ function blokTidakDikenali(teks: string, u: SessionUser): Blok[] {
     {
       type: 'teks',
       paragraf: [
-        'Maaf, saya belum menangkap maksud pertanyaan itu.',
+        // Revisi 2026-12: jujur bahwa ini di luar kemampuan, bukan "belum menangkap maksud".
+        'Maaf, saya belum bisa menjawab pertanyaan itu.',
         `Yang bisa saya jawab: angka dari ${bisa.map((d) => LABEL_DOMAIN[d]).join(', ')} sesuai akses Anda, dan cara memakai PHM One — membuat DPR, arti tiap status, alur validasi, cara ekspor, sampai hak akses tiap role.`,
         'Saya tidak menjawab hal di luar PHM One, dan saya tidak pernah menebak angka.',
       ],
@@ -274,7 +275,7 @@ function blokTidakDikenali(teks: string, u: SessionUser): Blok[] {
       chips: unik([
         ...dekat.map((p) => ({ label: p.judul, kirim: p.judul })),
         ...bisa.slice(0, 2).map((d) => ({ label: LABEL_DOMAIN[d], kirim: CONTOH_DOMAIN[d] })),
-        { label: 'Apa saja yang bisa ditanyakan?', kirim: '/bantuan' },
+        { label: 'Apa saja yang bisa ditanyakan?', kirim: 'Apa saja yang bisa ditanyakan?' },
       ]).slice(0, 4),
     },
     { type: 'tautan', judul: 'Halaman terkait', tautan: [{ id: 'Bantuan & SOP', url: '/bantuan' }, { id: 'Dashboard', url: '/dashboard' }] },

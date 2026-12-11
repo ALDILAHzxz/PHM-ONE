@@ -41,11 +41,7 @@ export function BheesaLayarPenuh({
 
   const terakhir = [...b.utas].reverse().find((p) => p.jawaban)?.jawaban ?? null;
 
-  // Pesan baru selalu terlihat tanpa pengguna menggulir sendiri.
-  useEffect(() => {
-    const el = gulir.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [b.utas, b.sibuk]);
+  // Gulir otomatis diurus <Percakapan> (satu aturan untuk panel, halaman, dan layar penuh).
 
   // Esc keluar dari mode penuh.
   useEffect(() => {
@@ -140,6 +136,7 @@ export function BheesaLayarPenuh({
                 utas={b.utas}
                 sibuk={b.sibuk}
                 galat={b.galat}
+                sesiHabis={b.sesiHabis}
                 luring={b.luring}
                 onChip={b.kirim}
                 onUlangi={b.ulangi}
