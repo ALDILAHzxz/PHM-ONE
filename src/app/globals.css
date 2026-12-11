@@ -286,6 +286,16 @@
   color-scheme: dark;
 }
 
+/*
+ * Sudut tirai cincin Donat (ChartShell). Didaftarkan supaya `conic-gradient`
+ * dapat ditransisikan; tanpa dukungan @property cincin langsung tampil utuh.
+ */
+@property --sapu {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
