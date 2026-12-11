@@ -149,12 +149,21 @@ test('FASE 3 logo: berkas asli, tidak tergencet, dan ada di sidebar + login', as
   const kartu = page.locator('main img[src*="logo-phm"]').first();
   await expect(kartu).toBeVisible();
   await expect(kartu).toHaveAttribute('src', '/brand/logo-phm.svg');
-  const pola = page.locator('[aria-hidden="true"] img[src="/brand/logo-phm-white.svg"]');
-  expect(await pola.count()).toBeGreaterThanOrEqual(5);
-  for (const o of await pola.evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).opacity)))) {
-    expect(o).toBeGreaterThanOrEqual(0.05);
-    expect(o).toBeLessThanOrEqual(0.08);
-  }
+  // Putaran kedua: pola teratur lewat <pattern> SVG (satu ukuran, tanpa rotasi).
+  const pola = page.locator('[aria-hidden="true"] svg[data-pola-logo]');
+  await expect(pola).toHaveCount(1);
+  const isi = await pola.evaluate((el) => ({
+    opacity: Number(getComputedStyle(el).opacity),
+    href: [...el.querySelectorAll('pattern image')].map((i) => i.getAttribute('href')),
+    ukuran: [...el.querySelectorAll('pattern image')].map((i) => `${i.getAttribute('width')}x${i.getAttribute('height')}`),
+    rotasi: [...el.querySelectorAll('pattern, pattern image')].some((n) => n.hasAttribute('transform') || n.hasAttribute('patternTransform')),
+  }));
+  expect(isi.opacity).toBeGreaterThanOrEqual(0.05);
+  expect(isi.opacity).toBeLessThanOrEqual(0.08);
+  expect(isi.href.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(isi.href)).toEqual(new Set(['/brand/logo-phm-white.svg']));
+  expect(new Set(isi.ukuran).size, 'semua logo pola harus berukuran sama').toBe(1);
+  expect(isi.rotasi, 'pola tidak boleh diputar').toBe(false);
   expect(await page.locator('img[src*="logo-phm-white.png"], .cap-logo').count(), 'aset logo lama masih dipakai').toBe(0);
   const ukuran = await kartu.evaluate((el: HTMLImageElement) => ({
     alam: el.naturalWidth / el.naturalHeight,

@@ -494,7 +494,7 @@
 
 /* ---------------------------------------------------------------------------
    REV-C: latar halaman masuk (gradasi). Pola logonya ada di komponen
-   `LoginWatermark` — logo asli putih, opasitas 5–8%, posisi tetap.
+   `LoginWatermark` — pola teratur logo asli putih (SVG <pattern>), opasitas 5%.
 --------------------------------------------------------------------------- */
 @layer components {
   .latar-masuk {

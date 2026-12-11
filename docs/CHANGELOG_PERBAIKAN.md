@@ -1,7 +1,7 @@
 # Changelog perbaikan — revisi narasumber 2026-12
 
 Cabang: `fix/revisi-narasumber-2026-12` (dari `main` 2819a1a). Belum di-push.
-Rujukan: `Ihya PHM/PERBAIKAN_PHM-ONE.md` (bagian 3–9).
+Rujukan: dokumen revisi narasumber (bagian 3–9).
 Tangkapan layar: `docs/screens/sebelum/` dan `docs/screens/sesudah/`.
 
 | Commit | Tugas | Status |
@@ -15,8 +15,7 @@ Tangkapan layar: `docs/screens/sebelum/` dan `docs/screens/sesudah/`.
 | c0d8d6f | QA akhir + changelog | selesai |
 
 Hanya repositori PHM-ONE yang diubah. phmlaporanharian.tech dan
-phmjarwo-dasbor.netlify.app tidak disentuh. Folder `Ihya PHM/` hanya dibaca
-(sumber salinan logo) dan tidak ikut di-commit.
+phmjarwo-dasbor.netlify.app tidak disentuh.
 
 ---
 
@@ -31,11 +30,11 @@ favicon di halaman masuk tidak pernah tampil.
 
 **Perbaikan.**
 - `public/brand/logo-phm.svg`, `logo-phm-white.svg`, `logo-phm.png` disalin
-  byte-identik dari `Ihya PHM/` (hash diverifikasi). `logo-phm-white.png` lama
+  byte-identik dari aset logo yang diberikan (hash diverifikasi). `logo-phm-white.png` lama
   dihapus.
 - `PhmLogo` (varian warna/putih, opsi `tile` putih untuk latar gelap) dan
-  `LoginWatermark` (7 tanda logo putih, opacity 0,05–0,08, `aria-hidden`,
-  `pointer-events: none`) dipakai di halaman masuk, ganti sandi, sidebar,
+  `LoginWatermark` (pola logo putih, `aria-hidden`, `pointer-events: none`;
+  lihat "Putaran kedua" di bawah) dipakai di halaman masuk, ganti sandi, sidebar,
   header ponsel, Bheesa layar penuh, dan surat PO.
 - `scripts/brand-logo.mjs` membuat `src/app/icon.svg` (metadata C2PA dibuang),
   `src/app/apple-icon.png` (180 px, tile putih), dan `public/favicon.ico`
@@ -311,6 +310,19 @@ tidak di-commit.
    9,04:1, bingkainya 5,02:1). Bila diinginkan label yang lebih gelap, ganti
    `--prio-medium-bg` saja.
 5. Berkas yang **tidak** saya sentuh dan tidak saya commit: penghapusan
-   `CLAUDE.md` dan `DESIGN-PHM-REFERENSI.md`, folder `Ihya PHM/`, dan
+   `CLAUDE.md` dan `DESIGN-PHM-REFERENSI.md`, dan
    `PRD-perbaikan-blackbox.md`. Semuanya sudah ada di working tree sebelum
    pekerjaan ini dimulai.
+
+---
+
+## Putaran kedua (masukan sesudah peninjauan)
+
+1. **Pola logo di latar halaman masuk dibuat rapi.** Tujuh logo besar yang
+   diputar −14° s.d. +10° dengan ukuran berbeda terasa berantakan. Sekarang
+   `LoginWatermark` memakai `<pattern>` SVG: logo putih 80 px, tegak, satu
+   ukuran, disusun selang-seling seperti bata (petak 320×260 px), opasitas
+   tunggal 0,05. Pola berulang sendiri mengikuti ukuran layar. Tes FASE 3 di
+   `revisi-visual.spec.ts` kini memastikan pola memakai logo asli, semua logo
+   berukuran sama, tanpa rotasi, dengan opasitas 0,05–0,08. Bukti:
+   `sesudah/masuk-pola-rapi-1920.png` dan `masuk-pola-rapi-390.png`.
