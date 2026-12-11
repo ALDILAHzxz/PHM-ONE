@@ -13,6 +13,7 @@ import { TombolKembali } from '@/components/reports/TombolKembali';
 import { JenisBadge, PoBadge, PriorityBadge, StatusLengkap } from '@/components/ui/Badge';
 import { ButtonLink } from '@/components/ui/Button';
 import { Breadcrumb, Card, Catatan, Info } from '@/components/ui/Layout';
+import { RelativeTime } from '@/components/ui/RelativeTime';
 import { can, isLintasDepartemen } from '@/lib/auth/permissions';
 import { pathAman } from '@/lib/auth/routes';
 import { requireUser } from '@/lib/auth/session';
@@ -109,7 +110,9 @@ export default async function DetailProblem({ params, searchParams }: Props) {
                   <Info label="PIC Department">{b.picDepartments.join(', ')}</Info>
                   <Info label="Nama PIC">{b.picUsers.map((u) => u.name).join(', ')}</Info>
                   <Info label="Target selesai">{r.dueDate && fmtTanggal(r.dueDate)}</Info>
-                  <Info label="Aging">{`${b.aging} hari`}</Info>
+                  <Info label="Aging">
+                    <RelativeTime iso={r.reportedAt} nada="isi">{`${b.aging} hari`}</RelativeTime>
+                  </Info>
                   {r.sourceId && <Info label="Sumber">Jarwo {r.sourceId}</Info>}
                   <Info label="Tindakan sementara" className="col-span-2 desktop:col-span-3">
                     {r.temporaryAction}
