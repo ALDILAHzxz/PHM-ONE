@@ -12,7 +12,7 @@ Tangkapan layar: `docs/screens/sebelum/` dan `docs/screens/sesudah/`.
 | 5769ea3 | 3. Teks umur Problem Report | selesai |
 | aee8611 | 4. Chart putus-putus | selesai |
 | 0f97319 | 5. Chatbot Bheesa | selesai, **Tingkat 2** |
-| (commit ini) | QA akhir + changelog | selesai |
+| c0d8d6f | QA akhir + changelog | selesai |
 
 Hanya repositori PHM-ONE yang diubah. phmlaporanharian.tech dan
 phmjarwo-dasbor.netlify.app tidak disentuh. Folder `Ihya PHM/` hanya dibaca
