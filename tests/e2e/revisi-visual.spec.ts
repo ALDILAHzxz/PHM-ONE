@@ -144,8 +144,27 @@ for (const jalan of ['/dashboard', '/mpr', '/analysis'])
 
 test('FASE 3 logo: berkas asli, tidak tergencet, dan ada di sidebar + login', async ({ page }) => {
   await page.goto('/masuk');
-  const kartu = page.locator('img[src*="logo-phm"]').first();
+  // Revisi narasumber Des 2026: logo kartu = SVG asli berwarna; pola latar =
+  // SVG asli putih, dekoratif, tipis, tidak bisa diklik.
+  const kartu = page.locator('main img[src*="logo-phm"]').first();
   await expect(kartu).toBeVisible();
+  await expect(kartu).toHaveAttribute('src', '/brand/logo-phm.svg');
+  // Putaran kedua: pola teratur lewat <pattern> SVG (satu ukuran, tanpa rotasi).
+  const pola = page.locator('[aria-hidden="true"] svg[data-pola-logo]');
+  await expect(pola).toHaveCount(1);
+  const isi = await pola.evaluate((el) => ({
+    opacity: Number(getComputedStyle(el).opacity),
+    href: [...el.querySelectorAll('pattern image')].map((i) => i.getAttribute('href')),
+    ukuran: [...el.querySelectorAll('pattern image')].map((i) => `${i.getAttribute('width')}x${i.getAttribute('height')}`),
+    rotasi: [...el.querySelectorAll('pattern, pattern image')].some((n) => n.hasAttribute('transform') || n.hasAttribute('patternTransform')),
+  }));
+  expect(isi.opacity).toBeGreaterThanOrEqual(0.05);
+  expect(isi.opacity).toBeLessThanOrEqual(0.08);
+  expect(isi.href.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(isi.href)).toEqual(new Set(['/brand/logo-phm-white.svg']));
+  expect(new Set(isi.ukuran).size, 'semua logo pola harus berukuran sama').toBe(1);
+  expect(isi.rotasi, 'pola tidak boleh diputar').toBe(false);
+  expect(await page.locator('img[src*="logo-phm-white.png"], .cap-logo').count(), 'aset logo lama masih dipakai').toBe(0);
   const ukuran = await kartu.evaluate((el: HTMLImageElement) => ({
     alam: el.naturalWidth / el.naturalHeight,
     tampil: el.clientWidth / el.clientHeight,
@@ -183,27 +202,28 @@ test.describe('dengan gerak menyala', () => {
     await masuk(page, AKUN.PIMPINAN);
     await page.goto('/dashboard');
 
-    // Donat: tiap irisan digambar lewat stroke-dasharray, jadi atributnya ada
-    // dan nilainya tidak nol lagi setelah animasinya selesai.
-    const donat = page.locator('svg circle[stroke-dasharray]').first();
-    await expect(donat).toBeAttached();
-    // Animasinya menunggu elemennya masuk pandangan, jadi harus digulir dulu —
-    // itu justru yang diuji: sebelum digulir nilainya masih 0.
-    expect(Number((await donat.getAttribute('stroke-dasharray'))!.split(' ')[0])).toBe(0);
-    await donat.scrollIntoViewIfNeeded();
-    await expect
-      .poll(async () => Number((await donat.getAttribute('stroke-dasharray'))!.split(' ')[0]), { timeout: 5_000 })
-      .toBeGreaterThan(0);
+    // Grafik dibuka lewat tirai (ChartShell): sebelum terlihat fasenya
+    // `tunggu`, sesudah digulir masuk pandangan menjadi `selesai` dan gaya
+    // animasinya dicabut. Grafik paling bawah dipakai supaya "sebelum" pasti
+    // belum terlihat.
+    const grafik = page.locator('[data-grafik]').last();
+    await expect(grafik).toHaveAttribute('data-grafik', 'tunggu');
+    await grafik.scrollIntoViewIfNeeded();
+    await expect(grafik).toHaveAttribute('data-grafik', 'selesai', { timeout: 5_000 });
 
-    // Garis tren: digambar kiri→kanan dengan stroke-dashoffset 1 → 0.
+    // Donat: irisan berupa bidang terisi, bukan garis putus-putus.
+    const cincin = page.locator('svg[data-cincin]').first();
+    await cincin.scrollIntoViewIfNeeded();
+    await expect.poll(() => cincin.evaluate((el) => getComputedStyle(el).maskImage), { timeout: 5_000 }).toBe('none');
+    expect(await cincin.locator('path').count()).toBeGreaterThan(0);
+
+    // Garis tren: tirai kiri→kanan, lalu dicabut. Garisnya tidak pernah memakai dasharray.
     await page.goto('/analysis');
-    const garis = page.locator('figure polyline[stroke-dasharray]').first();
-    await expect(garis).toBeAttached();
+    const garis = page.locator('figure polyline').first();
     await garis.scrollIntoViewIfNeeded();
-    await expect
-      // Nilai terhitungnya panjang ("0px"), jadi parseFloat, bukan Number.
-      .poll(async () => parseFloat(await garis.evaluate((el) => getComputedStyle(el).strokeDashoffset)), { timeout: 5_000 })
-      .toBeLessThan(0.05);
+    const tirai = page.locator('[data-tirai-garis]').first();
+    await expect.poll(() => tirai.evaluate((el) => getComputedStyle(el).clipPath), { timeout: 5_000 }).toBe('none');
+    expect(await garis.evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe('none');
 
     // Angka KPI berakhir di nilai sebenarnya, bukan tertinggal di 0.
     await page.goto('/dashboard');

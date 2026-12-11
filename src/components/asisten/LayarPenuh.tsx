@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn';
 import { domainTersedia } from '@/lib/asisten/kebijakan';
 import type { SessionUser } from '@/lib/types';
 import { TombolTema } from '../layout/TombolTema';
-import { Logo } from '../layout/Logo';
+import { PhmLogo } from '../brand/PhmLogo';
 import { Dialog } from '../ui/Dialog';
 import { Komposer } from './Komposer';
 import { Percakapan } from './Percakapan';
@@ -41,11 +41,7 @@ export function BheesaLayarPenuh({
 
   const terakhir = [...b.utas].reverse().find((p) => p.jawaban)?.jawaban ?? null;
 
-  // Pesan baru selalu terlihat tanpa pengguna menggulir sendiri.
-  useEffect(() => {
-    const el = gulir.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [b.utas, b.sibuk]);
+  // Gulir otomatis diurus <Percakapan> (satu aturan untuk panel, halaman, dan layar penuh).
 
   // Esc keluar dari mode penuh.
   useEffect(() => {
@@ -82,7 +78,7 @@ export function BheesaLayarPenuh({
       */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
         <span className="flex min-w-0 items-center gap-2">
-          <Logo className="size-8" tile />
+          <PhmLogo className="size-8" tile />
           <span className="text-h3 font-bold">Bheesa</span>
         </span>
 
@@ -140,6 +136,7 @@ export function BheesaLayarPenuh({
                 utas={b.utas}
                 sibuk={b.sibuk}
                 galat={b.galat}
+                sesiHabis={b.sesiHabis}
                 luring={b.luring}
                 onChip={b.kirim}
                 onUlangi={b.ulangi}

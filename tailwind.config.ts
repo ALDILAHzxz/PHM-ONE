@@ -23,6 +23,9 @@ const config: Config = {
         foreground: 'var(--foreground)',
         card: 'var(--card)',
         muted: { DEFAULT: 'var(--muted)', foreground: 'var(--muted-foreground)' },
+        // Teks meta sekunder (umur laporan). Bukan `meta` saja: nama itu sudah
+        // dipakai ukuran huruf `text-meta`.
+        'meta-fg': 'var(--text-meta)',
         border: 'var(--border)',
         'border-kuat': 'var(--border-kuat)',
         accent: 'var(--accent)',

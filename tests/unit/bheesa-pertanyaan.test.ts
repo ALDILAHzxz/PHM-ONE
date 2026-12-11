@@ -207,9 +207,14 @@ describe('sapaan, permintaan menulis, dan pertanyaan tak dikenali', () => {
 
   it('pertanyaan tak dikenali memberi saran, bukan sekadar daftar modul', () => {
     const u = orang[0];
-    for (const t of ['Berapa harga saham hari ini?', 'Cuaca Jakarta besok bagaimana?', 'asdkjhasd kjhasd']) {
+    for (const t of ['Berapa harga saham hari ini?', 'Cuaca Jakarta besok bagaimana?', 'asdkjhasd kjhasd', 'siapa presiden indonesia?', 'cuaca besok bagaimana']) {
       const j = jawabSah(u, t, `luar topik "${t}"`);
       const b = j.blok as Blok[];
+      // Revisi 2026-12: jawaban jujur, bukan "modul mana?" dan bukan angka.
+      expect(j.alat, `"${t}" sampai memanggil tool data`).toBeUndefined();
+      expect(b.some((x) => x.type === 'klarifikasi'), `"${t}" dijawab dengan pertanyaan balik soal modul`).toBe(false);
+      const teks = b.find((x) => x.type === 'teks');
+      expect(teks?.type === 'teks' && teks.paragraf[0], `"${t}" tidak mengaku belum bisa`).toBe('Maaf, saya belum bisa menjawab pertanyaan itu.');
       // Tiga hal yang membuat fallback berguna: penjelasan, saran, tautan.
       expect(b.some((x) => x.type === 'teks'), `"${t}" tidak menjelaskan apa pun`).toBe(true);
       const chips = b.find((x) => x.type === 'lanjutan');

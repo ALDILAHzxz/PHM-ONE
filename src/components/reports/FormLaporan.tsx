@@ -14,6 +14,7 @@ import type { Opsi } from '@/lib/data/repositories/master';
 import type { Dampak, Priority, Shift } from '@/lib/types';
 import { UnggahMedia, useUnggah } from '../media/UnggahMedia';
 import { ChipTerkunci, PriorityBadge } from '../ui/Badge';
+import { TandaPrioritas } from '../ui/PriorityBadge';
 import { BarAksiBawah } from '../ui/BarAksiBawah';
 import { AlasanNonaktif, Button } from '../ui/Button';
 import { Combobox } from '../ui/Combobox';
@@ -416,6 +417,7 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
               <div className="flex flex-wrap gap-2">
                 {PRIORITIES.map((p) => (
                   <Pil key={p} on={v.priority === p} onClick={() => pilihPriority(p)}>
+                    <TandaPrioritas priority={p} />
                     {p}
                   </Pil>
                 ))}

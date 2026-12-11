@@ -54,24 +54,10 @@ export function useGerakAman() {
 }
 
 /**
- * Satu pintu bagi semua grafik: pasang `ref` pada bungkusnya, lalu pakai
- * `jalan` untuk memilih keadaan akhir.
- *
- * `jalan` bernilai `true` segera sesudah terpasang bila pengguna meminta gerak
- * dikurangi — jadi pemanggil cukup menulis satu keadaan akhir, tidak perlu
- * mencabangkan markup. Yang dicabangkan hanya `transition`-nya.
- *
- * Berjalan sekali per elemen (`once: true`), seperti primitif lain di berkas ini.
+ * Grafik (fase animasi, tirai, batang) tinggal di `ChartShell.tsx`. Diekspor
+ * ulang di sini supaya impor lama tetap berlaku.
  */
-export function useTampil<T extends Element>(amount = 0.25) {
-  const ref = useRef<T>(null);
-  const terlihat = useInView(ref, { once: true, amount });
-  const diam = useGerakAman();
-  return { ref, jalan: diam || terlihat, diam };
-}
-
-/** Lama animasi gambar grafik, dalam milidetik. */
-export const DURASI_GRAFIK = 850;
+export { BatangTumbuh, DURASI_GRAFIK } from './ChartShell';
 
 /** Satu blok yang memudar naik saat pertama kali terlihat. */
 export function Muncul({
@@ -205,36 +191,4 @@ export function AngkaNaik({ nilai, durasi = 900 }: { nilai: number; durasi?: num
   }, [diam, terlihat, nilai, durasi]);
 
   return <span ref={ref}>{fmtAngka(tampil)}</span>;
-}
-
-/** Batang chart yang tumbuh dari 0 saat masuk viewport. */
-export function BatangTumbuh({
-  panjang,
-  className,
-  tegak = false,
-  delay = 0,
-}: {
-  /** Panjang akhir dalam persen (0–100). */
-  panjang: number;
-  className?: string;
-  /** true = tumbuh ke atas (bar chart vertikal), false = ke kanan. */
-  tegak?: boolean;
-  delay?: number;
-}) {
-  const diam = useGerakAman();
-  const sisi = tegak ? 'height' : 'width';
-  const akhir = `${Math.max(0, Math.min(100, panjang))}%`;
-
-  if (diam) return <span className={className} style={{ [sisi]: akhir }} aria-hidden />;
-
-  return (
-    <motion.span
-      className={className}
-      aria-hidden
-      initial={{ [sisi]: '0%' }}
-      whileInView={{ [sisi]: akhir }}
-      viewport={{ once: true, amount: 0.3 }}
-      transition={{ duration: 0.7, delay, ease: [0.22, 0.61, 0.36, 1] }}
-    />
-  );
 }

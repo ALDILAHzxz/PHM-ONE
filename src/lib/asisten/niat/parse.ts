@@ -27,7 +27,7 @@ import {
   cocok, cocokSalahSatu, hitungCocok, normalkan,
   KATA_ALAT, KATA_BANTUAN, KATA_BELUM, KATA_DEFINISI, KATA_DOMAIN, KATA_IMPROVEMENT, KATA_KABUR, KATA_KUAT, KATA_MILIK_SAYA,
   KATA_LANJUT, KATA_MUTASI, KATA_OVERDUE, KATA_PRIORITAS, KATA_RUSAK, KATA_SAPAAN, KATA_STATUS, KATA_TANYA, KATA_TERBAIK,
-  AMBANG_KATA_KABUR,
+  AMBANG_KATA_KABUR, KATA_PENGISI,
 } from './sinonim';
 
 export const ALAT = [
@@ -366,11 +366,19 @@ export function parse(teks: string, o: OpsiParse): Niat {
     // daftar modul telanjang bukan jawaban untuk "berapa harga saham hari
     // ini?". Pemanggil (server) menanganinya sebagai pertanyaan tak dikenali
     // dengan saran yang benar-benar menolong.
-    const nKata = t.trim().split(/\s+/).filter(Boolean).length;
+    const kata = t.trim().split(/\s+/).filter(Boolean);
+    // Kata yang membawa subjek: bukan kata tanya, pengisi/waktu, kata kabur
+    // ("kondisinya" = "kondisi" + -nya), atau angka.
+    const tanpaSubjek = (w: string) => {
+      const akar = w.length > 5 ? w.replace(/nya$/, '') : w;
+      return KATA_TANYA.includes(akar) || KATA_PENGISI.includes(akar) || KATA_KABUR.includes(akar) || /^\d+$/.test(w);
+    };
+    const subjek = kata.filter((w) => !tanpaSubjek(w));
     const kabur =
       cocokSalahSatu(t, KATA_KABUR) ||
-      // Kata tanya telanjang pada kalimat sangat pendek: kabur, bukan asing.
-      (nKata <= AMBANG_KATA_KABUR && cocokSalahSatu(t, KATA_TANYA));
+      // Kata tanya telanjang pada kalimat sangat pendek tanpa subjek lain:
+      // kabur, bukan asing. Ada subjek yang tidak dikenal → fallback jujur.
+      (kata.length <= AMBANG_KATA_KABUR && subjek.length === 0 && cocokSalahSatu(t, KATA_TANYA));
     if (kabur) return { ...niat, keyakinan: 0.4, klarifikasi: klarifikasiDomain(o.domainHalaman) };
     return { ...niat, keyakinan: 0.2, klarifikasi: null };
   }

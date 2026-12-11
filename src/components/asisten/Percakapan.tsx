@@ -11,12 +11,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LoaderCircle, RotateCcw, WifiOff } from 'lucide-react';
 import { AvatarBheesa } from './AvatarBheesa';
-import { fmtJam } from '@/lib/format';
-import { CONTOH_DOMAIN } from '@/lib/asisten/niat/parse';
+import { fmtJam, namaSapaan } from '@/lib/format';
 import { domainTersedia, LABEL_DOMAIN } from '@/lib/asisten/kebijakan';
 import type { Putaran } from '@/lib/asisten/jawaban';
 import type { SessionUser } from '@/lib/types';
-import { Chip, DaftarBlok } from './Balok';
+import { chipSambutan } from '@/lib/asisten/chip';
+import { Chip, DaftarBlok, SibukChip, type KirimChip } from './Balok';
 
 const TAHAP = ['Memahami pertanyaan…', 'Memeriksa izin akses…', 'Membaca data Proto…', 'Menghitung…', 'Menyusun jawaban…'];
 
@@ -25,6 +25,7 @@ export function Percakapan({
   utas,
   sibuk,
   galat,
+  sesiHabis = false,
   luring,
   onChip,
   onUlangi,
@@ -34,74 +35,120 @@ export function Percakapan({
   utas: Putaran[];
   sibuk: boolean;
   galat: string | null;
+  sesiHabis?: boolean;
   luring: boolean;
-  onChip: (teks: string) => void;
+  onChip: KirimChip;
   onUlangi: () => void;
   /** Panel sempit: sambutan ditulis lebih pendek. */
   ringkas?: boolean;
 }) {
   const bawah = useRef<HTMLDivElement>(null);
+  const putaranAkhir = useRef<HTMLElement>(null);
+  const nJawab = utas.filter((p) => p.jawaban).length;
+  const lalu = useRef(nJawab);
+
+  /*
+   * Gulir otomatis. Saat bertanya atau menunggu: ke dasar, supaya gelembung
+   * dan indikator mengetik terlihat. Saat jawaban tiba: ke AWAL putaran itu
+   * (pertanyaan + baris pertama jawaban). Dulu selalu ke dasar, sehingga pada
+   * jawaban panjang yang terlihat hanya sumber dan chip lanjutan, dan pengguna
+   * tidak melihat jawabannya muncul.
+   */
   useEffect(() => {
-    bawah.current?.scrollIntoView({ block: 'end' });
-  }, [utas.length, sibuk]);
+    const jawabanBaru = nJawab > lalu.current && !sibuk && Boolean(utas.at(-1)?.jawaban);
+    lalu.current = nJawab;
+    if (jawabanBaru) gulirKe(putaranAkhir.current, 'awal');
+    else gulirKe(bawah.current, 'akhir');
+  }, [utas, nJawab, sibuk, galat]);
 
   const tersedia = domainTersedia(user);
 
   return (
-    <div className="space-y-4">
-      {luring && (
-        <p className="flex items-center gap-2 rounded-kontrol border border-status-overdue bg-status-overdue-soft px-3 py-2 text-meta font-semibold text-status-overdue-strong">
-          <WifiOff className="size-4 shrink-0" aria-hidden />
-          Anda sedang offline. Bheesa membaca data dari server, jadi pertanyaan belum bisa dikirim.
-        </p>
-      )}
-
-      {utas.length === 0 && <Sambutan user={user} tersedia={tersedia} onChip={onChip} ringkas={ringkas} />}
-
-      {utas.map((p) => (
-        <article key={p.id} className="space-y-2">
-          <p className="ml-auto w-fit max-w-[85%] rounded-kartu rounded-br-sm bg-primary-solid px-3 py-2 text-body text-primary-foreground">
-            {p.tanya}
+    <SibukChip.Provider value={sibuk}>
+      <div className="space-y-4">
+        {luring && (
+          <p className="flex items-center gap-2 rounded-kontrol border border-status-overdue bg-status-overdue-soft px-3 py-2 text-meta font-semibold text-status-overdue-strong">
+            <WifiOff className="size-4 shrink-0" aria-hidden />
+            Anda sedang offline. Bheesa membaca data dari server, jadi pertanyaan belum bisa dikirim.
           </p>
-          {p.jawaban && (
-            <div className="space-y-2">
-              <p className="flex items-center gap-1.5 text-th text-muted-foreground">
-                <AvatarBheesa className="size-5 text-primary" />
-                Bheesa · {fmtJam(p.jawaban.dibuatPada)} WIB
-              </p>
-              <DaftarBlok blok={p.jawaban.blok} onChip={onChip} />
-            </div>
-          )}
-        </article>
-      ))}
+        )}
 
-      {sibuk && <Memuat />}
+        {utas.length === 0 && <Sambutan user={user} tersedia={tersedia} onChip={onChip} ringkas={ringkas} />}
 
-      {galat && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-2 rounded-kontrol border border-status-overdue bg-status-overdue-soft px-3 py-2 text-meta font-semibold text-status-overdue-strong"
-        >
-          <span className="min-w-0 flex-1">{galat}</span>
-          {/* Pertanyaannya dibuang dari utas saat gagal, jadi tanpa tombol ini
-              satu-satunya cara mencoba lagi adalah mengetiknya ulang. */}
-          <button
-            type="button"
-            onClick={onUlangi}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-kontrol border border-status-overdue bg-card px-3 font-semibold text-status-overdue-strong hover:bg-status-overdue-soft"
+        {utas.map((p, i) => (
+          <article key={p.id} ref={i === utas.length - 1 ? putaranAkhir : undefined} className="space-y-2">
+            <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-kartu rounded-br-sm bg-primary-solid px-3 py-2 text-body text-primary-foreground">
+              {p.label ?? p.tanya}
+            </p>
+            {p.jawaban && (
+              <div className="space-y-2">
+                <p className="flex items-center gap-1.5 text-th text-muted-foreground">
+                  <AvatarBheesa className="size-5 text-primary" />
+                  Bheesa · {fmtJam(p.jawaban.dibuatPada)} WIB
+                </p>
+                <DaftarBlok blok={p.jawaban.blok} onChip={onChip} />
+              </div>
+            )}
+          </article>
+        ))}
+
+        {sibuk && <Memuat />}
+
+        {galat && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-2 rounded-kontrol border border-status-overdue bg-status-overdue-soft px-3 py-2 text-meta font-semibold text-status-overdue-strong"
           >
-            <RotateCcw className="size-4" aria-hidden />
-            Coba lagi
-          </button>
-        </div>
-      )}
+            <span className="min-w-0 flex-1">{galat}</span>
+            {/* Pertanyaannya dibuang dari utas saat gagal, jadi tanpa tombol ini
+                satu-satunya cara mencoba lagi adalah mengetiknya ulang. Sesi
+                habis: mencoba lagi pasti gagal, jadi tawarkan masuk ulang. */}
+            {sesiHabis ? (
+              <Link
+                href="/masuk?alasan=sesi"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-kontrol border border-status-overdue bg-card px-3 font-semibold text-status-overdue-strong hover:bg-status-overdue-soft"
+              >
+                Masuk ulang
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={onUlangi}
+                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-kontrol border border-status-overdue bg-card px-3 font-semibold text-status-overdue-strong hover:bg-status-overdue-soft"
+              >
+                <RotateCcw className="size-4" aria-hidden />
+                Coba lagi
+              </button>
+            )}
+          </div>
+        )}
 
-      <div ref={bawah} aria-hidden />
-      <div aria-live="polite" className="sr-only">
-        {sibuk ? 'Bheesa sedang menyiapkan jawaban.' : utas.at(-1)?.jawaban ? 'Jawaban Bheesa sudah siap.' : ''}
+        <div ref={bawah} aria-hidden />
+        <div aria-live="polite" className="sr-only">
+          {sibuk ? 'Bheesa sedang menyiapkan jawaban.' : utas.at(-1)?.jawaban ? 'Jawaban Bheesa sudah siap.' : ''}
+        </div>
       </div>
-    </div>
+    </SibukChip.Provider>
   );
+}
+
+/**
+ * Gulir hanya wadah gulir terdekat (`overflow-y: auto|scroll`).
+ *
+ * Bukan `scrollIntoView`: fungsi itu ikut menggulir setiap leluhur, termasuk
+ * panel `position: fixed` yang `overflow: hidden`. Di ponsel akibatnya kepala
+ * panel (judul dan tombol Tutup) terdorong keluar layar.
+ */
+function gulirKe(el: HTMLElement | null, posisi: 'awal' | 'akhir') {
+  if (!el) return;
+  let g = el.parentElement;
+  while (g && !/(auto|scroll)/.test(getComputedStyle(g).overflowY)) g = g.parentElement;
+  if (!g || g === document.body || g === document.documentElement) {
+    el.scrollIntoView({ block: posisi === 'awal' ? 'start' : 'end' });
+    return;
+  }
+  if (posisi === 'akhir') g.scrollTop = g.scrollHeight;
+  else g.scrollTop += el.getBoundingClientRect().top - g.getBoundingClientRect().top - 12;
 }
 
 function Memuat() {
@@ -133,10 +180,10 @@ function Sambutan({
 }: {
   user: SessionUser;
   tersedia: ReturnType<typeof domainTersedia>;
-  onChip: (teks: string) => void;
+  onChip: KirimChip;
   ringkas?: boolean;
 }) {
-  const nama = user.name.split(' ')[0];
+  const nama = namaSapaan(user.name);
   return (
     <div className="rounded-kartu border border-border bg-card p-4 shadow-kartu">
       <p className="flex items-center gap-2 text-h3 font-semibold">
@@ -155,14 +202,11 @@ function Sambutan({
         </p>
       )}
       <ul className="mt-3 flex flex-wrap gap-1.5">
-        {tersedia.map((d) => (
-          <li key={d}>
-            <Chip onClick={() => onChip(CONTOH_DOMAIN[d])}>{CONTOH_DOMAIN[d]}</Chip>
+        {chipSambutan(tersedia).map((c) => (
+          <li key={c.id}>
+            <Chip chip={c} onPilih={onChip} />
           </li>
         ))}
-        <li>
-          <Chip onClick={() => onChip('/bantuan')}>Apa saja yang bisa ditanyakan?</Chip>
-        </li>
       </ul>
       <p className="mt-3 text-th text-muted-foreground">
         Butuh penjelasan fitur lain?{' '}

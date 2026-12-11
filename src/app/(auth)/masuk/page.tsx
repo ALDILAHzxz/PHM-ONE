@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { FormMasuk } from '@/components/auth/FormMasuk';
-import { Logo } from '@/components/layout/Logo';
+import { LoginWatermark } from '@/components/brand/LoginWatermark';
+import { PhmLogo } from '@/components/brand/PhmLogo';
 import { pathAman } from '@/lib/auth/routes';
 import { getUser } from '@/lib/auth/session';
 import { NIK_DEMO, SANDI_DEMO } from '@/lib/data/seed/master';
@@ -29,19 +30,18 @@ export default async function Masuk({ searchParams }: { searchParams: Promise<SP
 
   return (
     /*
-     * REV-C: latar tidak lagi polos. Dua lapis di belakang kartu:
-     * 1. gradasi navy -> indigo dengan sentuhan coral di pojok kanan atas;
-     * 2. pola logo PHM berulang dalam grid diagonal (-20deg), opasitas 8%.
-     * Keduanya dekoratif murni, jadi aria-hidden dan tidak bisa difokus.
+     * Latar dua lapis di belakang kartu, keduanya dekoratif murni:
+     * 1. gradasi navy -> indigo dengan sentuhan coral di pojok kanan atas (REV-C);
+     * 2. pola logo PHM asli, putih, opasitas 5–8% (revisi narasumber Des 2026).
      */
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-sidebar">
       <div aria-hidden className="pointer-events-none absolute inset-0 latar-masuk" />
-      <div aria-hidden className="pointer-events-none absolute inset-0 cap-logo" />
+      <LoginWatermark />
 
       <main className="relative mx-auto flex w-full max-w-[26.25rem] flex-1 flex-col justify-center px-4 py-8">
         <div className="kartu p-6 shadow-modal">
           <div className="mb-6 text-center">
-            <Logo className="mx-auto size-14 desktop:size-16" priority />
+            <PhmLogo className="mx-auto w-24 desktop:w-28" />
             <h1 className="mt-3 text-h1-hp font-bold">PHM-ONE</h1>
             <p className="text-body text-muted-foreground">PT Putra Hatim Mandiri</p>
           </div>

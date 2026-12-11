@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, CalendarClock, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PriorityBadge, StatusLengkap } from '../ui/Badge';
+import { RelativeTime } from '../ui/RelativeTime';
 import { cn } from '@/lib/cn';
 import type { BarisLaporan } from '@/lib/data/repositories/reports';
 import { fmtTanggal, fmtTanggalPendek, fmtJam } from '@/lib/format';
@@ -91,9 +92,11 @@ export function ReportList({ rows, dari, label = 'Daftar problem report' }: { ro
                   <td className={cn(td, 'angka-rata whitespace-nowrap')}>
                     {r.dueDate ? fmtTanggalPendek(r.dueDate) : '–'}
                     {r.lewatTarget > 0 && <span className="block font-semibold text-status-overdue-strong">Lewat {r.lewatTarget} hari</span>}
-                    <span className="block text-muted-foreground lebar:hidden">umur {r.aging} hari</span>
+                    <RelativeTime iso={r.reportedAt} className="block lebar:hidden">umur {r.aging} hari</RelativeTime>
                   </td>
-                  <td className={cn(td, SEMPIT, 'angka-rata whitespace-nowrap')}>{r.aging} hari</td>
+                  <td className={cn(td, SEMPIT, 'angka-rata whitespace-nowrap')}>
+                    <RelativeTime iso={r.reportedAt} nada="isi">{r.aging} hari</RelativeTime>
+                  </td>
                   <td className={td}>
                     <StatusLengkap status={r.status} overdue={r.overdue} ditolak={r.ditolak} className="flex-col items-start" />
                   </td>
@@ -138,10 +141,14 @@ export function KartuList({ rows, dari, label, kanan }: { rows: BarisLaporan[]; 
                   <Users className="size-4" aria-hidden /> PIC {pic.teks}
                 </span>
                 {r.dueDate && (
-                  <span className={cn('angka-rata inline-flex items-center gap-1', r.lewatTarget > 0 && 'font-semibold text-status-overdue-strong')}>
-                    <CalendarClock className="size-4" aria-hidden />
+                  <span className="angka-rata inline-flex items-center gap-1">
+                    <CalendarClock className={cn('size-4', r.lewatTarget > 0 && 'text-status-overdue-strong')} aria-hidden />
                     {/* DSH-03: selisihnya disebutkan, bukan hanya tanggal targetnya. */}
-                    {r.lewatTarget > 0 ? `Lewat target ${r.lewatTarget} hari` : `Target ${fmtTanggalPendek(r.dueDate)}`} · umur {r.aging} hari
+                    <span className={cn(r.lewatTarget > 0 && 'font-semibold text-status-overdue-strong')}>
+                      {r.lewatTarget > 0 ? `Lewat target ${r.lewatTarget} hari` : `Target ${fmtTanggalPendek(r.dueDate)}`}
+                    </span>
+                    <span aria-hidden>·</span>
+                    <RelativeTime iso={r.reportedAt}>umur {r.aging} hari</RelativeTime>
                   </span>
                 )}
                 {kanan?.(r)}

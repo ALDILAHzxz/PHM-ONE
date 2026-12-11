@@ -211,6 +211,8 @@ export type Permintaan = z.infer<typeof Permintaan>;
 export interface Putaran {
   id: string;
   tanya: string;
+  /** Teks chip yang diklik, bila berbeda dari `tanya` (mis. chip yang mengirim "/definisi"). */
+  label?: string;
   pada: string;
   jawaban: Jawaban | null;
 }

@@ -10,12 +10,14 @@
  * data, bukan perintah (SPEC §6).
  */
 import Link from 'next/link';
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { BookOpen, ChevronDown, CircleAlert, Clock, Database, ExternalLink, Info, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { fmtJam, fmtTanggal } from '@/lib/format';
 import type { Blok, Nada } from '@/lib/asisten/jawaban';
+import { chipDariServer, type ChipSaran } from '@/lib/asisten/chip';
 import { Badge, type NadaBadge } from '../ui/Badge';
+import { isPriority, PriorityBadge } from '../ui/PriorityBadge';
 import { BarH, Garis } from '../ui/Charts';
 
 const LENCANA: Record<Nada, NadaBadge> = {
@@ -42,7 +44,17 @@ const TEKS: Record<Nada, string> = {
   info: 'text-status-open-strong',
 };
 
-export function DaftarBlok({ blok, onChip }: { blok: Blok[]; onChip: (teks: string) => void }) {
+/** Dikirim chip: prompt untuk server, label untuk gelembung pertanyaan. */
+export type KirimChip = (prompt: string, label?: string) => void;
+
+/**
+ * `true` selagi Bheesa menyiapkan jawaban. Semua chip di bawah penyedia ini
+ * dimatikan, supaya klik kedua tidak hilang diam-diam (dulu `kirim` menolak
+ * tanpa tanda apa pun dan chip terlihat "tidak bereaksi").
+ */
+export const SibukChip = createContext(false);
+
+export function DaftarBlok({ blok, onChip }: { blok: Blok[]; onChip: KirimChip }) {
   return (
     <div className="space-y-3">
       {blok.map((b, i) => (
@@ -52,7 +64,7 @@ export function DaftarBlok({ blok, onChip }: { blok: Blok[]; onChip: (teks: stri
   );
 }
 
-function SatuBlok({ blok: b, onChip }: { blok: Blok; onChip: (teks: string) => void }) {
+function SatuBlok({ blok: b, onChip }: { blok: Blok; onChip: KirimChip }) {
   switch (b.type) {
     case 'ringkasan':
       return (
@@ -200,11 +212,16 @@ function SatuBlok({ blok: b, onChip }: { blok: Blok; onChip: (teks: string) => v
                       <span className={cn('absolute inset-y-0 left-0 w-1', GARIS[it.nada])} aria-hidden />
                       <span className="flex flex-wrap items-center gap-1.5">
                         <span className="text-formlabel font-semibold">{it.id}</span>
-                        {it.lencana.map((l) => (
-                          <Badge key={l} nada={LENCANA[it.nada]}>
-                            {l}
-                          </Badge>
-                        ))}
+                        {/* Prioritas memakai badge prioritas yang sama dengan halaman lain. */}
+                        {it.lencana.map((l) =>
+                          isPriority(l) ? (
+                            <PriorityBadge key={l} priority={l} />
+                          ) : (
+                            <Badge key={l} nada={LENCANA[it.nada]}>
+                              {l}
+                            </Badge>
+                          ),
+                        )}
                       </span>
                       <span className="mt-0.5 block text-meta">{it.judul}</span>
                       <span className="mt-0.5 block text-th text-muted-foreground">{it.meta}</span>
@@ -250,9 +267,9 @@ function SatuBlok({ blok: b, onChip }: { blok: Blok; onChip: (teks: string) => v
             {/* Kunci memuat indeks: dua chip dengan `kirim` sama sudah dibuang
                 di server, tapi kunci yang unik membuat React tidak pernah lagi
                 diam-diam membuang salah satu chip bila itu terlewat. */}
-            {b.opsi.map((o, i) => (
-              <li key={`${i}-${o.kirim}`}>
-                <Chip onClick={() => onChip(o.kirim)}>{o.label}</Chip>
+            {b.opsi.map(chipDariServer).map((c) => (
+              <li key={c.id}>
+                <Chip chip={c} onPilih={onChip} />
               </li>
             ))}
           </ul>
@@ -277,9 +294,9 @@ function SatuBlok({ blok: b, onChip }: { blok: Blok; onChip: (teks: string) => v
     case 'lanjutan':
       return (
         <ul className="flex flex-wrap gap-1.5">
-          {b.chips.map((c, i) => (
-            <li key={`${i}-${c.kirim}`}>
-              <Chip onClick={() => onChip(c.kirim)}>{c.label}</Chip>
+          {b.chips.map(chipDariServer).map((c) => (
+            <li key={c.id}>
+              <Chip chip={c} onPilih={onChip} />
             </li>
           ))}
         </ul>
@@ -319,14 +336,23 @@ function SatuBlok({ blok: b, onChip }: { blok: Blok; onChip: (teks: string) => v
   }
 }
 
-export function Chip({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+/**
+ * Satu chip saran. Selalu `type="button"`: chip yang berada di dalam `<form>`
+ * tanpa tipe akan men-submit form dan memuat ulang halaman.
+ */
+export function Chip({ chip, onPilih }: { chip: ChipSaran; onPilih: KirimChip }) {
+  const sibuk = useContext(SibukChip);
   return (
     <button
       type="button"
-      onClick={onClick}
-      className="inline-flex min-h-9 items-center rounded-pil border border-primary bg-card px-3 text-meta font-semibold text-primary transition-colors hover:bg-accent"
+      data-chip={chip.id}
+      disabled={sibuk}
+      onClick={() => {
+        if (!sibuk) onPilih(chip.prompt, chip.label);
+      }}
+      className="inline-flex min-h-9 items-center rounded-pil border border-primary bg-card px-3 text-left text-meta font-semibold text-primary transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card"
     >
-      {children}
+      {chip.label}
     </button>
   );
 }

@@ -28,8 +28,11 @@ interface Nilai {
   sibuk: boolean;
   utas: Putaran[];
   galat: string | null;
+  /** Sesi habis (401): pengguna diminta masuk ulang lewat tautan, bukan dialihkan paksa. */
+  sesiHabis: boolean;
   luring: boolean;
-  kirim: (teks: string) => void;
+  /** `label` = teks chip yang diklik; tampil di gelembung bila berbeda dari prompt. */
+  kirim: (teks: string, label?: string) => void;
   /** Mengirim ulang pertanyaan terakhir. Tidak melakukan apa-apa bila belum ada. */
   ulangi: () => void;
   batal: () => void;
@@ -90,6 +93,7 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
   const [buka, setBuka] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
+  const [sesiHabis, setSesiHabis] = useState(false);
   const [luring, setLuring] = useState(false);
   const [utas, setUtas] = useState<Putaran[]>([]);
   const [riwayat, setRiwayat] = useState<Percakapan[]>([]);
@@ -100,7 +104,9 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
   // memicu render ulang seluruh utas setiap kali satu jawaban tiba.
   const konteksTerakhir = useRef<Jawaban['konteks'] | null>(null);
   /** Pertanyaan terakhir, untuk tombol "Coba lagi". */
-  const terakhir = useRef<string | null>(null);
+  const terakhir = useRef<{ teks: string; label?: string } | null>(null);
+  /** Ditandai saat jawaban baru tiba; efek di bawah lalu menyimpannya ke riwayat. */
+  const perluSimpan = useRef(false);
   /** Membedakan pembatalan oleh pengguna dari habis waktu. */
   const habisWaktu = useRef(false);
 
@@ -118,29 +124,43 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
     };
   }, []);
 
-  /** Simpan utas aktif ke riwayat tab setiap kali ia berubah. */
-  const simpan = useCallback(
-    (id: string, isi: Putaran[]) => {
-      if (isi.length === 0) return;
-      setRiwayat((lama) => {
-        const tanpa = lama.filter((c) => c.id !== id);
-        const baru: Percakapan[] = [{ id, judul: judulDari(isi[0].tanya), pada: isi[0].pada, utas: isi }, ...tanpa];
-        tulisSimpanan(user.id, baru);
-        return baru.slice(0, MAKS_PERCAKAPAN);
-      });
-    },
-    [user.id],
-  );
+  /*
+   * Simpan utas aktif ke riwayat tab sesudah jawaban baru tiba.
+   *
+   * Sengaja di efek, bukan di dalam updater `setUtas`: updater harus murni.
+   * Di Strict Mode React memanggil updater dua kali, dan efek samping di
+   * dalamnya (menulis sessionStorage, mengubah state lain) ikut berjalan dua
+   * kali.
+   */
+  useEffect(() => {
+    if (!perluSimpan.current || !idAktif || utas.length === 0) return;
+    perluSimpan.current = false;
+    const tanpa = riwayat.filter((c) => c.id !== idAktif);
+    const baru: Percakapan[] = [
+      { id: idAktif, judul: judulDari(utas[0].label ?? utas[0].tanya), pada: utas[0].pada, utas },
+      ...tanpa,
+    ].slice(0, MAKS_PERCAKAPAN);
+    tulisSimpanan(user.id, baru);
+    setRiwayat(baru);
+  }, [utas, idAktif, riwayat, user.id]);
 
   const kirim = useCallback(
-    (teks: string) => {
+    (teks: string, label?: string) => {
       const isi = teks.trim();
       if (!isi || sibuk) return;
       setGalat(null);
-      terakhir.current = isi;
+      setSesiHabis(false);
+      const tampil = label && label.trim() !== isi ? label.trim() : undefined;
+      terakhir.current = { teks: isi, label: tampil };
       const id = idAktif ?? idBaru();
       setIdAktif(id);
-      const putaran: Putaran = { id: `p-${Date.now().toString(36)}`, tanya: isi, pada: new Date().toISOString(), jawaban: null };
+      const putaran: Putaran = {
+        id: `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        tanya: isi,
+        ...(tampil ? { label: tampil } : {}),
+        pada: new Date().toISOString(),
+        jawaban: null,
+      };
       setUtas((u) => [...u, putaran]);
       setSibuk(true);
 
@@ -177,7 +197,11 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
           });
           const j = (await res.json().catch(() => null)) as { ok?: boolean; jawaban?: unknown; error?: string } | null;
           if (res.status === 401) {
-            window.location.assign(`/masuk?alasan=sesi`);
+            // Bukan `location.assign`: pengalihan paksa memuat ulang halaman
+            // dan membuang percakapan. Pengguna memilih sendiri kapan masuk ulang.
+            setSesiHabis(true);
+            setGalat('Sesi Anda sudah berakhir. Masuk ulang untuk melanjutkan; percakapan ini tetap tersimpan di tab ini.');
+            setUtas((u) => u.filter((p) => p.id !== putaran.id));
             return;
           }
           if (!res.ok || !j?.ok) {
@@ -192,11 +216,8 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
             return;
           }
           if (sah.data.konteks) konteksTerakhir.current = sah.data.konteks;
-          setUtas((u) => {
-            const isiBaru = u.map((p) => (p.id === putaran.id ? { ...p, jawaban: sah.data } : p));
-            simpan(id, isiBaru);
-            return isiBaru;
-          });
+          perluSimpan.current = true;
+          setUtas((u) => u.map((p) => (p.id === putaran.id ? { ...p, jawaban: sah.data } : p)));
         } catch (e) {
           if ((e as Error)?.name === 'AbortError') {
             setUtas((u) => u.filter((p) => p.id !== putaran.id));
@@ -214,7 +235,7 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
         }
       })();
     },
-    [idAktif, sibuk, simpan],
+    [idAktif, sibuk],
   );
 
   const batal = useCallback(() => {
@@ -226,7 +247,7 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
 
   const ulangi = useCallback(() => {
     const t = terakhir.current;
-    if (t) kirim(t);
+    if (t) kirim(t.teks, t.label);
   }, [kirim]);
 
   const baru = useCallback(() => {
@@ -272,6 +293,7 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
       sibuk,
       utas,
       galat,
+      sesiHabis,
       luring,
       kirim,
       ulangi,
@@ -282,7 +304,7 @@ export function BheesaProvider({ user, children }: { user: SessionUser; children
       hapusRiwayat,
       idAktif,
     }),
-    [buka, sibuk, utas, galat, luring, kirim, ulangi, batal, baru, riwayat, muatPercakapan, hapusRiwayat, idAktif],
+    [buka, sibuk, utas, galat, sesiHabis, luring, kirim, ulangi, batal, baru, riwayat, muatPercakapan, hapusRiwayat, idAktif],
   );
 
   return <Ctx.Provider value={nilai}>{children}</Ctx.Provider>;

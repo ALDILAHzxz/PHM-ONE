@@ -1,12 +1,9 @@
 import {
   AlarmClock,
-  ArrowDown,
-  ArrowUp,
   CircleCheck,
   CircleDot,
   CircleSlash,
   FileText,
-  Flame,
   Lightbulb,
   Loader,
   Lock,
@@ -19,7 +16,10 @@ import {
 import type { ReactNode } from 'react';
 import { PO_STATUS_LABEL, STATUS_LABEL } from '@/lib/constants';
 import { cn } from '@/lib/cn';
-import type { JenisLaporan, Priority, PurchaseOrder, ReportStatus } from '@/lib/types';
+import type { JenisLaporan, PurchaseOrder, ReportStatus } from '@/lib/types';
+
+/** Label prioritas punya komponen dan token sendiri (revisi narasumber Des 2026). */
+export { PriorityBadge } from './PriorityBadge';
 
 export type NadaBadge = 'open' | 'progress' | 'waiting' | 'pending' | 'completed' | 'cancelled' | 'rejected' | 'overdue';
 
@@ -188,17 +188,6 @@ export function StatusLengkap({
       {overdue && <OverdueBadge />}
     </span>
   );
-}
-
-const PRIORITAS: Record<Priority, { nada: NadaBadge; icon?: LucideIcon }> = {
-  CRITICAL: { nada: 'overdue', icon: Flame },
-  HIGH: { nada: 'progress', icon: ArrowUp },
-  MEDIUM: { nada: 'open' },
-  LOW: { nada: 'cancelled', icon: ArrowDown },
-};
-
-export function PriorityBadge({ priority }: { priority: Priority }) {
-  return <Badge {...PRIORITAS[priority]}>{priority}</Badge>;
 }
 
 export function JenisBadge({ jenis }: { jenis: JenisLaporan }) {

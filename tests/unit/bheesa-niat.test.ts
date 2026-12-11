@@ -87,11 +87,30 @@ describe('niat: klarifikasi wajib', () => {
     expect(n.klarifikasi?.opsi.length).toBeGreaterThan(1);
   });
 
-  it('pertanyaan di luar data berakhir sebagai klarifikasi, bukan jawaban', () => {
-    const n = p('cuaca besok bagaimana');
+  /*
+   * Revisi narasumber 2026-12: pertanyaan di luar PHM One tidak boleh dijawab
+   * "modul mana?" — itu terbaca seolah Bheesa bisa menjawabnya. Niatnya
+   * kosong (tanpa alat, tanpa klarifikasi), lalu server menjawab dengan
+   * fallback "belum bisa menjawab" plus saran pertanyaan.
+   */
+  it.each(['cuaca besok bagaimana', 'siapa presiden indonesia?', 'berapa harga saham hari ini'])(
+    'pertanyaan di luar data (%s) tidak dijawab dan tidak ditanya balik modulnya',
+    (teks) => {
+      const n = p(teks);
+      expect(n.alat).toBeNull();
+      expect(n.klarifikasi).toBeNull();
+      expect(n.keyakinan).toBeLessThan(0.6);
+    },
+  );
+
+  it.each(['berapa?', 'bagaimana kondisinya?', 'berapa bulan ini'])('kata tanya tanpa subjek (%s) menanyakan modulnya', (teks) => {
+    const n = p(teks);
     expect(n.alat).toBeNull();
-    expect(n.klarifikasi).not.toBeNull();
-    expect(n.keyakinan).toBeLessThan(0.6);
+    expect(n.klarifikasi?.opsi.length).toBeGreaterThan(1);
+  });
+
+  it('"Apa saja yang bisa ditanyakan?" (chip sambutan) adalah permintaan bantuan', () => {
+    expect(p('Apa saja yang bisa ditanyakan?').meta).toBe('bantuan');
   });
 });
 

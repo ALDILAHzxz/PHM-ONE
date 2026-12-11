@@ -166,6 +166,7 @@ export function Bheesa({ user, demo }: { user: SessionUser; demo: boolean }) {
                   utas={b.utas}
                   sibuk={b.sibuk}
                   galat={b.galat}
+                  sesiHabis={b.sesiHabis}
                   luring={b.luring}
                   onChip={b.kirim}
                   onUlangi={b.ulangi}
