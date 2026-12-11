@@ -63,6 +63,32 @@
   --status-overdue-strong: #b32b2b;
   --status-overdue-soft: #fdeceb;
 
+  /*
+   * Label prioritas (revisi narasumber Des 2026: "lebih strong"). Badge solid,
+   * teks ≥ 4.5:1 terhadap latarnya, tepi ≥ 3:1 terhadap kartu putih.
+   *   CRITICAL putih/#B91C1C 6.47:1 · HIGH putih/#C2410C 5.18:1
+   *   MEDIUM #3B2A00/#FACC15 9.04:1 — kuning hanya 1.53:1 terhadap putih,
+   *          jadi WAJIB bertepi #B45309 (5.02:1) · LOW putih/#15803D 5.02:1
+   * `-ink`: warna ikon/teks prioritas di atas kartu (filter, pilihan form).
+   */
+  --prio-critical-bg: #b91c1c;
+  --prio-critical-fg: #ffffff;
+  --prio-critical-border: #b91c1c;
+  --prio-critical-ink: #b91c1c;
+  --prio-critical-pulse: rgba(255, 255, 255, 0.55);
+  --prio-high-bg: #c2410c;
+  --prio-high-fg: #ffffff;
+  --prio-high-border: #c2410c;
+  --prio-high-ink: #c2410c;
+  --prio-medium-bg: #facc15;
+  --prio-medium-fg: #3b2a00;
+  --prio-medium-border: #b45309;
+  --prio-medium-ink: #b45309;
+  --prio-low-bg: #15803d;
+  --prio-low-fg: #ffffff;
+  --prio-low-border: #15803d;
+  --prio-low-ink: #15803d;
+
   --chart-1: #3e63dd;
   --chart-2: #e2564e;
   --chart-3: #1c8c94;
@@ -220,6 +246,29 @@
 
   --chart-1: #93a5f7;
 
+  /*
+   * Mode gelap: merah/oranye/hijau pekat hanya 2.4–3.0:1 terhadap kartu navy,
+   * jadi badge memakai nada terang dengan teks gelap. Semua teks ≥ 5.8:1,
+   * semua tepi ≥ 4.3:1 terhadap kartu (#182055) dan baris hover (#243073).
+   */
+  --prio-critical-bg: #f87171;
+  --prio-critical-fg: #450a0a;
+  --prio-critical-border: #f87171;
+  --prio-critical-ink: #fca5a5;
+  --prio-critical-pulse: rgba(69, 10, 10, 0.5);
+  --prio-high-bg: #fb923c;
+  --prio-high-fg: #431407;
+  --prio-high-border: #fb923c;
+  --prio-high-ink: #fdba74;
+  --prio-medium-bg: #facc15;
+  --prio-medium-fg: #3b2a00;
+  --prio-medium-border: #facc15;
+  --prio-medium-ink: #fde047;
+  --prio-low-bg: #4ade80;
+  --prio-low-fg: #052e16;
+  --prio-low-border: #4ade80;
+  --prio-low-ink: #86efac;
+
   --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.42);
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.52);
   --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.62);
@@ -324,6 +373,101 @@
   }
   html[data-bar-aksi-aktif] {
     --h-baraksi: 4.5rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Label prioritas (komponen PriorityBadge). Warna hanya dari token --prio-*.
+   Animasi tipis: hover 150 ms naik 1px; HANYA titik kecil di badge CRITICAL
+   yang berdenyut (2,4 dtk). Semua mati saat prefers-reduced-motion. Ukuran
+   badge tidak berubah saat hover/denyut, jadi tidak ada pergeseran tata letak.
+--------------------------------------------------------------------------- */
+@layer components {
+  .prio-badge {
+    @apply inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-pil px-2.5 text-badge font-bold uppercase;
+    letter-spacing: 0.02em;
+    border: 1.5px solid var(--prio-border);
+    background-color: var(--prio-bg);
+    color: var(--prio-fg);
+    transition:
+      transform 0.15s ease,
+      filter 0.15s ease;
+  }
+  .prio-badge:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+  }
+  .prio-badge--critical {
+    --prio-bg: var(--prio-critical-bg);
+    --prio-fg: var(--prio-critical-fg);
+    --prio-border: var(--prio-critical-border);
+  }
+  .prio-badge--high {
+    --prio-bg: var(--prio-high-bg);
+    --prio-fg: var(--prio-high-fg);
+    --prio-border: var(--prio-high-border);
+  }
+  .prio-badge--medium {
+    --prio-bg: var(--prio-medium-bg);
+    --prio-fg: var(--prio-medium-fg);
+    --prio-border: var(--prio-medium-border);
+  }
+  .prio-badge--low {
+    --prio-bg: var(--prio-low-bg);
+    --prio-fg: var(--prio-low-fg);
+    --prio-border: var(--prio-low-border);
+  }
+  .prio-dot {
+    @apply inline-block size-1.5 shrink-0 rounded-pil;
+    background-color: currentColor;
+  }
+  .prio-badge--critical .prio-dot {
+    animation: prio-pulse 2.4s ease-out infinite;
+  }
+
+  /* Warna ikon/teks prioritas di atas kartu (pilihan filter dan form). */
+  .prio-ink--critical {
+    color: var(--prio-critical-ink);
+  }
+  .prio-ink--high {
+    color: var(--prio-high-ink);
+  }
+  .prio-ink--medium {
+    color: var(--prio-medium-ink);
+  }
+  .prio-ink--low {
+    color: var(--prio-low-ink);
+  }
+
+  @keyframes prio-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 var(--prio-critical-pulse);
+    }
+    60% {
+      box-shadow: 0 0 0 5px transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .prio-badge,
+    .prio-badge .prio-dot {
+      animation: none;
+      transition: none;
+    }
+    .prio-badge:hover {
+      transform: none;
+    }
+  }
+}
+
+@media print {
+  .prio-badge {
+    transform: none !important;
+    filter: none !important;
+  }
+  .prio-badge .prio-dot {
+    animation: none !important;
   }
 }
 

@@ -10,6 +10,7 @@ import { ChipTerkunci } from './Badge';
 import { Button, IconButton } from './Button';
 import { Combobox, type OpsiCombo } from './Combobox';
 import { Dialog } from './Dialog';
+import { isPriority, TandaPrioritas } from './PriorityBadge';
 
 export interface FilterDef {
   key: string;
@@ -330,6 +331,8 @@ function BidangFilter({ f, pilihan, ubah }: { f: FilterDef; pilihan: string[]; u
               )}
             >
               {on && <Check className="size-4" aria-hidden />}
+              {/* Prioritas terbaca juga dari ikonnya, sama dengan badge di daftar. */}
+              {f.key === 'priority' && isPriority(o.value) && <TandaPrioritas priority={o.value} />}
               {o.label}
             </button>
           );

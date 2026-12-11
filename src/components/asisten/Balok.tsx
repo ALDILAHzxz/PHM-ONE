@@ -16,6 +16,7 @@ import { cn } from '@/lib/cn';
 import { fmtJam, fmtTanggal } from '@/lib/format';
 import type { Blok, Nada } from '@/lib/asisten/jawaban';
 import { Badge, type NadaBadge } from '../ui/Badge';
+import { isPriority, PriorityBadge } from '../ui/PriorityBadge';
 import { BarH, Garis } from '../ui/Charts';
 
 const LENCANA: Record<Nada, NadaBadge> = {
@@ -200,11 +201,16 @@ function SatuBlok({ blok: b, onChip }: { blok: Blok; onChip: (teks: string) => v
                       <span className={cn('absolute inset-y-0 left-0 w-1', GARIS[it.nada])} aria-hidden />
                       <span className="flex flex-wrap items-center gap-1.5">
                         <span className="text-formlabel font-semibold">{it.id}</span>
-                        {it.lencana.map((l) => (
-                          <Badge key={l} nada={LENCANA[it.nada]}>
-                            {l}
-                          </Badge>
-                        ))}
+                        {/* Prioritas memakai badge prioritas yang sama dengan halaman lain. */}
+                        {it.lencana.map((l) =>
+                          isPriority(l) ? (
+                            <PriorityBadge key={l} priority={l} />
+                          ) : (
+                            <Badge key={l} nada={LENCANA[it.nada]}>
+                              {l}
+                            </Badge>
+                          ),
+                        )}
                       </span>
                       <span className="mt-0.5 block text-meta">{it.judul}</span>
                       <span className="mt-0.5 block text-th text-muted-foreground">{it.meta}</span>
