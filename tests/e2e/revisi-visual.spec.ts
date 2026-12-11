@@ -144,8 +144,18 @@ for (const jalan of ['/dashboard', '/mpr', '/analysis'])
 
 test('FASE 3 logo: berkas asli, tidak tergencet, dan ada di sidebar + login', async ({ page }) => {
   await page.goto('/masuk');
-  const kartu = page.locator('img[src*="logo-phm"]').first();
+  // Revisi narasumber Des 2026: logo kartu = SVG asli berwarna; pola latar =
+  // SVG asli putih, dekoratif, tipis, tidak bisa diklik.
+  const kartu = page.locator('main img[src*="logo-phm"]').first();
   await expect(kartu).toBeVisible();
+  await expect(kartu).toHaveAttribute('src', '/brand/logo-phm.svg');
+  const pola = page.locator('[aria-hidden="true"] img[src="/brand/logo-phm-white.svg"]');
+  expect(await pola.count()).toBeGreaterThanOrEqual(5);
+  for (const o of await pola.evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).opacity)))) {
+    expect(o).toBeGreaterThanOrEqual(0.05);
+    expect(o).toBeLessThanOrEqual(0.08);
+  }
+  expect(await page.locator('img[src*="logo-phm-white.png"], .cap-logo').count(), 'aset logo lama masih dipakai').toBe(0);
   const ukuran = await kartu.evaluate((el: HTMLImageElement) => ({
     alam: el.naturalWidth / el.naturalHeight,
     tampil: el.clientWidth / el.clientHeight,

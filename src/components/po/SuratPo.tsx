@@ -1,4 +1,4 @@
-import { Logo } from '../layout/Logo';
+import { PhmLogo } from '../brand/PhmLogo';
 import { fmtAngka, fmtTanggalPanjang } from '@/lib/format';
 import { totalPo } from '@/lib/po/validation';
 import type { PurchaseOrder } from '@/lib/types';
@@ -12,7 +12,7 @@ export function SuratPo({ po, pembuat }: {
   return (
     <article className="rounded-kartu border border-border bg-card p-4 text-meta sm:p-8 print:border-0 print:p-0" aria-label={`Surat ${po.poNumber}`} data-testid="surat-po">
       <header className="flex items-center gap-4 border-b-2 border-foreground pb-4">
-        <Logo className="size-14" />
+        <PhmLogo className="w-16" />
         <div>
           <p className="text-h3 font-bold">PT PUTRA HATIM MANDIRI</p>
           <p className="text-muted-foreground">Departemen Purchasing</p>

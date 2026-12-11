@@ -59,6 +59,11 @@ export async function middleware(req: NextRequest) {
   return res;
 }
 
+/*
+ * Aset publik dilewatkan tanpa sesi. `icon.svg` dan `apple-icon.png` adalah
+ * ikon App Router: tanpa pengecualian ini peramban yang belum masuk diarahkan
+ * ke /masuk saat meminta ikon tab, sehingga halaman masuk tampil tanpa favicon.
+ */
 export const config = {
-  matcher: ['/((?!_next/|favicon.ico|robots.txt|demo/|brand/|logo).*)'],
+  matcher: ['/((?!_next/|favicon.ico|icon\\.svg|apple-icon\\.png|robots.txt|demo/|brand/|logo).*)'],
 };

@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn';
 import { domainTersedia } from '@/lib/asisten/kebijakan';
 import type { SessionUser } from '@/lib/types';
 import { TombolTema } from '../layout/TombolTema';
-import { Logo } from '../layout/Logo';
+import { PhmLogo } from '../brand/PhmLogo';
 import { Dialog } from '../ui/Dialog';
 import { Komposer } from './Komposer';
 import { Percakapan } from './Percakapan';
@@ -82,7 +82,7 @@ export function BheesaLayarPenuh({
       */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
         <span className="flex min-w-0 items-center gap-2">
-          <Logo className="size-8" tile />
+          <PhmLogo className="size-8" tile />
           <span className="text-h3 font-bold">Bheesa</span>
         </span>
 

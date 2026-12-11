@@ -14,7 +14,7 @@ import { Button } from '../ui/Button';
 import { Dialog, DialogKonfirmasi } from '../ui/Dialog';
 import { PERISTIWA_TUR_DRAWER } from '../ui/Tour';
 import { IsiHalaman } from './IsiHalaman';
-import { Logo } from './Logo';
+import { PhmLogo } from '../brand/PhmLogo';
 import { menuAktif, menuUntuk, type ItemMenu } from './menu';
 import { PengaturanTampilan } from './PengaturanTampilan';
 import { bukaBheesaPenuh } from '../asisten/ModePenuh';
@@ -186,12 +186,12 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
               title="Tampilkan menu"
               className="inline-flex size-12 items-center justify-center rounded-kontrol transition-colors hover:bg-sidebar-accent focus-visible:outline-sidebar-foreground"
             >
-              <Logo className="size-10" priority tile />
+              <PhmLogo className="size-10" tile />
             </button>
           ) : (
             <>
               <Link href="/dashboard" className="flex min-w-0 flex-1 items-center gap-3">
-                <Logo className="size-10" priority tile />
+                <PhmLogo className="size-10" tile />
                 <span className="min-w-0 leading-tight">
                   <span className="block text-h3 font-bold">PHM-ONE</span>
                   <span className="block text-badge text-sidebar-muted">Putra Hatim Mandiri</span>
@@ -246,7 +246,7 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
         className="tanpa-cetak grad-header header-melayang sticky top-0 z-nav flex h-14 items-center justify-between gap-2 border-b border-header-border bg-header px-3 text-header-foreground desktop:hidden"
       >
         <Link href="/dashboard" className="flex min-h-11 min-w-0 items-center gap-2">
-          <Logo className="size-8" tile />
+          <PhmLogo className="size-8" tile />
           <span className="text-h3 font-bold">PHM-ONE</span>
         </Link>
         <div className="flex items-center gap-1">

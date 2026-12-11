@@ -1,33 +1,28 @@
 # Berkas logo PHM
 
-**Satu sumber, sisanya dihasilkan.** Jangan pernah menggambar ulang logo sebagai
-SVG atau mengedit berkas turunan satu per satu — bentuk dan warnanya pasti
-melenceng dari logo asli.
+| Berkas | Isi | Dipakai di |
+| --- | --- | --- |
+| `logo-phm.svg` | logo asli, warna penuh | komponen `PhmLogo` (`variant="color"`): kartu masuk, ganti sandi, sidebar, header ponsel, Bheesa layar penuh, surat PO |
+| `logo-phm-white.svg` | logo asli, putih polos | `LoginWatermark` — pola latar halaman masuk; `PhmLogo variant="white"` |
+| `logo-phm.png` | logo asli, latar transparan 1024 px | cadangan raster untuk dokumen/OG image |
 
-## Sumber
-
-`logo-phm-asli.png` — berkas logo PHM asli, apa adanya, latar putih boleh ikut.
-Berkas ini **tidak** dipakai langsung oleh aplikasi.
-
-> **Belum ada di repositori ini.** Selama berkas itu belum diletakkan di sini,
-> `npm run brand:logo` memakai `logo-phm.png` yang sekarang sebagai sumber dan
-> mencetak peringatan. Letakkan berkas aslinya, jalankan skripnya, dan seluruh
-> turunan di bawah ikut benar tanpa mengubah satu baris kode.
-
-## Menghasilkan turunan
+Ketiganya hasil *trace* dari berkas logo asli (revisi narasumber, Des 2026):
+bentuknya setia, tetapi **bukan** berkas vektor resmi. Bila PT Putra Hatim
+Mandiri memberikan vektor resmi (.ai / .svg / .pdf), timpa berkas di folder ini
+dengan nama yang sama — kode tidak perlu diubah — lalu jalankan:
 
 ```bash
 npm run brand:logo
 ```
 
-| Berkas | Dipakai di |
-| --- | --- |
-| `public/brand/logo-phm.png` | komponen `Logo` — sidebar, kartu masuk, surat PO, Bheesa |
-| `public/brand/logo-phm-white.png` | watermark latar halaman masuk (`.cap-logo`) |
-| `src/app/icon.png` | ikon aplikasi / tab peramban |
-| `src/app/apple-icon.png` | ikon layar utama iOS (tile putih: iOS mengabaikan transparansi) |
-| `public/favicon.ico` | favicon 16/32/48 |
+Skrip itu hanya **membaca** `logo-phm.svg` dan menghasilkan ikon:
 
-Latar putih dibuang dengan *flood fill* dari tepi gambar, bukan dengan aturan
-"semua piksel putih": logo PHM punya putih **di dalam** bingkai birunya, dan
-aturan itu akan melubanginya.
+| Berkas turunan | Dipakai di |
+| --- | --- |
+| `src/app/icon.svg` | ikon tab peramban (tanpa blok `<metadata>`) |
+| `src/app/apple-icon.png` | ikon layar utama iOS, 180×180, kotak putih, margin ±12% |
+| `public/favicon.ico` | 16/32/48 untuk peramban yang meminta `/favicon.ico` |
+
+Aturan pemakaian: jangan di-*stretch*, jangan diwarnai ulang lewat CSS, jangan
+diberi bayangan pada logonya. Di atas latar gelap pakai `PhmLogo tile` (logo
+berwarna di kotak putih) atau `variant="white"`.
