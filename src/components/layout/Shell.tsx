@@ -17,6 +17,7 @@ import { IsiHalaman } from './IsiHalaman';
 import { PhmLogo } from '../brand/PhmLogo';
 import { menuAktif, menuUntuk, type ItemMenu } from './menu';
 import { PengaturanTampilan } from './PengaturanTampilan';
+import { TombolTema } from './TombolTema';
 import { bukaBheesaPenuh } from '../asisten/ModePenuh';
 import { HeaderAtas } from './HeaderAtas';
 import { DrawerProfil } from './DrawerProfil';
@@ -250,6 +251,12 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
           <span className="text-h3 font-bold">PHM-ONE</span>
         </Link>
         <div className="flex items-center gap-1">
+          {/*
+            Urutannya sama dengan header desktop: tema, lonceng, profil. Dulu
+            tombol ini hanya ada di desktop dan di HP temanya tersembunyi di
+            laci Menu, sehingga pengguna HP menyimpulkan fiturnya tidak ada.
+          */}
+          <TombolTema className="hover:bg-header-hover focus-visible:outline-header-foreground" />
           <Link
             href="/notifikasi"
             data-tour="notifikasi"

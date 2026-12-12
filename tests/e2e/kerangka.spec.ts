@@ -32,6 +32,34 @@ test('tombol tema: berganti, tersimpan, dan bertahan setelah muat ulang', async 
   expect(await simpanan(page, 'phm-tema')).toBe('terang');
 });
 
+test('tombol tema ada juga di header HP, sejajar lonceng, dan tersimpan', async ({ page }) => {
+  // Dulu tombol ini hanya ada di header desktop; di HP temanya terkubur di laci
+  // Menu, jadi pengguna HP mengira mode gelap tidak ada. Yang diuji: tombolnya
+  // benar-benar terlihat di lebar ponsel, berada tepat sebelum lonceng seperti
+  // di desktop, dan pilihannya bertahan sesudah muat ulang.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await masuk(page, AKUN.PIMPINAN);
+  await page.goto('/dashboard');
+  expect(await gelap(page)).toBe(false);
+
+  const header = page.getByRole('banner').filter({ has: page.getByRole('link', { name: /^Notifikasi/ }) });
+  const tema = header.getByRole('button', { name: 'Ubah ke mode gelap' });
+  await expect(tema).toBeVisible();
+
+  // Urutannya sama dengan desktop: tema lalu lonceng.
+  const urut = await header.locator('button, a').evaluateAll((els) =>
+    els.map((e) => e.getAttribute('aria-label') ?? '').filter(Boolean),
+  );
+  expect(urut.findIndex((t) => t.startsWith('Ubah ke mode'))).toBeLessThan(urut.findIndex((t) => t.startsWith('Notifikasi')));
+
+  await tema.click();
+  expect(await gelap(page)).toBe(true);
+  expect(await simpanan(page, 'phm-tema')).toBe('gelap');
+  await page.reload();
+  expect(await gelap(page)).toBe(true);
+  await expect(header.getByRole('button', { name: 'Ubah ke mode terang' })).toBeVisible();
+});
+
 test('sidebar ciut: logo jadi tombol pembukanya dan keadaannya bertahan antar halaman', async ({ page }) => {
   await masuk(page, AKUN.PIMPINAN);
   await page.goto('/dashboard');
