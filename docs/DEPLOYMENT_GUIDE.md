@@ -2,17 +2,22 @@
 
 ## 0. Status saat ini
 
-**Aplikasi ini belum di-deploy ke mana pun.** Tidak ada URL produksi, tidak ada
-URL preview, dan tidak ada repository Git yang dibuat. Dokumen ini adalah
-persiapan, bukan laporan deployment.
+Aplikasi **sudah di-deploy** dan berjalan di Vercel sebagai Next.js 15.
 
-Dua hal yang perlu diluruskan dari diskusi sebelumnya:
+**Link resmi demo: https://phmoneproto.vercel.app**
 
-| Hal yang pernah dibahas | Status sebenarnya |
+| Hal | Status |
 | --- | --- |
-| `ALDILAHzxz/Prototipe-phm` | Direktori kerja ini **bukan** repository Git dan tidak memiliki remote. Tidak ada commit atau push yang dilakukan. Konfirmasi kepemilikan repo sebelum menghubungkannya. |
-| `https://phmprototype.vercel.app/` | Proyek ini **tidak** terhubung ke domain tersebut. Kepemilikan dan konfigurasinya belum dikonfirmasi, jadi tidak ada deployment ke sana. |
-| Vercel sebagai target | Vercel ditujukan untuk Next.js. Aplikasi ini Laravel/PHP dengan proses PHP yang berjalan lama dan database relasional, sehingga Vercel bukan target yang tepat lagi. Opsi yang sesuai ada di §3. |
+| Alamat resmi | `https://phmoneproto.vercel.app` — proyek Vercel `phmoneproto`, tersambung ke branch `main` |
+| Alamat cadangan | `https://phm-one-sand.vercel.app` — proyek Vercel `phm-one`, juga tersambung ke `main`. Isi kodenya sama; hanya untuk berjaga-jaga |
+| Cara deploy | Push ke `main`. Kedua proyek auto-deploy. `vercel --prod` manual tidak diperlukan dan sebaiknya dihindari agar riwayat deployment tetap selaras dengan riwayat commit |
+| Env produksi | `SESSION_SECRET`, `DEMO_MODE`, `KV_PREFIX`, dan kredensial Upstash (`KV_*`, `REDIS_URL`) diatur per proyek di dashboard Vercel. Nilainya tidak disimpan di repo |
+| Pemisahan data | Satu database Upstash dipakai bersama; pemisahan hanya lewat `KV_PREFIX` (`phm:v1` untuk alamat resmi, `phm:v1:one` untuk cadangan). Lihat `src/lib/data/store/kv.ts` |
+| `https://phmprototype.vercel.app/` | Bukan milik proyek ini. Tidak pernah ada deployment ke sana |
+
+> Catatan: §1–§3 di bawah ditulis saat aplikasi masih Laravel/PHP dan belum
+> punya repo. Bagian itu dibiarkan sebagai catatan sejarah; untuk alur yang
+> berlaku sekarang, cukup §0 ini.
 
 ## 1. Menyiapkan repository Git
 

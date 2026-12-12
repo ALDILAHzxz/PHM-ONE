@@ -4,6 +4,22 @@ Aplikasi operasional manufaktur terpadu untuk PT Putra Hatim Mandiri, dibangun m
 
 ---
 
+## 🔗 Link Resmi Demo
+
+**https://phmoneproto.vercel.app**
+
+Satu link ini adalah alamat resmi demo PHM One. Gunakan ini untuk evaluasi,
+presentasi, dan pelaporan bug — jangan membagikan URL deployment lain.
+
+| Hal | Keterangan |
+| :--- | :--- |
+| Alamat resmi | `https://phmoneproto.vercel.app` (proyek Vercel `phmoneproto`) |
+| Cadangan | `https://phm-one-sand.vercel.app` (proyek Vercel `phm-one`) — isi kode sama, dipakai hanya bila alamat resmi bermasalah |
+| Cara memperbarui | Push ke branch `main` di GitHub. Kedua proyek tersambung ke repo, jadi deploy berjalan otomatis; **tidak** perlu `vercel --prod` manual |
+| Data | Kedua alamat memakai database Upstash yang sama dengan prefiks key berbeda (`KV_PREFIX`), jadi datanya terpisah dan tidak saling menimpa |
+
+---
+
 ## 🚀 Panduan Kredensial Akun Demo (Login)
 
 Tampilan login **tidak lagi menggunakan tombol masuk cepat satu-klik** sesuai permintaan. Pengguna masuk menggunakan **Nomor Induk Karyawan (NIK)** dan **Kata Sandi (Password)**.
