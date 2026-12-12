@@ -29,7 +29,7 @@ Berikut adalah daftar akun dummy yang dapat digunakan untuk evaluasi & demonstra
 
 1. **Otentikasi & Otorisasi Berbasis Peran (RBAC):**
    - Mendukung 8 peran manufaktur berbeda dengan akses menu dan halaman yang disesuaikan.
-   - Fitur penggantian peran aktif (*role switcher*) untuk akun multi-role.
+   - Fitur penggantian peran aktif (*role switcher*) untuk ke akun multi-role. 
 
 2. **Lini Operator Produksi:**
    - Melihat daftar tugas aktif yang dialokasikan PPIC.
