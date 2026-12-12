@@ -307,6 +307,30 @@ test.describe('halaman penuh', () => {
     // membuatnya selesai seketika, jadi blok ini menyalakan geraknya sendiri.
     test.use({ reducedMotion: 'no-preference' });
 
+    test('menu Bheesa di laci HP membuka splash lalu layar penuh, sama seperti desktop', async ({ page }) => {
+      // Dulu entri ini <Link> biasa ke /bheesa, jadi di HP Bheesa terbuka tanpa
+      // splash sedangkan di desktop lewat splash. Pintu masuk berbeda tidak
+      // boleh memberi perjalanan yang berbeda.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await masuk(page, AKUN.ADMIN);
+      await page.goto('/dashboard');
+
+      await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Bheesa' }).click();
+
+      // Teks pembaca layarnya yang dicocokkan: elemen status memuat judul
+      // terlihat dan keterangan sr-only sekaligus, jadi "Bheesa" saja ambigu.
+      await expect(page.getByRole('status').filter({ hasText: 'Memuat asisten Bheesa' })).toBeVisible();
+      const kembali = page.getByRole('button', { name: 'Kembali ke PHM-ONE' });
+      await expect(kembali).toBeVisible({ timeout: 15_000 });
+      // Lapisan penuh, bukan pindah halaman: URL tetap di dashboard.
+      await expect(page).toHaveURL(/\/dashboard/);
+
+      await kembali.click();
+      await expect(page.getByRole('status').filter({ hasText: 'Anda sedang keluar dari Bheesa' })).toBeVisible();
+      await expect(kembali).toHaveCount(0, { timeout: 15_000 });
+    });
+
     test('keluar dari layar penuh melewati splash "Anda sedang keluar dari Bheesa"', async ({ page }) => {
       await masuk(page, AKUN.ADMIN);
       await page.goto('/dashboard');

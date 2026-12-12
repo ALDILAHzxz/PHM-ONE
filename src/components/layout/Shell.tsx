@@ -385,6 +385,31 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
         <ul className="mt-3 space-y-1">
           {menu.map((x) => (
             <li key={x.key}>
+              {x.key === 'bheesa' ? (
+                /*
+                  Sama seperti entri Bheesa di sidebar desktop (REV-F2): splash
+                  lalu layar penuh, bukan pindah ke halaman /bheesa. Sebelumnya
+                  laci ini memakai <Link> biasa seperti menu lain, sehingga di
+                  HP Bheesa terbuka tanpa splash sama sekali — perilakunya
+                  berbeda dari desktop hanya karena pintu masuknya berbeda.
+                  Halaman /bheesa tetap ada untuk akses langsung lewat URL.
+                */
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawer(false);
+                    bukaBheesaPenuh();
+                  }}
+                  className={cn(
+                    'flex min-h-12 w-full items-center gap-3 rounded-kontrol px-3 text-left text-body font-medium hover:bg-accent',
+                    aktif === x.key && 'bg-accent font-semibold text-primary',
+                  )}
+                >
+                  <x.icon className="size-5 shrink-0" aria-hidden />
+                  <span className="flex-1">{x.label}</span>
+                  <AngkaBadge n={badge(x)} />
+                </button>
+              ) : (
               <Link
                 href={x.href}
                 onClick={() => setDrawer(false)}
@@ -398,6 +423,7 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
                 <span className="flex-1">{x.label}</span>
                 <AngkaBadge n={badge(x)} />
               </Link>
+              )}
               {x.anak && (
                 <ul className="pl-11">
                   {x.anak.map((a) => (
