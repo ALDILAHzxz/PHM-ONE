@@ -1,0 +1,17 @@
+# Yang tidak perlu ikut terunggah ke Vercel.
+#
+# Vercel memasang dependensi dan menjalankan build-nya sendiri, jadi direktori
+# build lokal dan keluaran uji hanya menambah ukuran unggahan — `test-results`
+# berisi jejak dan rekaman Playwright yang bisa mencapai puluhan gigabyte dan
+# pernah membuat `vercel --prod` ditolak di batas 100 MB.
+node_modules
+.git
+.next
+.next-*/
+test-results
+playwright-report
+screenshots
+
+# Aset dan arsip yang tidak dipakai saat runtime.
+docs/screens
+legacy-laravel
