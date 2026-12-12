@@ -77,7 +77,13 @@ export function BheesaLayarPenuh({
         tidak lagi di sini, melainkan di dalam panelnya masing-masing.
       */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
-        <span className="flex min-w-0 items-center gap-2">
+        {/*
+          Logo dan nama duduk di tengah kolom "Riwayat chat" di sebelah kiri,
+          bukan menempel di pojok. Kolom itu `w-72` (18rem) dan header ini
+          berpadding `px-3`, jadi lebar 16,5rem membuat titik tengah keduanya
+          sama-sama jatuh di 9rem. Di ponsel kolomnya tidak ada, jadi tetap kiri.
+        */}
+        <span className="flex min-w-0 items-center gap-2 desktop:w-[16.5rem] desktop:justify-center">
           <PhmLogo className="size-8" tile />
           <span className="text-h3 font-bold">Bheesa</span>
         </span>

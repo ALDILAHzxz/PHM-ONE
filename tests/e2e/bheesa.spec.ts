@@ -295,9 +295,35 @@ test.describe('halaman penuh', () => {
 
     await keluar.click();
     await expect(keluar).toHaveCount(0);
-    expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
+    // Keluarnya melewati splash dulu, jadi kuncinya baru dilepas sesudah splash
+    // itu selesai — dibaca dengan poll, bukan sekali tepat setelah klik.
+    await expect.poll(() => page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
     await expect(page).toHaveURL(/\/dashboard/);
     await expect(fab(page)).toBeVisible();
+  });
+
+  test.describe('dengan gerak menyala', () => {
+    // Splash hanya tampil bila gerak tidak dikurangi; bawaan suite `reduce`
+    // membuatnya selesai seketika, jadi blok ini menyalakan geraknya sendiri.
+    test.use({ reducedMotion: 'no-preference' });
+
+    test('keluar dari layar penuh melewati splash "Anda sedang keluar dari Bheesa"', async ({ page }) => {
+      await masuk(page, AKUN.ADMIN);
+      await page.goto('/dashboard');
+      await fab(page).click();
+      await panel(page).getByRole('button', { name: 'Perbesar Bheesa ke layar penuh' }).click();
+
+      const kembali = page.getByRole('button', { name: 'Kembali ke PHM-ONE' });
+      await expect(kembali).toBeVisible({ timeout: 15_000 });
+
+      await kembali.click();
+      const splash = page.getByRole('status').filter({ hasText: 'Anda sedang keluar dari Bheesa' });
+      await expect(splash).toBeVisible();
+      // Splashnya pergi sendiri dan halaman di belakangnya kembali utuh.
+      await expect(splash).toHaveCount(0, { timeout: 15_000 });
+      await expect(fab(page)).toBeVisible();
+      expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
+    });
   });
 
   test('lapisan penuh tidak dibuka di atas halaman /bheesa', async ({ page }) => {

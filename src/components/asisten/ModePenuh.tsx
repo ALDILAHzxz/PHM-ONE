@@ -8,7 +8,9 @@
  *   1. menu "Bheesa" di sidebar kiri;
  *   2. tombol "Perbesar" di panel mengambang kanan bawah.
  *
- * Alur: peristiwa → splash screen (±1,2 detik) → layar penuh.
+ * Alur: peristiwa → splash screen (±1,2 detik) → layar penuh. Keluarnya
+ * melewati splash yang sama supaya kedua arah terasa satu perpindahan, bukan
+ * masuk yang halus lalu keluar yang mendadak.
  *
  * Dipakai peristiwa window, bukan context, supaya Shell (yang merender menu)
  * tidak perlu dibungkus provider tambahan dan tidak ada prop yang diteruskan
@@ -27,7 +29,7 @@ export function bukaBheesaPenuh() {
   window.dispatchEvent(new CustomEvent(PERISTIWA_BHEESA_PENUH));
 }
 
-type Fase = 'tutup' | 'splash' | 'penuh';
+type Fase = 'tutup' | 'splash' | 'penuh' | 'keluar';
 
 export function ModePenuhBheesa({ user, demo }: { user: SessionUser; demo: boolean }) {
   const [fase, setFase] = useState<Fase>('tutup');
@@ -62,10 +64,15 @@ export function ModePenuhBheesa({ user, demo }: { user: SessionUser; demo: boole
     };
   }, [fase]);
 
-  const tutup = useCallback(() => setFase('tutup'), []);
+  const mulaiKeluar = useCallback(() => setFase('keluar'), []);
+  const selesaiKeluar = useCallback(() => setFase('tutup'), []);
   const selesaiSplash = useCallback(() => setFase('penuh'), []);
 
   if (fase === 'tutup') return null;
-  if (fase === 'splash') return <SplashBheesa onSelesai={selesaiSplash} />;
-  return <BheesaLayarPenuh user={user} demo={demo} onKeluar={tutup} />;
+  // `key` berbeda supaya splash keluar benar-benar dipasang ulang: tanpa itu
+  // React memakai kembali komponen yang sudah selesai memudar, dan splash
+  // keluarnya tampil langsung transparan.
+  if (fase === 'splash') return <SplashBheesa key="masuk" onSelesai={selesaiSplash} />;
+  if (fase === 'keluar') return <SplashBheesa key="keluar" mode="keluar" onSelesai={selesaiKeluar} />;
+  return <BheesaLayarPenuh user={user} demo={demo} onKeluar={mulaiKeluar} />;
 }
