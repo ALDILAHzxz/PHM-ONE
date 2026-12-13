@@ -109,6 +109,12 @@ export const PO_STATUS_LABEL: Record<PurchaseOrder['status'], string> = {
   DIBATALKAN: 'DIBATALKAN',
 };
 
+/**
+ * "Tugas aktif" seorang PIC (revisi tahap 2, 7): satu definisi untuk angka di
+ * kartu Dashboard, tautan "Buka My Problem", dan chip filternya.
+ */
+export const STATUS_TUGAS_AKTIF = ['OPEN', 'ON_PROGRESS'] as const;
+
 export const PAGE_SIZES = [10, 20, 50] as const;
 export const DEFAULT_PAGE_SIZE = 20;
 

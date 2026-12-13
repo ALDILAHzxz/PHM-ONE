@@ -38,6 +38,11 @@ interface Props {
    * di Analysis). Ditempatkan rata kanan pada baris yang sama.
    */
   aksiKanan?: ReactNode;
+  /**
+   * Revisi tahap 2 (7): bila pilihan sebuah filter TEPAT sama dengan `nilai`,
+   * tampilkan satu chip `teks` (dihapus sekaligus), bukan satu chip per nilai.
+   */
+  chipGabung?: { key: string; nilai: readonly string[]; teks: string }[];
 }
 
 const KUNCI_PERIODE = ['periode', 'dari', 'sampai'];
@@ -51,7 +56,7 @@ function labelPeriode(p: string, dari: string, sampai: string): string | null {
 }
 
 /** Bilah cari & filter (design.md §4.2). Semua nilai hidup di URL. */
-export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci = [], total, satuan = 'hasil', periode, urut, anak, aksiKanan }: Props) {
+export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci = [], total, satuan = 'hasil', periode, urut, anak, aksiKanan, chipGabung = [] }: Props) {
   const { params, ubah, memuat } = useQuery();
   const [buka, setBuka] = useState(false);
   const popRef = useRef<HTMLDivElement>(null);
@@ -63,7 +68,14 @@ export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci
   const lp = labelPeriode(nilai('periode'), nilai('dari'), nilai('sampai'));
 
   const chips: { key: string; teks: string; hapus: () => void }[] = [];
-  for (const f of filters)
+  const sama = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((x) => b.some((y) => y.toLowerCase() === x.toLowerCase()));
+  for (const f of filters) {
+    const gabung = chipGabung.find((g) => g.key === f.key && sama(g.nilai, pilihan(f.key)));
+    if (gabung) {
+      chips.push({ key: `${f.key}-gabung`, teks: gabung.teks, hapus: () => ubah({ [f.key]: null }) });
+      continue;
+    }
     for (const v of pilihan(f.key)) {
       const o = f.options.find((x) => x.value.toLowerCase() === v.toLowerCase());
       if (!o) continue;
@@ -73,6 +85,7 @@ export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci
         hapus: () => ubah({ [f.key]: pilihan(f.key).filter((x) => x !== v).join(',') || null }),
       });
     }
+  }
   const jumlahFilter = chips.length;
   if (lp && periode) chips.unshift({ key: 'periode', teks: `Periode: ${lp}`, hapus: () => ubah({ periode: null, dari: null, sampai: null }) });
 

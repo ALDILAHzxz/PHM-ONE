@@ -272,3 +272,29 @@ test.describe('Revisi 10 — rentang tanggal terbalik', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Tanggal awal harus sebelum tanggal akhir' })).toBeVisible();
   });
 });
+
+test.describe('Revisi 7 — kartu "tugas aktif" dan filter My Problem', () => {
+  for (const akun of [AKUN.KARYAWAN, AKUN.LEADER])
+    test(`angka kartu = daftar terfilter, chip bisa dihapus (${akun})`, async ({ page }) => {
+      await masuk(page, akun);
+      const kartu = page.locator('section[aria-label="Tugas Anda"]');
+      const teks = (await kartu.locator('p').innerText()).trim();
+      const m = teks.match(/^(\d+) tugas aktif untuk Anda \(OPEN \+ ON PROGRESS\)$/);
+      expect(m, teks).not.toBeNull();
+      const n = m![1];
+
+      await kartu.getByRole('link', { name: 'Buka My Problem' }).click();
+      await expect(page).toHaveURL(/\/my-problem\?tab=ditugaskan&status=OPEN(,|%2C)ON_PROGRESS$/);
+      const tab = page.getByRole('link', { name: /^Ditugaskan ke Saya/ });
+      await expect(tab).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('main')).toContainText(`${n} laporan ditemukan`);
+
+      const chip = page.getByRole('button', { name: 'Hapus filter Tugas aktif: OPEN + ON PROGRESS' });
+      await expect(chip).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Hapus filter Status:/ })).toHaveCount(0);
+      const semua = (await tab.innerText()).match(/\((\d+)\)/)![1];
+      await chip.click();
+      await expect(page).not.toHaveURL(/status=/);
+      await expect(page.locator('main')).toContainText(`${semua} laporan ditemukan`);
+    });
+});

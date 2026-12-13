@@ -35,6 +35,9 @@ export function namaUser(id: string | null | undefined): string | null {
   return nama(db().users, id);
 }
 
+/** PIC yang ditunjuk namanya — tab "Ditugaskan ke Saya" dan kartu tugas Dashboard. */
+export const ditugaskanKe = (userId: string) => (r: Pick<ProblemReport, 'picUserIds'>) => r.picUserIds.includes(userId);
+
 /** Aging dengan waktu pembatalan dari Riwayat bila perlu (revisi tahap 2, 5). */
 export function agingLaporan(r: ProblemReport, today = hariIni()): number {
   return agingHari(r, today, r.status === 'CANCELLED' ? waktuBatal(r, db().history.get(r.id) ?? [])?.iso : undefined);

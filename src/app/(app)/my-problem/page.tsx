@@ -10,7 +10,8 @@ import { Pagination } from '@/components/ui/Pagination';
 import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { requireUser } from '@/lib/auth/session';
 import { cn } from '@/lib/cn';
-import { daftarLaporan, hariIni } from '@/lib/data/repositories/reports';
+import { daftarLaporan, ditugaskanKe, hariIni } from '@/lib/data/repositories/reports';
+import { STATUS_LABEL, STATUS_TUGAS_AKTIF } from '@/lib/constants';
 import { fmtAngka } from '@/lib/format';
 import { bacaFilter, bacaHalaman, sp1, susunQuery, URUTAN, type SP } from '@/lib/report/query';
 import type { ProblemReport } from '@/lib/types';
@@ -37,7 +38,7 @@ export default async function MyProblem({ searchParams }: { searchParams: Promis
 
   const milik: Record<(typeof TAB)[number][0], (r: ProblemReport) => boolean> = {
     dibuat: (r) => r.createdById === user.id,
-    ditugaskan: (r) => r.picUserIds.includes(user.id),
+    ditugaskan: ditugaskanKe(user.id),
     'atas-nama': (r) => r.reportedForId === user.id,
   };
   const hitung = (p: (r: ProblemReport) => boolean) => daftarLaporan(user, { ...f, q: '', status: [], overdue: false, priority: [] }, 1, 1, p).total;
@@ -86,7 +87,16 @@ export default async function MyProblem({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </nav>
-      <SearchFilterBar placeholder="Cari nomor DPR, deskripsi, atau mesin…" filters={[F_STATUS, F_PRIORITY]} urut={URUTAN} total={h.total} satuan="laporan" />
+      <SearchFilterBar
+        placeholder="Cari nomor DPR, deskripsi, atau mesin…"
+        filters={[F_STATUS, F_PRIORITY]}
+        urut={URUTAN}
+        total={h.total}
+        satuan="laporan"
+        chipGabung={[
+          { key: 'status', nilai: STATUS_TUGAS_AKTIF, teks: `Tugas aktif: ${STATUS_TUGAS_AKTIF.map((s) => STATUS_LABEL[s]).join(' + ')}` },
+        ]}
+      />
       {h.total === 0 ? (
         <EmptyState
           icon={adaFilter ? SearchX : sumber === 'JARWO' ? Radio : CirclePlus}

@@ -1,11 +1,11 @@
 import 'server-only';
-import { STATUSES } from '../../constants';
+import { STATUS_TUGAS_AKTIF, STATUSES } from '../../constants';
 import { tambahHari, ym, ymd } from '../../format';
 import type { FilterLaporan, RentangPeriode } from '../../report/query';
 import { isOverdue } from '../../report/status';
 import type { ProblemReport, ReportStatus, SessionUser } from '../../types';
 import { db } from '../store';
-import { hariIni, keBaris, saring, type BarisLaporan } from './reports';
+import { ditugaskanKe, hariIni, keBaris, saring, type BarisLaporan } from './reports';
 
 export interface StatDashboard {
   total: number;
@@ -83,6 +83,13 @@ export function statDashboard(user: SessionUser, f: FilterLaporan, rentang?: Ren
   };
 }
 
+/**
+ * Tugas aktif PIC (revisi tahap 2, 7): OPEN + ON PROGRESS, tidak diarsip,
+ * ditugaskan ke nama pengguna. Dihitung lewat `saring` dengan predikat yang
+ * sama seperti daftar tujuan `/my-problem?tab=ditugaskan&status=OPEN,ON_PROGRESS`
+ * (sumber bawaan daftar itu: Problem Report/MANUAL), jadi angkanya selalu sama.
+ * Sebelumnya WAITING ikut dihitung.
+ */
 export function jumlahTugasPic(user: SessionUser): number {
-  return db().reports.filter((r) => !r.archived && belumSelesai(r) && r.status !== 'PENDING_VALIDATION' && r.picUserIds.includes(user.id)).length;
+  return saring(user, { status: [...STATUS_TUGAS_AKTIF], arsip: false }, (r) => ditugaskanKe(user.id)(r) && r.source === 'MANUAL').length;
 }
