@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { DAMPAKS, KATEGORI_LAINNYA, MAX_FOTO, MAX_VIDEO_BYTES, MAX_VIDEO_SEC, PRIORITIES, SHIFTS, VIDEO_MIME } from '../constants';
 import { ymd } from '../format';
+import { criticalTanpaFoto } from './aturan-form';
 import type { Dampak, MediaKind, Priority, Shift } from '../types';
 
 const tanggal = (pesan: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, pesan);
@@ -103,7 +104,7 @@ export const skemaLaporanBaru = dasar
   .refine(target.cek, target.opsi)
   .refine(tidakDiMasaDepan.cek, tidakDiMasaDepan.opsi)
   .refine(lainnyaBerketerangan.cek, lainnyaBerketerangan.opsi)
-  .refine((v) => v.priority !== 'CRITICAL' || hitung(v, 'FOTO_BEFORE') >= 1, {
+  .refine((v) => !criticalTanpaFoto(v.priority, hitung(v, 'FOTO_BEFORE')), {
     path: ['media'],
     message: 'Priority CRITICAL wajib disertai minimal 1 Foto Before.',
     when: selalu,

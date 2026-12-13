@@ -3,7 +3,7 @@ import { submittedLabel, tanggalWib } from '../../src/lib/date/days';
 import { fmtTanggal } from '../../src/lib/format';
 import { targetDariPriority } from '../../src/lib/report/status';
 import type { Priority } from '../../src/lib/types';
-import { buatLaporan } from './alur';
+import { buatLaporan, foto, pilihCombo } from './alur';
 import { aksi, AKUN, masuk } from './bantu';
 
 /**
@@ -393,5 +393,72 @@ test.describe('Revisi 8 — peringatan deskripsi asal-asalan', () => {
     await expect(status).toHaveText(pesan);
     await kolom.fill('PHM-1126-0082');
     await expect(status).toBeEmpty();
+  });
+});
+
+test.describe('Revisi 9 — ringkasan "Periksa & Simpan" ikut cek aturan', () => {
+  const ringkasJam = (ms: number) => new Date(ms + 7 * 3600_000).toISOString().slice(11, 16);
+  /** Menit WIB sejak tengah malam; tes jam dilewati menjelang tengah malam. */
+  const menitWib = () => { const [h, m] = ringkasJam(Date.now()).split(':').map(Number); return h * 60 + m; };
+
+  test('jam 23.30 hari ini: ringkasan menandai dan Jam merah; Simpan tetap memberi pesan lama', async ({ page }) => {
+    test.skip(menitWib() >= 23 * 60 + 20, 'terlalu dekat tengah malam');
+    await masuk(page, AKUN.KARYAWAN);
+    await page.goto('/reports/new');
+    const ringkasan = page.getByTestId('aturan-simpan');
+    await expect(ringkasan).toHaveAttribute('role', 'status');
+    await pilihCombo(page, 'machineId', 'Press 110T-01');
+    await pilihCombo(page, 'categoryId', 'Machine');
+    await page.getByLabel(/^Deskripsi/).fill('Uji revisi 9: jam kejadian belum lewat');
+    await page.getByRole('button', { name: 'MEDIUM', exact: true }).click();
+    await pilihCombo(page, 'picDepartmentIds', 'Maintenance');
+    await expect(page.getByText('Semua kolom wajib sudah lengkap.')).toBeVisible();
+
+    await page.locator('#jam').fill('23:30');
+    await expect(ringkasan).toContainText('Jam kejadian belum lewat');
+    await expect(page.locator('#jam')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#f-jam')).toContainText('Jam kejadian belum lewat.');
+    await expect(page.getByText('Semua kolom wajib sudah lengkap.')).toHaveCount(0);
+
+    // Pemeriksaan saat Simpan tidak berubah: tombol aktif, server menolak dengan pesan lama.
+    await page.getByRole('button', { name: 'Simpan Problem Report' }).filter({ visible: true }).click();
+    await expect(page.getByText('Waktu kejadian tidak boleh di masa depan.').first()).toBeVisible();
+    await expect(page).toHaveURL(/\/reports\/new/);
+
+    await page.locator('#jam').fill('00:00');
+    await expect(ringkasan).toBeEmpty();
+    await expect(page.locator('#jam')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('dinilai ulang berkala: jam yang semula belum lewat menjadi sah tanpa disentuh', async ({ page }) => {
+    test.skip(menitWib() >= 23 * 60 + 45, 'terlalu dekat tengah malam');
+    await page.clock.install();
+    await masuk(page, AKUN.KARYAWAN);
+    await page.goto('/reports/new');
+    const ringkasan = page.getByTestId('aturan-simpan');
+    const nanti = ringkasJam(await page.evaluate(() => Date.now()) + 7 * 60_000);
+    await page.locator('#jam').fill(nanti);
+    await expect(ringkasan).toContainText('Jam kejadian belum lewat');
+    await page.clock.fastForward('04:00');
+    await expect(ringkasan).toBeEmpty();
+  });
+
+  test('CRITICAL tanpa foto: muncul di ringkasan, hilang setelah foto ditambah atau priority diganti', async ({ page }) => {
+    await masuk(page, AKUN.KARYAWAN);
+    await page.goto('/reports/new');
+    const ringkasan = page.getByTestId('aturan-simpan');
+    await page.getByRole('button', { name: 'CRITICAL', exact: true }).click();
+    await expect(ringkasan).toContainText('CRITICAL wajib minimal 1 Foto Before');
+    await expect(page.getByText('Semua kolom wajib sudah lengkap.')).toHaveCount(0);
+    // Pesan lama di bawah tombol Simpan tetap ada.
+    await expect(page.locator('#alasan-simpan').filter({ visible: true })).toContainText('Foto Before');
+
+    await page.getByRole('button', { name: 'HIGH', exact: true }).click();
+    await expect(ringkasan).toBeEmpty();
+    await page.getByRole('button', { name: 'CRITICAL', exact: true }).click();
+    await expect(ringkasan).toContainText('CRITICAL wajib minimal 1 Foto Before');
+    await page.getByTestId('FOTO_BEFORE-galeri').setInputFiles(foto());
+    await expect(page.getByLabel('Selesai diunggah')).toBeVisible();
+    await expect(ringkasan).toBeEmpty();
   });
 });

@@ -6,7 +6,7 @@ import { TombolKembali } from '@/components/reports/TombolKembali';
 import { PageHeader } from '@/components/ui/Layout';
 import { pathAman } from '@/lib/auth/routes';
 import { requireUser } from '@/lib/auth/session';
-import { cariLaporan } from '@/lib/data/repositories/reports';
+import { cariLaporan, mediaLaporan } from '@/lib/data/repositories/reports';
 import { pastikanDb } from '@/lib/data/store';
 import { hm, ymd } from '@/lib/format';
 import { sp1, type SP } from '@/lib/report/query';
@@ -30,6 +30,7 @@ export default async function UbahLaporan({ params, searchParams }: { params: Pr
       <FormLaporan
         mode="ubah"
         kembali={detail}
+        fotoBeforeTersimpan={mediaLaporan(r.id).filter((m) => m.kind === 'FOTO_BEFORE').length}
         data={dataForm(user, r.departmentId)}
         awal={{
           id: r.id, versi: r.version ?? 0, tanggal: ymd(r.reportedAt), jam: hm(r.reportedAt), section: r.section ?? '', locationId: r.locationId, machineId: r.machineId,

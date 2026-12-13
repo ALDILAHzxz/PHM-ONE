@@ -6,6 +6,7 @@ import { beritahu } from '../data/repositories/notifications';
 import { cariLaporan, hariIni, mediaLaporan, penjelasanValidator, waktuTutup } from '../data/repositories/reports';
 import { db, idBaru, instans } from '../data/store';
 import { isoWib, hm, ym, ymd } from '../format';
+import { criticalTanpaFoto, waktuDiMasaDepan } from '../report/aturan-form';
 import { canTransition, syaratAjukanSelesai } from '../report/status';
 import { galatAlasanBatal, type LaporanBaru, type LaporanUbah, type MediaInput } from '../report/validation';
 import { konflik, tidakDitemukan, tidakSah } from '../server/galat';
@@ -107,7 +108,7 @@ export async function buatLaporan(u: SessionUser, i: LaporanBaru): Promise<{ id:
   periksaRujukan(i);
 
   const reportedAt = isoWib(i.tanggal, i.jam);
-  if (Date.parse(reportedAt) > Date.now() + 5 * 60_000)
+  if (waktuDiMasaDepan(reportedAt, Date.now()))
     throw tidakSah('Waktu kejadian tidak boleh di masa depan.', { tanggal: 'Waktu kejadian tidak boleh di masa depan.' });
 
   // DPR-FORM-02
@@ -201,7 +202,7 @@ export function ubahLaporan(u: SessionUser, i: LaporanUbah): void {
   const r = ambil(i.id, i.versi);
   assertCan(u, 'report.edit', { report: r });
   periksaRujukan(i, r);
-  if (i.priority === 'CRITICAL' && !mediaLaporan(r.id).some((m) => m.kind === 'FOTO_BEFORE'))
+  if (criticalTanpaFoto(i.priority, mediaLaporan(r.id).filter((m) => m.kind === 'FOTO_BEFORE').length))
     throw tidakSah('Priority CRITICAL wajib disertai minimal 1 Foto Before.', { media: 'Unggah Foto Before dulu.' });
 
   const baru: Partial<ProblemReport> = {
@@ -213,7 +214,7 @@ export function ubahLaporan(u: SessionUser, i: LaporanUbah): void {
     ngQty: angka(i.ngQty), downtimeMin: angka(i.downtimeMin), lineStopped: i.lineStopped || undefined,
     picDepartmentIds: [...new Set(i.picDepartmentIds)], picUserIds: [...new Set(i.picUserIds)],
   };
-  if (Date.parse(baru.reportedAt!) > Date.now() + 5 * 60_000)
+  if (waktuDiMasaDepan(baru.reportedAt!, Date.now()))
     throw tidakSah('Waktu kejadian tidak boleh di masa depan.', { tanggal: 'Waktu kejadian tidak boleh di masa depan.' });
 
   const picLama = new Set(r.picUserIds);

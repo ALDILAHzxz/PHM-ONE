@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronDown, CircleCheck, FilePlus2, History, Lock, Pencil, Save, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, CircleCheck, FilePlus2, History, Lock, Pencil, Save, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
@@ -8,7 +8,7 @@ import { panggilAksi } from '@/lib/client/api';
 import { DAMPAK_LABEL, DAMPAKS, JENIS_LABEL, KATEGORI_LAINNYA, PRIORITIES, SHIFT_LABEL, SHIFTS, SLA_HARI_KERJA } from '@/lib/constants';
 import { useDraf } from '@/lib/client/draf';
 import { fmtJam, fmtTanggal, fmtTanggalPendek, hm, ymd } from '@/lib/format';
-import { deskripsiKurangJelas, PESAN_DESKRIPSI_KURANG_JELAS } from '@/lib/report/aturan-form';
+import { aturanSimpan, deskripsiKurangJelas, PESAN_DESKRIPSI_KURANG_JELAS, type AturanGagal } from '@/lib/report/aturan-form';
 import { targetDariPriority } from '@/lib/report/status';
 import { kalimatKurang, kolomKurang, skemaLaporanBaru, skemaLaporanUbah, type FormLaporan as Isi } from '@/lib/report/validation';
 import type { Opsi } from '@/lib/data/repositories/master';
@@ -72,8 +72,10 @@ const LETAK: Record<string, number> = {
 };
 
 /** New Problem & Ubah laporan (DPR-FORM-01, 03, 05). Skema zod sama dengan server. */
-export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
+export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf, fotoBeforeTersimpan = 0 }: {
   data: DataForm; awal?: AwalForm; mode?: 'baru' | 'ubah'; kembali?: string; kunciDraf?: string;
+  /** Mode ubah: jumlah Foto Before yang sudah tersimpan (foto diubah dari halaman detail). */
+  fotoBeforeTersimpan?: number;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -137,7 +139,28 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
   );
   const kurang = useMemo(() => kolomKurang(mode === 'baru' ? skemaLaporanBaru : skemaLaporanUbah, kirim), [kirim, mode]);
   const galat = (f: string): string | undefined => galatServer[f] || (sentuh[f] ? kurang.find((k) => k.field === f)?.pesan : undefined) || undefined;
-  const lengkap = (b: number) => !kurang.some((k) => (LETAK[k.field] ?? 4) === b) && (b !== 3 || !unggah.sibuk);
+
+  /**
+   * Revisi 9: aturan yang dulu baru ketahuan saat Simpan ikut dinilai di
+   * ringkasan, memakai validator yang sama dengan pemeriksaan simpan. "Sekarang"
+   * = jam perangkat (WIB lewat `isoWib`), dinilai ulang saat isian berubah dan
+   * tiap 30 detik. Baru dinilai setelah terpasang, supaya HTML server dan klien
+   * sama (tanpa hydration mismatch).
+   */
+  const [detak, setDetak] = useState(0);
+  useEffect(() => {
+    setDetak(1);
+    const t = setInterval(() => setDetak((d) => d + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const jumlahFotoBefore = mode === 'baru' ? unggah.media.filter((m) => m.kind === 'FOTO_BEFORE').length : fotoBeforeTersimpan;
+  const aturan = useMemo<AturanGagal[]>(
+    () => (detak === 0 ? [] : aturanSimpan({ tanggal: v.tanggal, jam: v.jam, priority: v.priority, jumlahFotoBefore }, Date.now())),
+    [detak, v.tanggal, v.jam, v.priority, jumlahFotoBefore],
+  );
+  const aturanJam = aturan.find((a) => a.field === 'jam');
+  const lengkap = (b: number) =>
+    !kurang.some((k) => (LETAK[k.field] ?? 4) === b) && !aturan.some((a) => LETAK[a.field] === b) && (b !== 3 || !unggah.sibuk);
 
   const mesin = useMemo(() => data.mesin.filter((m) => !v.locationId || m.induk === v.locationId), [data.mesin, v.locationId]);
   const pic = useMemo(() => data.pic.filter((p) => p.induk && v.picDepartmentIds.includes(p.induk)), [data.pic, v.picDepartmentIds]);
@@ -343,8 +366,16 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
             <Field id="tanggal" label="Tanggal" wajib galat={galat('tanggal')} bantuan="Kapan masalahnya terjadi. Tidak bisa diisi tanggal yang belum tiba.">
               <input id="tanggal" type="date" max={hariIni} className="kontrol" aria-invalid={Boolean(galat('tanggal')) || undefined} value={v.tanggal} onChange={(e) => set('tanggal', e.target.value)} />
             </Field>
-            <Field id="jam" label="Jam" wajib galat={galat('jam')}>
-              <input id="jam" type="time" className="kontrol" value={v.jam} onChange={(e) => set('jam', e.target.value)} />
+            <Field id="jam" label="Jam" wajib galat={galat('jam') || (aturanJam && `${aturanJam.pesan}.`)}>
+              <input
+                id="jam"
+                type="time"
+                className="kontrol"
+                aria-invalid={Boolean(galat('jam') || aturanJam) || undefined}
+                aria-describedby={galat('jam') || aturanJam ? 'jam-ket' : undefined}
+                value={v.jam}
+                onChange={(e) => set('jam', e.target.value)}
+              />
             </Field>
             <Field id="shift" label="Shift" bantuan="Shift saat masalah terjadi.">
               <select id="shift" className="kontrol" value={v.shift ?? ''} onChange={(e) => set('shift', e.target.value as Isi['shift'])}>
@@ -619,7 +650,27 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
             </dl>
             <p className="hidden text-body text-muted-foreground desktop:block">Periksa ringkasan di kanan, lalu simpan.</p>
             <div className="hidden desktop:block">{tombolSimpan()}</div>
-            {kurang.length === 0 && !unggah.sibuk && (
+            <div role="status" aria-live="polite" data-testid="aturan-simpan">
+              {aturan.length > 0 && (
+                <Catatan icon={CircleAlert} nada="rejected">
+                  <p className="font-semibold">Perlu dibetulkan sebelum disimpan:</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                    {aturan.map((a) => (
+                      <li key={a.kode}>
+                        {a.field === 'jam' || mode === 'baru' ? (
+                          <button type="button" className="text-left font-medium underline underline-offset-2" onClick={() => gulirKe(a.field)}>
+                            {a.pesan}
+                          </button>
+                        ) : (
+                          <>{a.pesan}. Tambahkan Foto Before dari halaman detail laporan.</>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </Catatan>
+              )}
+            </div>
+            {kurang.length === 0 && aturan.length === 0 && !unggah.sibuk && (
               <Catatan icon={CircleCheck}>Semua kolom wajib sudah lengkap.</Catatan>
             )}
             {draf.tersimpan && (
