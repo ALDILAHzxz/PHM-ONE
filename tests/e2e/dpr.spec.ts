@@ -78,8 +78,11 @@ test('DPR-FORM-03: server menolak isian tak lengkap dan identitas dari form diab
 test('aksi tulis di luar hak → 403', async ({ page }) => {
   await masuk(page, AKUN.KARYAWAN);
   const { id } = await buatLaporan(page, { deskripsi: 'Uji 403 untuk pelapor yang bukan PIC', picDept: 'Maintenance' });
+  // `report.cancel` tidak lagi di sini: sejak revisi tahap 2 no. 4 pelapor boleh
+  // membatalkan laporan OPEN miliknya. Penolakannya (bukan pelapor, atau sudah
+  // ON PROGRESS) diuji di revisi-tahap2.spec.ts.
   for (const [a, isi] of [
-    ['report.start', {}], ['report.validate', {}], ['report.reject', { komentar: 'alasan yang cukup panjang' }], ['report.cancel', { alasan: 'coba' }],
+    ['report.start', {}], ['report.validate', {}], ['report.reject', { komentar: 'alasan yang cukup panjang' }],
     ['report.saveHandling', { rootCause: 'x' }], ['report.submit', {}], ['report.archive', {}],
   ] as const)
     expect((await aksi(page, a, { id, ...isi })).status(), a).toBe(403);
