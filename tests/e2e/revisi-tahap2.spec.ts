@@ -160,3 +160,26 @@ test.describe('Revisi 4 — "Batalkan laporan" oleh pelapor', () => {
     expect(r3.status()).toBe(422);
   });
 });
+
+test.describe('Revisi 5 — CANCELLED tidak pernah "Lewat target"', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('kartu CANCELLED tanpa "Lewat target"; Target terdekat menaruh COMPLETED/CANCELLED di bawah', async ({ page }) => {
+    await masuk(page, AKUN.PIMPINAN);
+    await page.goto('/reports?status=CANCELLED&size=50');
+    const kartu = page.locator('[data-kartu]');
+    expect(await kartu.count()).toBeGreaterThan(0);
+    await expect(page.locator('main')).not.toContainText('Lewat target');
+
+    // Seluruh daftar dengan urutan "Target terdekat": begitu kelompok selesai mulai, tidak ada lagi yang belum selesai.
+    // WAITING (±30 laporan) + selesai, 50 per halaman: batas kedua kelompok ada di halaman pertama.
+    await page.goto('/reports?urut=target&size=50&status=WAITING,COMPLETED,CANCELLED');
+    const status = await page.locator('[data-kartu]').evaluateAll((els) =>
+      els.map((e) => (/COMPLETED|CANCELLED/.test(e.textContent ?? '') ? 'tutup' : 'buka')),
+    );
+    expect(status.length).toBeGreaterThan(0);
+    const pertamaTutup = status.indexOf('tutup');
+    expect(pertamaTutup, `kedua kelompok harus ada: ${status.join(',')}`).toBeGreaterThan(0);
+    expect(status.slice(pertamaTutup)).not.toContain('buka');
+  });
+});

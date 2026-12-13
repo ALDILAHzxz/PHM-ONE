@@ -3,7 +3,7 @@
  */
 import { ESKALASI_OVERDUE, SLA_HARI_KERJA } from '../constants';
 import { selisihHari, tambahHari, ymd } from '../format';
-import type { Priority, ProblemReport, ReportStatus, User } from '../types';
+import type { Priority, ProblemReport, ReportHistory, ReportStatus, User } from '../types';
 
 export const TRANSITIONS: Record<ReportStatus, readonly ReportStatus[]> = {
   OPEN: ['ON_PROGRESS', 'CANCELLED'],
@@ -29,16 +29,57 @@ export function isOverdue(r: Pick<ProblemReport, 'dueDate' | 'status'>, hariIni:
  * kejadian, lewat target dihitung dari `dueDate`.
  */
 export function lewatTargetHari(r: Pick<ProblemReport, 'dueDate' | 'status' | 'verifiedAt'>, hariIni: string): number {
-  if (!r.dueDate) return 0;
+  // Revisi tahap 2 (5): laporan yang dibatalkan tidak pernah "lewat target".
+  if (!r.dueDate || r.status === 'CANCELLED') return 0;
   const akhir = r.status === 'COMPLETED' && r.verifiedAt ? ymd(r.verifiedAt) : hariIni;
   return Math.max(0, selisihHari(r.dueDate, akhir));
 }
 
-/** Umur laporan dalam hari: sampai selesai, atau sampai hari ini. */
-export function agingHari(r: Pick<ProblemReport, 'reportedAt' | 'status' | 'verifiedAt'>, hariIni: string): number {
-  const akhir = r.status === 'COMPLETED' && r.verifiedAt ? ymd(r.verifiedAt) : hariIni;
+/**
+ * Umur laporan dalam hari: sampai selesai, atau sampai hari ini.
+ *
+ * Revisi tahap 2 (5) mengubah HANYA cabang CANCELLED: umur berhenti pada
+ * waktu pembatalan (`akhirBatal`, dari `waktuBatal()`), bukan terus bertambah.
+ * Tanpa waktu pembatalan yang diketahui, perilaku lama (sampai hari ini) dipakai.
+ */
+export function agingHari(
+  r: Pick<ProblemReport, 'reportedAt' | 'status' | 'verifiedAt' | 'cancelledAt'>,
+  hariIni: string,
+  akhirBatal?: string | null,
+): number {
+  let akhir = r.status === 'COMPLETED' && r.verifiedAt ? ymd(r.verifiedAt) : hariIni;
+  if (r.status === 'CANCELLED') {
+    const t = akhirBatal ?? r.cancelledAt;
+    if (t && ymd(t) < hariIni) akhir = ymd(t);
+  }
   return Math.max(0, selisihHari(r.reportedAt, akhir));
 }
+
+export type SumberWaktuBatal = 'cancelledAt' | 'riwayat' | 'updatedAt';
+
+/**
+ * Kapan laporan CANCELLED dibatalkan (revisi tahap 2, 5). Urutan cadangan:
+ * 1. `cancelledAt` — dicatat sejak revisi tahap 2 (4);
+ * 2. waktu entri perubahan status TERAKHIR di Riwayat — data lama;
+ * 3. `updatedAt` — tidak ada di model data saat ini; dibaca bila suatu saat ada.
+ * `null` bila bukan CANCELLED atau tidak ada satu pun.
+ */
+export function waktuBatal(
+  r: Pick<ProblemReport, 'status' | 'cancelledAt'> & { updatedAt?: string },
+  riwayat: readonly Pick<ReportHistory, 'toStatus' | 'createdAt'>[],
+): { iso: string; sumber: SumberWaktuBatal } | null {
+  if (r.status !== 'CANCELLED') return null;
+  if (r.cancelledAt) return { iso: r.cancelledAt, sumber: 'cancelledAt' };
+  const terakhir = riwayat
+    .filter((h) => h.toStatus)
+    .reduce<string | null>((m, h) => (m === null || h.createdAt > m ? h.createdAt : m), null);
+  if (terakhir) return { iso: terakhir, sumber: 'riwayat' };
+  if (r.updatedAt) return { iso: r.updatedAt, sumber: 'updatedAt' };
+  return null;
+}
+
+/** Laporan yang sudah ditutup — dikelompokkan di bawah pada urutan "Target terdekat". */
+export const sudahDitutup = (r: Pick<ProblemReport, 'status'>) => r.status === 'COMPLETED' || r.status === 'CANCELLED';
 
 // --- Syarat Ajukan Selesai (§5.1) -------------------------------------------
 

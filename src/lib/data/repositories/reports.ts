@@ -2,7 +2,9 @@ import 'server-only';
 import { bisaBaca, dalamLingkup, isLintasDepartemen } from '../../auth/permissions';
 import { ymd } from '../../format';
 import type { FilterLaporan } from '../../report/query';
-import { agingHari, alasanEskalasi, isOverdue, lewatTargetHari, validatorSah, terlibatLangsung, type AlasanEskalasi } from '../../report/status';
+import {
+  agingHari, alasanEskalasi, isOverdue, lewatTargetHari, sudahDitutup, validatorSah, terlibatLangsung, waktuBatal, type AlasanEskalasi,
+} from '../../report/status';
 import type { Page, ProblemReport, ReportHistory, ReportMedia, SessionUser } from '../../types';
 import { db } from '../store';
 
@@ -33,6 +35,11 @@ export function namaUser(id: string | null | undefined): string | null {
   return nama(db().users, id);
 }
 
+/** Aging dengan waktu pembatalan dari Riwayat bila perlu (revisi tahap 2, 5). */
+export function agingLaporan(r: ProblemReport, today = hariIni()): number {
+  return agingHari(r, today, r.status === 'CANCELLED' ? waktuBatal(r, db().history.get(r.id) ?? [])?.iso : undefined);
+}
+
 export function keBaris(r: ProblemReport, today = hariIni()): BarisLaporan {
   const d = db();
   return {
@@ -47,7 +54,7 @@ export function keBaris(r: ProblemReport, today = hariIni()): BarisLaporan {
     reportedForName: namaUser(r.reportedForId),
     overdue: isOverdue(r, today),
     ditolak: r.wasRejected && r.verificationResult === 'DITOLAK' && (r.status === 'ON_PROGRESS' || r.status === 'WAITING'),
-    aging: agingHari(r, today),
+    aging: agingLaporan(r, today),
     lewatTarget: lewatTargetHari(r, today),
     apresiasi: d.reactions.reduce((n, x) => n + (x.reportId === r.id ? 1 : 0), 0),
   };
@@ -111,8 +118,17 @@ export function urutkan(arr: ProblemReport[], urut: FilterLaporan['urut']): Prob
   const s = [...arr];
   switch (urut) {
     case 'tertua': return s.sort((a, b) => -baru(a, b));
-    case 'target': return s.sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || baru(a, b));
-    case 'aging': return s.sort((a, b) => agingHari(b, today) - agingHari(a, today) || baru(a, b));
+    // Revisi tahap 2 (5): laporan belum selesai lebih dulu (target terdekat di atas),
+    // COMPLETED & CANCELLED di bawah — kelompok bawah juga urut target.
+    case 'target':
+      return s.sort(
+        (a, b) =>
+          Number(sudahDitutup(a)) - Number(sudahDitutup(b)) || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || baru(a, b),
+      );
+    case 'aging': {
+      const umur = new Map(s.map((r) => [r.id, agingLaporan(r, today)]));
+      return s.sort((a, b) => umur.get(b.id)! - umur.get(a.id)! || baru(a, b));
+    }
     case 'priority': return s.sort((a, b) => BOBOT_PRIORITY[a.priority] - BOBOT_PRIORITY[b.priority] || baru(a, b));
     default: return s.sort(baru);
   }
