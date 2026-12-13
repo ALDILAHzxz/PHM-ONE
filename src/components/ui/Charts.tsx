@@ -208,13 +208,25 @@ export function Donat({ data, tengah }: { data: Irisan[]; tengah: string }) {
  * dan titik selalu utuh; animasinya hanya tirai `clip-path` kiri→kanan yang
  * dicabut sesudah selesai.
  */
-export function Garis({ data, label }: { data: { tanggal: string; n: number; href?: string }[]; label: string }) {
+export function Garis({
+  data,
+  label,
+  jarangkanNol = false,
+}: {
+  data: { tanggal: string; n: number; href?: string }[];
+  label: string;
+  /** Rentang panjang (> 62 hari): titik bernilai 0 tidak digambar. Dipakai tren Dashboard. */
+  jarangkanNol?: boolean;
+}) {
   const langkah = Math.ceil(Math.max(4, ...data.map((d) => d.n)) / 4);
   const atas = langkah * 4;
   const x = (i: number) => (data.length > 1 ? (i / (data.length - 1)) * 100 : 50);
   const y = (n: number) => (1 - n / atas) * 100;
   const garis = data.map((d, i) => `${x(i).toFixed(2)},${y(d.n).toFixed(2)}`).join(' ');
+  // Sumbu X selalu tiga label (awal, tengah, akhir) berapa pun panjang rentangnya.
   const tanda = [0, Math.floor((data.length - 1) / 2), data.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  // Rentang panjang (revisi tahap 2, 3): titik bernilai 0 tidak digambar supaya garis tetap terbaca.
+  const padat = jarangkanNol && data.length > 62;
   return (
     <ChartShell amount={0.25}>
       {(fase) => (
@@ -266,14 +278,15 @@ export function Garis({ data, label }: { data: { tanggal: string; n: number; hre
                     >
                       <span className="size-2 rounded-pil bg-chart-1 transition-transform group-hover:scale-150" />
                     </Link>
-                  ) : (
+                  ) : padat && d.n === 0 ? null : (
                     <span key={d.tanggal} title={judul} style={gaya} className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-pil bg-chart-1" />
                   );
                 })}
               </div>
             </div>
           </div>
-          <div className="mt-2 flex justify-between pl-9 text-th text-muted-foreground" aria-hidden>
+          {/* Satu titik (mis. "Tren hari ini") digambar di tengah, jadi labelnya juga di tengah. */}
+          <div className={cn('mt-2 flex pl-9 text-th text-muted-foreground', data.length === 1 ? 'justify-center' : 'justify-between')} aria-hidden>
             {tanda.map((i) => (
               <span key={i}>{data[i] && fmtTanggalPendek(data[i].tanggal)}</span>
             ))}

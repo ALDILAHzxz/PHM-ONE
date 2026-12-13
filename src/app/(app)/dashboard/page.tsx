@@ -24,7 +24,7 @@ import { namaDepartemen, opsiKategori } from '@/lib/data/repositories/master';
 import { hariIni } from '@/lib/data/repositories/reports';
 import { fmtPersen } from '@/lib/format';
 import { tafsirPanel } from '@/lib/report/panel';
-import { bacaFilter, sp1, susunQuery, type SP } from '@/lib/report/query';
+import { bacaFilter, bacaRentang, sp1, susunQuery, type SP } from '@/lib/report/query';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
@@ -33,7 +33,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const today = hariIni();
   const f = { ...bacaFilter(sp, today), arsip: false as const };
-  const s = statDashboard(user, f);
+  // Revisi tahap 2 (3): rentang yang sama untuk daftar, deret tren, dan judulnya.
+  const rentang = bacaRentang(sp, today);
+  const s = statDashboard(user, f, rentang);
+  const adaPeriode = rentang.jenis !== 'semua';
+  // KPI "Hari ini"/"Bulan ini" dihitung dari laporan terfilter, jadi ikut periode.
+  const ketMasuk = adaPeriode ? 'Mengikuti periode terpilih' : 'laporan masuk';
   const lintas = isLintasDepartemen(user);
   const judul =
     user.role === 'KARYAWAN' ? 'Dashboard Saya' : lintas ? 'Dashboard Seluruh Departemen' : `Dashboard Departemen ${namaDepartemen(user.departmentId)}`;
@@ -60,8 +65,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     { label: 'MENUNGGU VALIDASI', nilai: s.status.PENDING_VALIDATION, ket: persen(s.status.PENDING_VALIDATION), icon: ShieldCheck, nada: 'pending' as const, panel: 'status:PENDING_VALIDATION', info: DEF.PENDING_VALIDATION },
     { label: 'COMPLETED', nilai: s.status.COMPLETED, ket: persen(s.status.COMPLETED), icon: CircleCheckBig, nada: 'completed' as const, panel: 'status:COMPLETED', info: DEF.COMPLETED },
     { label: 'OVERDUE', nilai: s.overdue, ket: persen(s.overdue), icon: AlarmClock, nada: 'overdue' as const, panel: 'status:OVERDUE', info: DEF.OVERDUE },
-    { label: 'Hari ini', nilai: s.hariIni, ket: 'laporan masuk', icon: CalendarCheck, nada: 'hariini' as const, panel: 'kpi:hari-ini', info: DEF.hariIni },
-    { label: 'Bulan ini', nilai: s.bulanIni, ket: 'laporan masuk', icon: CalendarRange, nada: 'bulanini' as const, panel: 'kpi:bulan-ini', info: DEF.bulanIni },
+    { label: 'Hari ini', nilai: s.hariIni, ket: ketMasuk, icon: CalendarCheck, nada: 'hariini' as const, panel: 'kpi:hari-ini', info: DEF.hariIni },
+    { label: 'Bulan ini', nilai: s.bulanIni, ket: ketMasuk, icon: CalendarRange, nada: 'bulanini' as const, panel: 'kpi:bulan-ini', info: DEF.bulanIni },
   ];
 
   return (
@@ -133,8 +138,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 data={STATUSES.map((x) => ({ key: x, label: STATUS_LABEL[x], n: s.status[x], nada: STATUS_NADA[x], href: panelHref(`status:${x}`) }))}
               />
             </Card>
-            <Card title="Tren 30 hari" desc="Laporan masuk per hari. Pilih titik untuk melihat laporannya.">
-              <Garis label="Tren laporan masuk 30 hari terakhir" data={s.tren.map((t) => ({ ...t, href: panelHref(`hari:${t.tanggal}`) }))} />
+            <Card title={rentang.judulTren} desc="Laporan masuk per hari. Pilih titik untuk melihat laporannya.">
+              <Garis
+                label={adaPeriode ? `${rentang.judulTren}: laporan masuk per hari` : 'Tren laporan masuk 30 hari terakhir'}
+                data={s.tren.map((t) => ({ ...t, href: panelHref(`hari:${t.tanggal}`) }))}
+                jarangkanNol
+              />
             </Card>
             <Card title="Top kategori" desc="Kategori terbanyak.">
               <BarV warna={2} data={s.perKategori.slice(0, 7).map((k) => ({ key: k.id, label: k.name, n: k.n, href: panelHref(`kategori:${k.id}`) }))} />

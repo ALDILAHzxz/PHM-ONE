@@ -1,7 +1,7 @@
 import 'server-only';
 import { STATUSES } from '../../constants';
 import { tambahHari, ym, ymd } from '../../format';
-import type { FilterLaporan } from '../../report/query';
+import type { FilterLaporan, RentangPeriode } from '../../report/query';
 import { isOverdue } from '../../report/status';
 import type { ProblemReport, ReportStatus, SessionUser } from '../../types';
 import { db } from '../store';
@@ -31,7 +31,24 @@ function hitung(arr: ProblemReport[], kunci: (r: ProblemReport) => string | null
   return [...m].map(([id, n]) => ({ id, name: nama.find((x) => x.id === id)?.name ?? id, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
 }
 
-export function statDashboard(user: SessionUser, f: FilterLaporan): StatDashboard {
+/**
+ * Hari-hari pada sumbu tren (revisi tahap 2, 3). Tanpa periode: 30 hari
+ * terakhir (perilaku lama). Dengan periode: setiap hari dalam rentang, sampai
+ * paling lambat hari ini — hari yang belum terjadi tidak digambar sebagai 0.
+ * Rentang tanpa awal mulai dari laporan terawal yang lolos filter.
+ */
+export function hariTren(rentang: RentangPeriode | undefined, today: string, tanggalData: Iterable<string>): string[] {
+  if (!rentang || rentang.jenis === 'semua') return Array.from({ length: 30 }, (_, i) => tambahHari(today, i - 29));
+  let awal = rentang.dari;
+  if (!awal) for (const t of tanggalData) if (!awal || t < awal) awal = t;
+  awal ??= today;
+  const akhir = rentang.sampai && rentang.sampai < today ? rentang.sampai : today;
+  const hari: string[] = [];
+  for (let t = awal; t <= akhir; t = tambahHari(t, 1)) hari.push(t);
+  return hari.length ? hari : [awal];
+}
+
+export function statDashboard(user: SessionUser, f: FilterLaporan, rentang?: RentangPeriode): StatDashboard {
   const today = hariIni();
   const arr = saring(user, f);
   const status = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<ReportStatus, number>;
@@ -56,10 +73,8 @@ export function statDashboard(user: SessionUser, f: FilterLaporan): StatDashboar
     bulanIni: nBulan,
     perDept: hitung(arr, (r) => r.departmentId, d.departments),
     perKategori: hitung(arr, (r) => r.categoryId, d.categories),
-    tren: Array.from({ length: 30 }, (_, i) => {
-      const tanggal = tambahHari(today, i - 29);
-      return { tanggal, n: perHari.get(tanggal) ?? 0 };
-    }),
+    // Deret dari `arr` yang sama dengan daftar & KPI: jumlah titik = jumlah laporan ditemukan.
+    tren: hariTren(rentang, today, perHari.keys()).map((tanggal) => ({ tanggal, n: perHari.get(tanggal) ?? 0 })),
     perhatian: arr
       .filter((r) => belumSelesai(r) && (r.priority === 'CRITICAL' || isOverdue(r, today)))
       .sort((a, b) => PRIOR[a.priority] - PRIOR[b.priority] || (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))

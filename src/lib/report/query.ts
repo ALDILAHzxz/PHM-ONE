@@ -3,7 +3,7 @@
  * tautan "Kembali" selalu menghasilkan daftar yang sama.
  */
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PRIORITIES, STATUSES } from '../constants';
-import { fmtBulan, fmtTanggal, tambahBulan, tambahHari } from '../format';
+import { fmtBulan, fmtTanggal, fmtTanggalPendek, tambahBulan, tambahHari } from '../format';
 import type { JenisLaporan, Priority, ReportStatus } from '../types';
 
 export type SP = Record<string, string | string[] | undefined>;
@@ -33,29 +33,65 @@ const RE_BLN = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const awalBulan = (bulan: string) => `${bulan}-01`;
 export const akhirBulan = (bulan: string) => tambahHari(awalBulan(tambahBulan(bulan, 1)), -1);
 
-export function bacaPeriode(sp: SP, hariIni: string): Rentang {
-  const p = sp1(sp, 'periode');
-  const bulan = hariIni.slice(0, 7);
-  switch (p) {
+export type JenisPeriode = 'semua' | 'hari-ini' | '7-hari' | 'bulan-ini' | 'bulan-lalu' | 'bulan' | 'rentang';
+
+export interface RentangPeriode extends Rentang {
+  jenis: JenisPeriode;
+  /** Judul kartu tren Dashboard untuk periode ini (revisi tahap 2, 3). */
+  judulTren: string;
+}
+
+/** "1 Des – 10 Des 2026"; tahun ditulis sekali bila keduanya di tahun yang sama. */
+function judulRentang(dari: string | null, sampai: string | null): string {
+  if (dari && sampai) return dari.slice(0, 4) === sampai.slice(0, 4) ? `${fmtTanggalPendek(dari)} – ${fmtTanggal(sampai)}` : `${fmtTanggal(dari)} – ${fmtTanggal(sampai)}`;
+  if (dari) return `${fmtTanggal(dari)} – sekarang`;
+  return `sampai ${fmtTanggal(sampai!)}`;
+}
+
+/**
+ * Satu-satunya penerjemah periode (revisi tahap 2, 3): filter daftar, deret
+ * grafik tren, dan judul tren semuanya membaca hasil fungsi ini, jadi ketiganya
+ * tidak mungkin berbeda rentang.
+ *
+ * `periode.p` adalah nilai `?periode=` (`hari-ini`, `7-hari`, `bulan-ini`,
+ * `bulan-lalu`, `rentang`, atau `YYYY-MM`); `now` tanggal kalender WIB hari ini.
+ */
+export function rentangPeriode(periode: { p: string; dari?: string; sampai?: string }, now: string): RentangPeriode {
+  const bulan = now.slice(0, 7);
+  switch (periode.p) {
     case 'hari-ini':
-      return { dari: hariIni, sampai: hariIni, label: 'Hari ini' };
+      return { jenis: 'hari-ini', dari: now, sampai: now, label: 'Hari ini', judulTren: 'Tren hari ini' };
     case '7-hari':
-      return { dari: tambahHari(hariIni, -6), sampai: hariIni, label: '7 hari' };
+      return { jenis: '7-hari', dari: tambahHari(now, -6), sampai: now, label: '7 hari', judulTren: 'Tren 7 hari' };
     case 'bulan-ini':
-      return { dari: awalBulan(bulan), sampai: akhirBulan(bulan), label: 'Bulan ini' };
+      return { jenis: 'bulan-ini', dari: awalBulan(bulan), sampai: akhirBulan(bulan), label: 'Bulan ini', judulTren: `Tren ${fmtBulan(bulan)}` };
     case 'bulan-lalu': {
       const l = tambahBulan(bulan, -1);
-      return { dari: awalBulan(l), sampai: akhirBulan(l), label: 'Bulan lalu' };
+      return { jenis: 'bulan-lalu', dari: awalBulan(l), sampai: akhirBulan(l), label: 'Bulan lalu', judulTren: `Tren ${fmtBulan(l)}` };
     }
     case 'rentang': {
-      const dari = RE_TGL.test(sp1(sp, 'dari')) ? sp1(sp, 'dari') : null;
-      const sampai = RE_TGL.test(sp1(sp, 'sampai')) ? sp1(sp, 'sampai') : null;
-      if (!dari && !sampai) return { dari: null, sampai: null, label: null };
-      return { dari, sampai, label: `${dari ? fmtTanggal(dari) : 'Awal'} – ${sampai ? fmtTanggal(sampai) : 'sekarang'}` };
+      const dari = periode.dari && RE_TGL.test(periode.dari) ? periode.dari : null;
+      const sampai = periode.sampai && RE_TGL.test(periode.sampai) ? periode.sampai : null;
+      if (!dari && !sampai) break;
+      return {
+        jenis: 'rentang', dari, sampai,
+        label: `${dari ? fmtTanggal(dari) : 'Awal'} – ${sampai ? fmtTanggal(sampai) : 'sekarang'}`,
+        judulTren: `Tren ${judulRentang(dari, sampai)}`,
+      };
     }
   }
-  if (RE_BLN.test(p)) return { dari: awalBulan(p), sampai: akhirBulan(p), label: fmtBulan(p) };
-  return { dari: null, sampai: null, label: null };
+  if (RE_BLN.test(periode.p))
+    return { jenis: 'bulan', dari: awalBulan(periode.p), sampai: akhirBulan(periode.p), label: fmtBulan(periode.p), judulTren: `Tren ${fmtBulan(periode.p)}` };
+  return { jenis: 'semua', dari: null, sampai: null, label: null, judulTren: 'Tren 30 hari' };
+}
+
+export function bacaRentang(sp: SP, hariIni: string): RentangPeriode {
+  return rentangPeriode({ p: sp1(sp, 'periode'), dari: sp1(sp, 'dari'), sampai: sp1(sp, 'sampai') }, hariIni);
+}
+
+export function bacaPeriode(sp: SP, hariIni: string): Rentang {
+  const { dari, sampai, label } = bacaRentang(sp, hariIni);
+  return { dari, sampai, label };
 }
 
 export const URUTAN = [

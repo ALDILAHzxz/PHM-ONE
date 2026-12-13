@@ -183,3 +183,50 @@ test.describe('Revisi 5 — CANCELLED tidak pernah "Lewat target"', () => {
     expect(status.slice(pertamaTutup)).not.toContain('buka');
   });
 });
+
+test.describe('Revisi 3 — tren & KPI Dashboard mengikuti periode', () => {
+  const KASUS: [string, string, RegExp][] = [
+    ['hari-ini', '?periode=hari-ini', /^Tren hari ini$/],
+    ['7-hari', '?periode=7-hari', /^Tren 7 hari$/],
+    ['bulan-ini', '?periode=bulan-ini', /^Tren \w+ \d{4}$/],
+    ['bulan-lalu', '?periode=bulan-lalu', /^Tren \w+ \d{4}$/],
+    ['rentang', '?periode=rentang&dari=2026-12-01&sampai=2026-12-10', /^Tren 1 Des – 10 Des 2026$/],
+  ];
+
+  for (const [nama, query, judul] of KASUS)
+    test(`jumlah titik grafik = jumlah laporan ditemukan (${nama})`, async ({ page }) => {
+      await masuk(page, AKUN.PIMPINAN);
+      await page.goto(`/dashboard${query}`);
+      const teks = await page.locator('main').innerText();
+      const ditemukan = Number(teks.match(/([\d.]+) laporan ditemukan/)![1].replace(/\./g, ''));
+      if (ditemukan === 0) return; // Dashboard menampilkan keadaan kosong, tanpa grafik.
+
+      await expect(page.getByRole('heading', { name: judul })).toBeVisible();
+      const grafik = page.getByRole('figure', { name: /: laporan masuk per hari$/ });
+      const angka = await grafik.locator('table td').allTextContents();
+      const jumlah = angka.reduce((n, t) => n + Number(t), 0);
+      expect(jumlah, `${nama}: ${angka.length} titik`).toBe(ditemukan);
+
+      // KPI Hari ini / Bulan ini memberi tahu bahwa angkanya ikut periode.
+      await expect(page.locator('[data-kpi="Hari ini"]')).toContainText('Mengikuti periode terpilih');
+      await expect(page.locator('[data-kpi="Bulan ini"]')).toContainText('Mengikuti periode terpilih');
+    });
+
+  test('Semua tetap "Tren 30 hari" dengan 30 titik dan KPI tanpa catatan', async ({ page }) => {
+    await masuk(page, AKUN.PIMPINAN);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { name: 'Tren 30 hari' })).toBeVisible();
+    await expect(page.getByRole('figure', { name: 'Tren laporan masuk 30 hari terakhir' }).locator('table td')).toHaveCount(30);
+    await expect(page.locator('[data-kpi="Hari ini"]')).toContainText('laporan masuk');
+  });
+
+  test('titik grafik tetap membuka daftar hari itu', async ({ page }) => {
+    await masuk(page, AKUN.PIMPINAN);
+    await page.goto('/dashboard?periode=bulan-lalu');
+    const titik = page.getByRole('figure', { name: /laporan masuk per hari/ }).getByRole('link').first();
+    const nama = (await titik.getAttribute('aria-label'))!;
+    await titik.click();
+    await expect(page).toHaveURL(/panel=hari%3A\d{4}-\d{2}-\d{2}|panel=hari:\d{4}-\d{2}-\d{2}/);
+    expect(nama).toMatch(/: \d+ laporan\. Buka daftar\.$/);
+  });
+});

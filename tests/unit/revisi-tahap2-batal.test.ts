@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { urutkan } from '@/lib/data/repositories/reports';
 import { agingHari, isOverdue, lewatTargetHari, waktuBatal } from '@/lib/report/status';
 import { buatLaporan } from '@/lib/data/seed/reports';
+import type { ProblemReport } from '@/lib/types';
 import { laporan, NOW } from './bantu';
 
 /** Revisi tahap 2 (5): CANCELLED tidak pernah "Lewat target"; aging berhenti saat batal. */
@@ -59,7 +60,7 @@ describe('waktuBatal — urutan cadangan', () => {
 
 describe('urutan "Target terdekat"', () => {
   it('belum selesai di atas (target terdekat dulu), COMPLETED & CANCELLED di bawah, juga urut target', () => {
-    const r = (id: string, status: Parameters<typeof laporan>[0]['status'], dueDate: string | null) =>
+    const r = (id: string, status: ProblemReport['status'], dueDate: string | null) =>
       laporan({ id, reportNumber: id, status, dueDate, reportedAt: '2026-12-01T00:00:00Z' });
     const hasil = urutkan(
       [
