@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { submittedLabel } from '../../src/lib/date/days';
+import { submittedLabel, tanggalWib } from '../../src/lib/date/days';
+import { fmtTanggal } from '../../src/lib/format';
+import { targetDariPriority } from '../../src/lib/report/status';
+import type { Priority } from '../../src/lib/types';
+import { buatLaporan } from './alur';
 import { aksi, AKUN, masuk } from './bantu';
 
 /**
@@ -297,4 +301,71 @@ test.describe('Revisi 7 — kartu "tugas aktif" dan filter My Problem', () => {
       await expect(page).not.toHaveURL(/status=/);
       await expect(page.locator('main')).toContainText(`${semua} laporan ditemukan`);
     });
+});
+
+test.describe('Revisi 6 — target manual tidak tertimpa priority', () => {
+  const hari = () => tanggalWib(Date.now());
+  const otomatis = (p: Priority, dari = hari()) => targetDariPriority(dari, p);
+  const tambah = (n: number) => tanggalWib(Date.now() + n * 86_400_000);
+
+  test('baru: tanpa ubah manual target ikut priority; setelah diubah muncul pertanyaan Ya/Tidak', async ({ page }) => {
+    await masuk(page, AKUN.KARYAWAN);
+    await page.goto('/reports/new');
+    const target = page.locator('#dueDate');
+    const tanya = page.getByTestId('tawar-target');
+    await expect(tanya).toHaveAttribute('role', 'status');
+
+    await page.getByRole('button', { name: 'HIGH', exact: true }).click();
+    await expect(target).toHaveValue(otomatis('HIGH'));
+    await page.getByRole('button', { name: 'MEDIUM', exact: true }).click();
+    await expect(target).toHaveValue(otomatis('MEDIUM'));
+    await expect(tanya).toBeEmpty();
+
+    const manual = tambah(20);
+    await target.fill(manual);
+    await page.getByRole('button', { name: 'LOW', exact: true }).click();
+    await expect(target).toHaveValue(manual);
+    await expect(tanya).toContainText(`Sesuaikan target ke ${fmtTanggal(otomatis('LOW'))}?`);
+
+    // Tidak (keyboard): target tetap, pertanyaan muncul lagi pada penggantian berikutnya.
+    await tanya.getByRole('button', { name: 'Tidak' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(tanya).toBeEmpty();
+    await expect(target).toHaveValue(manual);
+    await page.getByRole('button', { name: 'HIGH', exact: true }).click();
+    await expect(target).toHaveValue(manual);
+    await expect(tanya).toContainText(`Sesuaikan target ke ${fmtTanggal(otomatis('HIGH'))}?`);
+
+    // Ya (keyboard): isi hasil hitung baru dan lepas penanda manual.
+    await tanya.getByRole('button', { name: 'Ya' }).focus();
+    await page.keyboard.press('Space');
+    await expect(target).toHaveValue(otomatis('HIGH'));
+    await expect(tanya).toBeEmpty();
+    await page.getByRole('button', { name: 'CRITICAL', exact: true }).click();
+    await expect(target).toHaveValue(otomatis('CRITICAL'));
+    await expect(tanya).toBeEmpty();
+  });
+
+  test('ubah: target tersimpan yang berbeda dari hitungan otomatis dianggap manual; perubahan masuk Riwayat', async ({ page }) => {
+    await masuk(page, AKUN.KARYAWAN);
+    // `buatLaporan` mengisi target +7 hari sendiri (MEDIUM otomatis = 5 hari kerja).
+    const { id } = await buatLaporan(page, { deskripsi: 'Uji revisi 6: target manual dipertahankan', picDept: 'Maintenance' });
+    await page.goto(`/reports/${id}/edit`);
+    const target = page.locator('#dueDate');
+    const lama = await target.inputValue();
+    const tanggal = await page.locator('#tanggal').inputValue();
+    expect(lama).not.toBe(otomatis('MEDIUM', tanggal));
+    await expect(page.locator('#f-priority')).toContainText('Target selesai sudah diubah sendiri');
+
+    await page.getByRole('button', { name: 'HIGH', exact: true }).click();
+    await expect(target).toHaveValue(lama);
+    const tanya = page.getByTestId('tawar-target');
+    await expect(tanya).toContainText(`Sesuaikan target ke ${fmtTanggal(otomatis('HIGH', tanggal))}?`);
+    await tanya.getByRole('button', { name: 'Ya' }).click();
+    await expect(target).toHaveValue(otomatis('HIGH', tanggal));
+
+    await page.getByRole('button', { name: 'Simpan Perubahan' }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/reports/${id}`));
+    await expect(page.locator('main')).toContainText(`Target selesai: ${lama} → ${otomatis('HIGH', tanggal)}`);
+  });
 });

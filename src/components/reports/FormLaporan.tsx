@@ -51,6 +51,17 @@ export function isiAwal(awal: AwalForm = {}): Isi {
   };
 }
 
+/**
+ * Revisi tahap 2, no. 6: target dianggap "diubah manual" bila berbeda dari
+ * hasil hitung otomatis priority-nya. Dipakai untuk laporan yang dibuka di
+ * Ubah Laporan dan untuk draf yang dilanjutkan, karena keduanya tidak
+ * menyimpan penanda manual (asumsi, dicatat di changelog).
+ */
+export function targetTampakManual(isi: Pick<Isi, 'tanggal' | 'priority' | 'dueDate'>, hariIni: string): boolean {
+  if (!isi.priority || !isi.dueDate) return false;
+  return isi.dueDate !== targetDariPriority(isi.tanggal || hariIni, isi.priority);
+}
+
 const BAGIAN = ['Informasi Dasar', 'Detail Masalah', 'Penanganan & PIC', 'Bukti Foto/Video', 'Periksa & Simpan'];
 /** Bagian tempat tiap kolom wajib berada. */
 const LETAK: Record<string, number> = {
@@ -78,6 +89,10 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
   // FRM-01: batas atas tanggal kejadian. Dihitung sekali saat form dibuka;
   // server tetap memeriksa ulang dengan jamnya sendiri saat menyimpan.
   const [hariIni] = useState(() => ymd(new Date()));
+  // Revisi 6: target yang diubah sendiri tidak ditimpa saat priority diganti.
+  const [targetManual, setTargetManual] = useState(() => mode === 'ubah' && targetTampakManual(isiAwal(awal), ymd(new Date())));
+  /** Usulan target baru yang menunggu jawaban Ya/Tidak. */
+  const [tawarTarget, setTawarTarget] = useState<string | null>(null);
 
   const set = <K extends keyof Isi>(k: K, nilai: Isi[K]) => {
     setV((x) => ({ ...x, [k]: nilai }));
@@ -86,14 +101,25 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
   };
 
   /**
-   * ALR-04: memilih priority mengisi Target selesai dari SLA, selama pengguna
-   * belum menyentuh kolom Target sendiri. Isian otomatis tidak pernah menimpa
-   * angka yang sudah diketik orang.
+   * ALR-04: memilih priority mengisi Target selesai dari SLA. Revisi 6: bila
+   * target sudah diubah sendiri, target dipertahankan dan pengguna ditanya
+   * "Sesuaikan target ke …?". "Tidak" membiarkannya; pertanyaan muncul lagi
+   * pada penggantian priority berikutnya.
    */
   const pilihPriority = (p: Priority) => {
-    setV((x) => ({ ...x, priority: p, dueDate: sentuh.dueDate && x.dueDate ? x.dueDate : targetDariPriority(x.tanggal || hariIni, p) }));
+    const baru = targetDariPriority(v.tanggal || hariIni, p);
+    const tahan = targetManual && Boolean(v.dueDate);
+    setV((x) => ({ ...x, priority: p, dueDate: tahan ? x.dueDate : baru }));
+    setTawarTarget(tahan && baru !== v.dueDate ? baru : null);
     setSentuh((s) => ({ ...s, priority: true }));
     setGalatServer((g) => (g.priority || g.dueDate ? { ...g, priority: '', dueDate: '' } : g));
+  };
+  const jawabTarget = (ya: boolean) => {
+    if (ya && tawarTarget) {
+      set('dueDate', tawarTarget);
+      setTargetManual(false);
+    }
+    setTawarTarget(null);
   };
 
   const kirim = useMemo(
@@ -236,7 +262,10 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
                 icon={History}
                 onClick={() => {
                   const isi = draf.tawaran!.isi;
-                  setV({ ...isiAwal(awal), ...isi });
+                  const pulih = { ...isiAwal(awal), ...isi };
+                  setV(pulih);
+                  setTargetManual(targetTampakManual(pulih, hariIni));
+                  setTawarTarget(null);
                   setAtasNama(Boolean(isi.reportedForId));
                   setSentuh({ draf: true });
                   draf.tutupTawaran();
@@ -425,9 +454,29 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
               {v.priority && (
                 <p className="mt-1 text-meta text-muted-foreground">
                   {v.priority === 'CRITICAL' && 'CRITICAL wajib disertai minimal 1 Foto Before. '}
-                  Target selesai terisi otomatis {SLA_HARI_KERJA[v.priority]} hari kerja (aturan demo, masih bisa diubah).
+                  {targetManual
+                    ? 'Target selesai sudah diubah sendiri, jadi tidak ikut berubah otomatis.'
+                    : `Target selesai terisi otomatis ${SLA_HARI_KERJA[v.priority]} hari kerja (aturan demo, masih bisa diubah).`}
                 </p>
               )}
+              <div role="status" aria-live="polite" data-testid="tawar-target">
+                {tawarTarget && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-kontrol border border-border bg-accent px-3 py-2">
+                    <p className="min-w-0 flex-1 text-meta">
+                      <span className="font-semibold">Sesuaikan target ke {fmtTanggal(tawarTarget)}?</span>{' '}
+                      <span className="text-muted-foreground">Target sekarang {fmtTanggal(v.dueDate)}, diisi sendiri.</span>
+                    </p>
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => jawabTarget(true)}>
+                        Ya
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => jawabTarget(false)}>
+                        Tidak
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </fieldset>
             <fieldset id="f-jenis">
               <LegendaBantuan label="Jenis Laporan" wajib>
@@ -498,7 +547,11 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
                 min={v.tanggal}
                 aria-invalid={Boolean(galat('dueDate')) || undefined}
                 value={v.dueDate}
-                onChange={(e) => set('dueDate', e.target.value)}
+                onChange={(e) => {
+                  set('dueDate', e.target.value);
+                  setTargetManual(true);
+                  setTawarTarget(null);
+                }}
               />
             </Field>
             <Field id="picDepartmentIds" label="PIC Department" wajib galat={galat('picDepartmentIds')} bantuan="Departemen yang harus menangani. Boleh lebih dari satu.">
