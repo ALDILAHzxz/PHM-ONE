@@ -230,3 +230,45 @@ test.describe('Revisi 3 — tren & KPI Dashboard mengikuti periode', () => {
     expect(nama).toMatch(/: \d+ laporan\. Buka daftar\.$/);
   });
 });
+
+test.describe('Revisi 10 — rentang tanggal terbalik', () => {
+  for (const url of ['/dashboard', '/reports'])
+    test(`${url}: Dari > Sampai menampilkan galat dan tidak menerapkan filter`, async ({ page }) => {
+      await masuk(page, AKUN.PIMPINAN);
+      await page.goto(url);
+      await page.getByRole('button', { name: 'Pilih rentang' }).click();
+      const dari = page.getByLabel('Dari', { exact: true });
+      const sampai = page.getByLabel('Sampai', { exact: true });
+
+      await sampai.fill('2026-12-05');
+      await expect(page).toHaveURL(/sampai=2026-12-05/);
+      const sebelum = await page.locator('main').innerText().then((t) => t.match(/([\d.]+) laporan ditemukan/)![1]);
+
+      await dari.fill('2026-12-10');
+      const galat = page.getByRole('alert').filter({ hasText: 'Tanggal awal harus sebelum tanggal akhir' });
+      await expect(galat).toBeVisible();
+      await expect(galat.locator('svg')).toHaveCount(1); // ikon + teks, bukan warna saja
+      await expect(dari).toHaveAttribute('aria-invalid', 'true');
+      await expect(dari).toHaveAttribute('aria-describedby', (await galat.getAttribute('id'))!);
+      await page.waitForTimeout(800);
+      expect(page.url()).not.toContain('dari=2026-12-10');
+      await expect(page.locator('main')).toContainText(`${sebelum} laporan ditemukan`);
+      await expect(dari).toHaveValue('2026-12-10'); // tidak ditukar otomatis
+      await expect(sampai).toHaveValue('2026-12-05');
+
+      // Dari = Sampai sah.
+      await dari.fill('2026-12-05');
+      await expect(galat).toBeHidden();
+      await expect(page).toHaveURL(/dari=2026-12-05/);
+      await expect(dari).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
+  test('URL dengan rentang terbalik tidak menyaring daftar', async ({ page }) => {
+    await masuk(page, AKUN.PIMPINAN);
+    await page.goto('/reports');
+    const semua = await page.locator('main').innerText().then((t) => t.match(/([\d.]+) laporan ditemukan/)![1]);
+    await page.goto('/reports?periode=rentang&dari=2026-12-10&sampai=2026-12-05');
+    await expect(page.locator('main')).toContainText(`${semua} laporan ditemukan`);
+    await expect(page.getByRole('alert').filter({ hasText: 'Tanggal awal harus sebelum tanggal akhir' })).toBeVisible();
+  });
+});

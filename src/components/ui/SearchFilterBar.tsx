@@ -1,11 +1,11 @@
 'use client';
 
-import { CalendarDays, Check, ListFilter, RotateCcw, Search, X } from 'lucide-react';
+import { CalendarDays, Check, CircleAlert, ListFilter, RotateCcw, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { useQuery } from '@/lib/client/url';
 import { fmtAngka, fmtBulan, fmtTanggal } from '@/lib/format';
-import { PRESET_PERIODE } from '@/lib/report/query';
+import { galatRentang, PRESET_PERIODE } from '@/lib/report/query';
 import { ChipTerkunci } from './Badge';
 import { Button, IconButton } from './Button';
 import { Combobox, type OpsiCombo } from './Combobox';
@@ -379,6 +379,24 @@ function SheetFilter({ open, onClose, total, reset, memuat, children }: {
 function KontrolPeriode({ nilai, ubah }: { nilai: (k: string) => string; ubah: (p: Record<string, string | null>) => void }) {
   const p = nilai('periode');
   const [rentang, setRentang] = useState(p === 'rentang');
+  // Revisi tahap 2 (10): isian disimpan dulu di sini dan baru diterapkan ke URL
+  // bila sah. Rentang terbalik menampilkan galat dan TIDAK mengubah filter.
+  const urlDari = nilai('dari');
+  const urlSampai = nilai('sampai');
+  const [dari, setDari] = useState(urlDari);
+  const [sampai, setSampai] = useState(urlSampai);
+  useEffect(() => {
+    setDari(urlDari);
+    setSampai(urlSampai);
+  }, [urlDari, urlSampai]);
+  const galat = galatRentang(dari, sampai);
+  const idGalat = useId();
+  function isi(d: string, s: string) {
+    setDari(d);
+    setSampai(s);
+    if (galatRentang(d, s)) return;
+    ubah({ periode: 'rentang', dari: d || null, sampai: s || null });
+  }
   const pil = (aktif: boolean) =>
     cn(
       'inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pil border px-3 text-meta font-semibold desktop:min-h-9',
@@ -411,27 +429,39 @@ function KontrolPeriode({ nilai, ubah }: { nilai: (k: string) => string; ubah: (
         </button>
       </div>
       {rentang && (
-        <div className="mt-2 grid max-w-md grid-cols-2 gap-2">
-          <label className="text-meta font-semibold text-muted-foreground">
-            Dari
-            <input
-              type="date"
-              className="kontrol mt-1"
-              value={nilai('dari')}
-              max={nilai('sampai') || undefined}
-              onChange={(e) => ubah({ periode: 'rentang', dari: e.target.value || null })}
-            />
-          </label>
-          <label className="text-meta font-semibold text-muted-foreground">
-            Sampai
-            <input
-              type="date"
-              className="kontrol mt-1"
-              value={nilai('sampai')}
-              min={nilai('dari') || undefined}
-              onChange={(e) => ubah({ periode: 'rentang', sampai: e.target.value || null })}
-            />
-          </label>
+        <div className="mt-2 max-w-md">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-meta font-semibold text-muted-foreground">
+              Dari
+              <input
+                type="date"
+                className={cn('kontrol mt-1', galat && 'border-status-overdue-strong')}
+                value={dari}
+                max={sampai || undefined}
+                aria-invalid={galat ? true : undefined}
+                aria-describedby={galat ? idGalat : undefined}
+                onChange={(e) => isi(e.target.value, sampai)}
+              />
+            </label>
+            <label className="text-meta font-semibold text-muted-foreground">
+              Sampai
+              <input
+                type="date"
+                className={cn('kontrol mt-1', galat && 'border-status-overdue-strong')}
+                value={sampai}
+                min={dari || undefined}
+                aria-invalid={galat ? true : undefined}
+                aria-describedby={galat ? idGalat : undefined}
+                onChange={(e) => isi(dari, e.target.value)}
+              />
+            </label>
+          </div>
+          {galat && (
+            <p id={idGalat} role="alert" className="mt-1.5 flex items-start gap-1.5 text-meta font-medium text-status-overdue-strong">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {galat}
+            </p>
+          )}
         </div>
       )}
     </div>

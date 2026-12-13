@@ -41,6 +41,15 @@ export interface RentangPeriode extends Rentang {
   judulTren: string;
 }
 
+/**
+ * Validasi "Pilih rentang" (revisi tahap 2, 10) — dipakai kontrol periode di
+ * klien DAN `rentangPeriode` di server. Dari = Sampai sah; tidak ada tukar otomatis.
+ */
+export const PESAN_RENTANG_TERBALIK = 'Tanggal awal harus sebelum tanggal akhir';
+export function galatRentang(dari: string | null | undefined, sampai: string | null | undefined): string | null {
+  return dari && sampai && dari > sampai ? PESAN_RENTANG_TERBALIK : null;
+}
+
 /** "1 Des – 10 Des 2026"; tahun ditulis sekali bila keduanya di tahun yang sama. */
 function judulRentang(dari: string | null, sampai: string | null): string {
   if (dari && sampai) return dari.slice(0, 4) === sampai.slice(0, 4) ? `${fmtTanggalPendek(dari)} – ${fmtTanggal(sampai)}` : `${fmtTanggal(dari)} – ${fmtTanggal(sampai)}`;
@@ -72,7 +81,8 @@ export function rentangPeriode(periode: { p: string; dari?: string; sampai?: str
     case 'rentang': {
       const dari = periode.dari && RE_TGL.test(periode.dari) ? periode.dari : null;
       const sampai = periode.sampai && RE_TGL.test(periode.sampai) ? periode.sampai : null;
-      if (!dari && !sampai) break;
+      // Rentang terbalik tidak pernah diterapkan, juga bila URL-nya diketik langsung.
+      if ((!dari && !sampai) || galatRentang(dari, sampai)) break;
       return {
         jenis: 'rentang', dari, sampai,
         label: `${dari ? fmtTanggal(dari) : 'Awal'} – ${sampai ? fmtTanggal(sampai) : 'sekarang'}`,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hariTren } from '@/lib/data/repositories/dashboard';
-import { rentangPeriode } from '@/lib/report/query';
+import { galatRentang, rentangPeriode } from '@/lib/report/query';
 
 /** Revisi tahap 2 (3): satu penerjemah periode untuk daftar, grafik, dan judul. */
 const NOW = '2026-12-13';
@@ -52,5 +52,19 @@ describe('hariTren — setiap hari dalam rentang, nol ikut', () => {
   });
   it('rentang tanpa awal mulai dari data terawal', () => {
     expect(hariTren(r('rentang', undefined, '2026-12-05'), NOW, ['2026-12-03', '2026-12-04'])).toEqual(['2026-12-03', '2026-12-04', '2026-12-05']);
+  });
+});
+
+describe('galatRentang — revisi tahap 2 (10)', () => {
+  it('Dari > Sampai ditolak; Dari = Sampai sah; satu sisi kosong sah', () => {
+    expect(galatRentang('2026-12-10', '2026-12-05')).toBe('Tanggal awal harus sebelum tanggal akhir');
+    expect(galatRentang('2026-12-05', '2026-12-05')).toBeNull();
+    expect(galatRentang('2026-12-01', '2026-12-05')).toBeNull();
+    expect(galatRentang('2026-12-10', '')).toBeNull();
+    expect(galatRentang(null, '2026-12-10')).toBeNull();
+  });
+  it('server tidak menerapkan rentang terbalik, juga lewat URL langsung', () => {
+    expect(r('rentang', '2026-12-10', '2026-12-05')).toMatchObject({ jenis: 'semua', dari: null, sampai: null });
+    expect(r('rentang', '2026-12-05', '2026-12-05')).toMatchObject({ jenis: 'rentang', dari: '2026-12-05', sampai: '2026-12-05' });
   });
 });
