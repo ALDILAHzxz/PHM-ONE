@@ -1,5 +1,7 @@
 /** Semua tanggal/angka tampil lewat berkas ini: id-ID, Asia/Jakarta (NFR-06). */
 
+import { calendarDaysBetween, tanggalWib } from './date/days';
+
 export const TZ = 'Asia/Jakarta';
 /** WIB tetap UTC+7 tanpa musim panas, sehingga offset konstan aman dipakai. */
 export const TZ_OFFSET_MS = 7 * 3600_000;
@@ -35,8 +37,7 @@ export const fmtBulanPendek = (ym: string) => blnPendek.format(keDate(`${ym}-15`
 
 /** Tanggal kalender WIB (`YYYY-MM-DD`) dari sebuah instan. */
 export function ymd(v: Masukan): string {
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
-  return new Date(new Date(v).getTime() + TZ_OFFSET_MS).toISOString().slice(0, 10);
+  return tanggalWib(v);
 }
 
 export const ym = (v: Masukan) => ymd(v).slice(0, 7);
@@ -57,9 +58,9 @@ export function tambahBulan(bulan: string, n: number): string {
   return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
 }
 
-/** Selisih hari kalender WIB (b − a). */
+/** Selisih hari kalender WIB (b − a). Satu sumber: `calendarDaysBetween` di `lib/date/days.ts`. */
 export function selisihHari(a: Masukan, b: Masukan): number {
-  return Math.round((Date.parse(`${ymd(b)}T00:00:00Z`) - Date.parse(`${ymd(a)}T00:00:00Z`)) / 86_400_000);
+  return calendarDaysBetween(a, b);
 }
 
 /** Gabungkan tanggal + jam WIB menjadi ISO UTC. */

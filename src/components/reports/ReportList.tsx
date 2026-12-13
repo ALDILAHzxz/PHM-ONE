@@ -92,7 +92,7 @@ export function ReportList({ rows, dari, label = 'Daftar problem report' }: { ro
                   <td className={cn(td, 'angka-rata whitespace-nowrap')}>
                     {r.dueDate ? fmtTanggalPendek(r.dueDate) : '–'}
                     {r.lewatTarget > 0 && <span className="block font-semibold text-status-overdue-strong">Lewat {r.lewatTarget} hari</span>}
-                    <RelativeTime iso={r.reportedAt} className="block lebar:hidden">umur {r.aging} hari</RelativeTime>
+                    <RelativeTime iso={r.createdAt} className="block lebar:hidden" />
                   </td>
                   <td className={cn(td, SEMPIT, 'angka-rata whitespace-nowrap')}>
                     <RelativeTime iso={r.reportedAt} nada="isi">{r.aging} hari</RelativeTime>
@@ -140,17 +140,20 @@ export function KartuList({ rows, dari, label, kanan }: { rows: BarisLaporan[]; 
                 <span className="inline-flex items-center gap-1" title={pic.lengkap}>
                   <Users className="size-4" aria-hidden /> PIC {pic.teks}
                 </span>
-                {r.dueDate && (
-                  <span className="angka-rata inline-flex items-center gap-1">
-                    <CalendarClock className={cn('size-4', r.lewatTarget > 0 && 'text-status-overdue-strong')} aria-hidden />
-                    {/* DSH-03: selisihnya disebutkan, bukan hanya tanggal targetnya. */}
-                    <span className={cn(r.lewatTarget > 0 && 'font-semibold text-status-overdue-strong')}>
-                      {r.lewatTarget > 0 ? `Lewat target ${r.lewatTarget} hari` : `Target ${fmtTanggalPendek(r.dueDate)}`}
-                    </span>
-                    <span aria-hidden>·</span>
-                    <RelativeTime iso={r.reportedAt}>umur {r.aging} hari</RelativeTime>
-                  </span>
-                )}
+                {/* Revisi tahap 2 (1a): "Target … · Disubmit …" — umur lama diganti hari sejak laporan dibuat. */}
+                <span className="angka-rata inline-flex flex-wrap items-center gap-1">
+                  <CalendarClock className={cn('size-4', r.lewatTarget > 0 && 'text-status-overdue-strong')} aria-hidden />
+                  {r.dueDate && (
+                    <>
+                      {/* DSH-03: selisihnya disebutkan, bukan hanya tanggal targetnya. */}
+                      <span className={cn(r.lewatTarget > 0 && 'font-semibold text-status-overdue-strong')}>
+                        {r.lewatTarget > 0 ? `Lewat target ${r.lewatTarget} hari` : `Target ${fmtTanggalPendek(r.dueDate)}`}
+                      </span>
+                      <span aria-hidden>·</span>
+                    </>
+                  )}
+                  <RelativeTime iso={r.createdAt} />
+                </span>
                 {kanan?.(r)}
               </span>
             </Link>

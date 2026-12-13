@@ -1,41 +1,64 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { submittedLabel } from '@/lib/date/days';
 import { fmtWaktu } from '@/lib/format';
 
 /**
- * Teks umur laporan ("umur 7 hari") dengan tanggal pastinya di `title`.
+ * Waktu relatif sebuah laporan dalam `<time>`, dengan tanggal lengkapnya di `title`.
  *
- * Revisi narasumber Des 2026: teks ini terlalu pudar. Warnanya satu token solid
- * `--text-meta` (7.30:1 di atas putih, sebelumnya 6.08:1) — tanpa `opacity`
- * apa pun — dan ukurannya mengikuti pemanggil, minimal 13 px (`text-meta` /
- * `text-th`). Teksnya sendiri TIDAK diubah: yang tampil adalah `children`.
+ * Tanpa `children` (revisi tahap 2, 1a): menampilkan `submittedLabel(iso, sekarang)`
+ * — "Disubmit hari ini", "Disubmit kemarin", "Disubmit 9 hari yang lalu" — dari
+ * tanggal laporan DIBUAT, dalam hari kalender WIB. Dipakai di semua kartu laporan.
  *
- * `nada="isi"` untuk tempat yang umurnya memang isi utama (kolom Aging, kotak
- * Aging di detail): warna teks isi dipertahankan, hanya `<time>`-nya ditambah.
+ * Dengan `children`: teksnya milik pemanggil. Dipakai kolom/kotak Aging, yang
+ * tetap memakai fungsi aging lama (`agingHari`) — sengaja tidak disentuh.
+ *
+ * Label relatif bergantung pada jam, jadi server dan browser bisa berbeda
+ * (tengah malam, atau jam browser yang dikunci di tes). Render pertama memakai
+ * jam masing-masing dengan `suppressHydrationWarning`; setelah terpasang,
+ * elemen dipasang ulang (kunci berganti) dengan jam browser, sehingga teks
+ * akhir selalu mengikuti jam pengguna, bukan sisa render server.
+ *
+ * Warna: satu token solid `--text-meta` (`text-meta-fg`), tanpa `opacity`.
+ * `nada="isi"` mempertahankan warna teks isi untuk tempat yang angkanya isi utama.
  */
 export function RelativeTime({
   iso,
   children,
   className,
   nada = 'meta',
-  awalan = 'Dilaporkan',
+  awalan,
 }: {
-  /** Instan acuan umur, ISO 8601 (mis. `reportedAt`). */
+  /** Instan acuan, ISO 8601. Untuk label "Disubmit" ini `createdAt`. */
   iso: string;
-  children: ReactNode;
+  children?: ReactNode;
   className?: string;
   nada?: 'meta' | 'isi';
-  /** Kata di depan tanggal pada tooltip. */
+  /** Kata di depan tanggal pada tooltip. Bawaan: "Disubmit" atau "Dilaporkan". */
   awalan?: string;
 }) {
+  const relatif = children === undefined;
+  const [sekarang, setSekarang] = useState<number | null>(null);
+  useEffect(() => {
+    if (!relatif) return;
+    setSekarang(Date.now());
+    // Label berganti tepat tengah malam; per menit sudah cukup teliti.
+    const t = setInterval(() => setSekarang(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, [relatif]);
+
   return (
     <time
+      key={relatif && sekarang !== null ? 'klien' : 'awal'}
       dateTime={iso}
-      title={`${awalan} ${fmtWaktu(iso)} WIB`}
+      title={`${awalan ?? (relatif ? 'Disubmit' : 'Dilaporkan')} ${fmtWaktu(iso)} WIB`}
       data-umur
+      suppressHydrationWarning={relatif}
       className={cn(nada === 'meta' && 'text-meta-fg', className)}
     >
-      {children}
+      {relatif ? submittedLabel(iso, sekarang ?? Date.now()) : children}
     </time>
   );
 }
