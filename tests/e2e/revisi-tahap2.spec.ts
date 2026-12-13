@@ -369,3 +369,29 @@ test.describe('Revisi 6 — target manual tidak tertimpa priority', () => {
     await expect(page.locator('main')).toContainText(`Target selesai: ${lama} → ${otomatis('HIGH', tanggal)}`);
   });
 });
+
+test.describe('Revisi 8 — peringatan deskripsi asal-asalan', () => {
+  test('kuning, non-blokir, muncul/hilang saat mengetik', async ({ page }) => {
+    await masuk(page, AKUN.KARYAWAN);
+    await page.goto('/reports/new');
+    const kolom = page.getByLabel(/^Deskripsi/);
+    const status = page.getByTestId('peringatan-deskripsi');
+    await expect(status).toHaveAttribute('role', 'status');
+    const pesan = 'Deskripsi kurang jelas. Contoh: Press 110T-01 berhenti mendadak 3 kali sejak pukul 08.00.';
+
+    await kolom.fill('bkfjbsdfhosuefksjnfuer');
+    await expect(status).toHaveText(pesan);
+    await expect(status.locator('svg')).toBeVisible();
+    await expect(kolom).toHaveAttribute('aria-describedby', /description-peringatan/);
+    // Non-blokir: alasan tombol Simpan tidak menyebut Deskripsi.
+    await expect(page.locator('#alasan-simpan').filter({ visible: true })).not.toContainText('Deskripsi');
+
+    await kolom.fill('Part PHM-1126-0082 ditolak QC');
+    await expect(status).toBeEmpty();
+    await expect(kolom).not.toHaveAttribute('aria-describedby', /description-peringatan/);
+    await kolom.fill('aaaaaaaaaa');
+    await expect(status).toHaveText(pesan);
+    await kolom.fill('PHM-1126-0082');
+    await expect(status).toBeEmpty();
+  });
+});

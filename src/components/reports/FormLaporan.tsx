@@ -1,13 +1,14 @@
 'use client';
 
-import { Check, ChevronDown, CircleCheck, FilePlus2, History, Lock, Pencil, Save } from 'lucide-react';
+import { Check, ChevronDown, CircleCheck, FilePlus2, History, Lock, Pencil, Save, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { panggilAksi } from '@/lib/client/api';
 import { DAMPAK_LABEL, DAMPAKS, JENIS_LABEL, KATEGORI_LAINNYA, PRIORITIES, SHIFT_LABEL, SHIFTS, SLA_HARI_KERJA } from '@/lib/constants';
 import { useDraf } from '@/lib/client/draf';
 import { fmtJam, fmtTanggal, fmtTanggalPendek, hm, ymd } from '@/lib/format';
+import { deskripsiKurangJelas, PESAN_DESKRIPSI_KURANG_JELAS } from '@/lib/report/aturan-form';
 import { targetDariPriority } from '@/lib/report/status';
 import { kalimatKurang, kolomKurang, skemaLaporanBaru, skemaLaporanUbah, type FormLaporan as Isi } from '@/lib/report/validation';
 import type { Opsi } from '@/lib/data/repositories/master';
@@ -93,6 +94,14 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
   const [targetManual, setTargetManual] = useState(() => mode === 'ubah' && targetTampakManual(isiAwal(awal), ymd(new Date())));
   /** Usulan target baru yang menunggu jawaban Ya/Tidak. */
   const [tawarTarget, setTawarTarget] = useState<string | null>(null);
+  // Revisi 8: peringatan deskripsi dinilai ±300 ms setelah berhenti mengetik,
+  // supaya tidak berkedip di tiap ketukan. Hanya peringatan; Simpan tetap aktif.
+  const [deskripsiTunda, setDeskripsiTunda] = useState(v.description);
+  useEffect(() => {
+    const t = setTimeout(() => setDeskripsiTunda(v.description), 300);
+    return () => clearTimeout(t);
+  }, [v.description]);
+  const deskripsiLemah = deskripsiKurangJelas(deskripsiTunda);
 
   const set = <K extends keyof Isi>(k: K, nilai: Isi[K]) => {
     setV((x) => ({ ...x, [k]: nilai }));
@@ -434,10 +443,20 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf }: {
                 rows={4}
                 className="kontrol min-h-28"
                 aria-invalid={Boolean(galat('description')) || undefined}
+                aria-describedby={['description-ket', deskripsiLemah && 'description-peringatan'].filter(Boolean).join(' ')}
                 value={v.description}
                 onChange={(e) => set('description', e.target.value)}
                 onBlur={() => v.description && setSentuh((s) => ({ ...s, description: true }))}
               />
+              <div role="status" aria-live="polite" data-testid="peringatan-deskripsi">
+                {deskripsiLemah && (
+                  <div id="description-peringatan" className="mt-2">
+                    <Catatan icon={TriangleAlert} nada="progress">
+                      {PESAN_DESKRIPSI_KURANG_JELAS}
+                    </Catatan>
+                  </div>
+                )}
+              </div>
             </Field>
             <fieldset id="f-priority">
               <LegendaBantuan label="Priority" wajib>
