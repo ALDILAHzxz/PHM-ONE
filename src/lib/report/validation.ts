@@ -183,7 +183,16 @@ export const skemaPenanganan = skemaId.extend({
 export const skemaTunggu = skemaId.extend({ waitingReason: teks(500).min(3, 'Isi apa yang ditunggu.') });
 export const skemaValidasi = skemaId.extend({ komentar: teks(1000).optional() });
 export const skemaTolak = skemaId.extend({ komentar: teks(1000).min(10, 'Alasan penolakan minimal 10 karakter.') });
-export const skemaBatal = skemaId.extend({ alasan: teks(500).min(3, 'Isi alasan pembatalan.') });
+/**
+ * Alasan pembatalan — satu aturan untuk dialog (tombol aktif/nonaktif) dan
+ * server (skema). Dihitung setelah spasi di tepi dibuang.
+ */
+export const MIN_ALASAN_BATAL = 3;
+export const PESAN_ALASAN_BATAL = `Isi alasan pembatalan, minimal ${MIN_ALASAN_BATAL} karakter.`;
+export function galatAlasanBatal(alasan: string): string | null {
+  return alasan.trim().length >= MIN_ALASAN_BATAL ? null : PESAN_ALASAN_BATAL;
+}
+export const skemaBatal = skemaId.extend({ alasan: teks(500).min(MIN_ALASAN_BATAL, PESAN_ALASAN_BATAL) });
 export const skemaKoreksi = skemaId.extend({
   description: teks(2000).min(10, 'Deskripsi minimal 10 karakter.'),
   rootCause: teks(2000).optional(),

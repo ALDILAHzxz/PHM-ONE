@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { panggilAksi } from '@/lib/client/api';
 import { fmtTanggal } from '@/lib/format';
 import { syaratAjukanSelesai } from '@/lib/report/status';
+import { galatAlasanBatal, MIN_ALASAN_BATAL } from '@/lib/report/validation';
 import type { AksiSah } from '@/lib/services/reports';
 import type { NamaAksi } from '@/lib/server/nama-aksi';
 import type { ProblemReport } from '@/lib/types';
@@ -52,6 +53,23 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
   const [preventif, setPreventif] = useState(r.preventiveAction ?? '');
   const [tgl, setTgl] = useState(r.completionDate ?? '');
   const [alasan, setAlasan] = useState('');
+  // Revisi tahap 2 (4): fokus masuk ke kolom alasan saat dialog batal dibuka,
+  // dan kembali ke tombol pemicunya saat ditutup (Esc, Kembali, atau ✕).
+  const kolomAlasan = useRef<HTMLTextAreaElement>(null);
+  const pemicuBatal = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (dialog === 'batal') kolomAlasan.current?.focus();
+  }, [dialog]);
+  function bukaBatal(pemicu: HTMLElement | null) {
+    pemicuBatal.current = pemicu;
+    setAlasan('');
+    setDialog('batal');
+  }
+  function tutupDialog() {
+    const kembaliKe = dialog === 'batal' ? pemicuBatal.current : null;
+    setDialog(null);
+    if (kembaliKe?.isConnected) requestAnimationFrame(() => kembaliKe.focus());
+  }
   const unggah = useUnggah(async (media) => {
     const h = await panggilAksi('media.add', { reportId: r.id, media });
     if (h.ok) router.refresh();
@@ -126,7 +144,7 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
         <BagianTab tab="informasi">
           <Card
             title={aksi.isiPenanganan ? 'Penanganan' : 'Aksi'}
-            actions={<MenuLain r={r} aksi={aksi} dari={dari} onBatal={() => setDialog('batal')} />}
+            actions={<MenuLain r={r} aksi={aksi} dari={dari} onBatal={bukaBatal} />}
             className="tanpa-cetak"
           >
             <div className="space-y-4">
@@ -140,6 +158,18 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
                 <ButtonLink href={`/reports/${r.id}/edit?from=${encodeURIComponent(dari)}`} variant="outline-primary" icon={Pencil} full={!adaAksi}>
                   Ubah Laporan
                 </ButtonLink>
+              )}
+              {aksi.batalDiAksi && (
+                <Button
+                  variant="outline-danger"
+                  icon={Ban}
+                  full={!adaAksi}
+                  className={adaAksi ? undefined : '!mt-2'}
+                  aria-haspopup="dialog"
+                  onClick={(e) => bukaBatal(e.currentTarget)}
+                >
+                  Batalkan laporan
+                </Button>
               )}
 
               {aksi.isiPenanganan && (
@@ -260,24 +290,48 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
 
       <DialogKonfirmasi
         open={dialog === 'batal'}
-        onClose={() => setDialog(null)}
-        title={`Batalkan ${r.reportNumber}?`}
+        onClose={tutupDialog}
+        title={
+          <>
+            Batalkan laporan?
+            <span className="mt-0.5 block font-mono text-meta font-semibold text-muted-foreground">{r.reportNumber}</span>
+          </>
+        }
         aksi={
           <Button
             variant="danger"
             icon={Ban}
-            disabled={alasan.trim().length < 3}
+            disabled={galatAlasanBatal(alasan) !== null}
             loading={sibuk === 'report.cancel'}
             loadingText="Membatalkan…"
-            onClick={() => jalankan('report.cancel', { alasan }, 'Laporan dibatalkan')}
+            onClick={async () => {
+              if (await jalankan('report.cancel', { alasan: alasan.trim() }, 'Laporan dibatalkan')) {
+                const kembaliKe = pemicuBatal.current;
+                if (kembaliKe?.isConnected) requestAnimationFrame(() => kembaliKe.focus());
+              }
+            }}
           >
-            Batalkan Laporan
+            Ya, batalkan laporan
           </Button>
         }
       >
         <p className="mb-3">{r.description}</p>
-        <Field id="alasanBatal" label="Alasan" wajib bantuan="Pelapor dan PIC akan melihat alasan ini.">
-          <textarea id="alasanBatal" rows={3} className="kontrol" value={alasan} onChange={(e) => setAlasan(e.target.value)} />
+        <Field
+          id="alasanBatal"
+          label="Alasan pembatalan"
+          wajib
+          bantuan={`Minimal ${MIN_ALASAN_BATAL} karakter. Alasan tampil di laporan dan riwayatnya.`}
+        >
+          <textarea
+            ref={kolomAlasan}
+            id="alasanBatal"
+            rows={3}
+            className="kontrol"
+            required
+            aria-describedby="alasanBatal-ket"
+            value={alasan}
+            onChange={(e) => setAlasan(e.target.value)}
+          />
         </Field>
       </DialogKonfirmasi>
 
@@ -287,7 +341,7 @@ export function PanelAksi({ r, aksi, hariIni, fotoAfter, videoAfter, dari }: {
   );
 }
 
-function MenuLain({ r, aksi, dari, onBatal }: { r: Lap; aksi: AksiSah; dari: string; onBatal: () => void }) {
+function MenuLain({ r, aksi, dari, onBatal }: { r: Lap; aksi: AksiSah; dari: string; onBatal: (pemicu: HTMLElement | null) => void }) {
   const [buka, setBuka] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -302,7 +356,9 @@ function MenuLain({ r, aksi, dari, onBatal }: { r: Lap; aksi: AksiSah; dari: str
       document.removeEventListener('keydown', esc);
     };
   }, [buka]);
-  if (!aksi.ubah && !aksi.batal) return null;
+  // Bila tombol "Batalkan laporan" sudah ada di kotak Aksi, menu ini tidak mengulanginya.
+  const batalDiMenu = aksi.batal && !aksi.batalDiAksi;
+  if (!aksi.ubah && !batalDiMenu) return null;
   const kelas = 'flex min-h-11 w-full items-center gap-2.5 px-4 text-left text-formlabel font-medium hover:bg-accent';
   return (
     <div ref={ref} className="relative">
@@ -314,13 +370,13 @@ function MenuLain({ r, aksi, dari, onBatal }: { r: Lap; aksi: AksiSah; dari: str
               <Pencil className="size-[18px]" aria-hidden /> Ubah Laporan
             </Link>
           )}
-          {aksi.batal && (
+          {batalDiMenu && (
             <button
               type="button"
               className={`${kelas} text-brand-strong`}
               onClick={() => {
                 setBuka(false);
-                onBatal();
+                onBatal(ref.current?.querySelector<HTMLElement>('button[aria-controls]') ?? null);
               }}
             >
               <Ban className="size-[18px]" aria-hidden /> Batalkan Laporan

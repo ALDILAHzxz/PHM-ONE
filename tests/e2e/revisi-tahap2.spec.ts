@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { submittedLabel } from '../../src/lib/date/days';
-import { AKUN, masuk } from './bantu';
+import { aksi, AKUN, masuk } from './bantu';
 
 /**
  * Revisi fitur tahap 2. Jam BROWSER dikunci ke 13 Des 2026 (aturan uji).
@@ -86,5 +86,77 @@ test.describe('Revisi 1b — bar bawah mobile', () => {
       bg: 'rgb(26, 29, 39)', aktif: 'rgb(255, 255, 255)', pasif: 'rgb(170, 176, 196)',
       garis: 'rgb(255, 77, 88)', tebalGaris: '3px', tinggi: 65,
     });
+  });
+});
+
+test.describe('Revisi 4 — "Batalkan laporan" oleh pelapor', () => {
+  /** Laporan pertama milik akun ini dengan status tertentu, dari tab "Dibuat Saya". */
+  async function laporanSaya(page: Page, status: string) {
+    await page.goto(`/my-problem?status=${status}`);
+    const tautan = page.locator('a[data-detail]').filter({ visible: true }).first();
+    await expect(tautan).toBeVisible();
+    const href = (await tautan.getAttribute('href'))!;
+    return href.split('/')[2].split('?')[0];
+  }
+
+  test('pelapor membatalkan laporan OPEN: dialog, banner, riwayat, toast, daftar ikut berubah', async ({ page }) => {
+    await masuk(page, AKUN.KARYAWAN);
+    const id = await laporanSaya(page, 'OPEN');
+    await page.goto(`/reports/${id}`);
+    const nomor = (await page.getByRole('heading', { level: 1 }).innerText()).trim();
+
+    const pemicu = page.getByRole('button', { name: 'Batalkan laporan' });
+    await expect(pemicu).toBeVisible();
+    await pemicu.click();
+    const d = page.getByRole('dialog', { name: new RegExp(`Batalkan laporan\\? ?${nomor}`) });
+    const alasan = d.getByLabel(/Alasan pembatalan/);
+    const ya = d.getByRole('button', { name: 'Ya, batalkan laporan' });
+    await expect(alasan).toBeFocused();
+    await expect(ya).toBeDisabled();
+    await expect(d.getByRole('button', { name: 'Kembali' })).toBeVisible();
+
+    // Esc menutup dan fokus kembali ke pemicu.
+    await page.keyboard.press('Escape');
+    await expect(d).toBeHidden();
+    await expect(pemicu).toBeFocused();
+
+    await pemicu.click();
+    await alasan.fill('    ');
+    await expect(ya).toBeDisabled();
+    await alasan.fill('  Laporan ganda, sudah ada DPR lain  ');
+    await expect(ya).toBeEnabled();
+    await ya.click();
+
+    await expect(page.getByText('Laporan dibatalkan')).toBeVisible();
+    await expect(page.getByText('Dibatalkan. Laporan ganda, sudah ada DPR lain')).toBeVisible();
+    const riwayat = page.locator('[data-riwayat="CANCELLED"]');
+    await expect(riwayat).toContainText('Laporan ganda, sudah ada DPR lain');
+    await expect(riwayat).toContainText('Karyawan');
+    await expect(page.getByRole('button', { name: 'Batalkan laporan' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Ubah Laporan' })).toHaveCount(0);
+
+    // Daftar & dashboard membaca data terbaru tanpa muat ulang manual.
+    await page.goto('/my-problem?status=CANCELLED');
+    await expect(page.locator(`[data-kartu="${nomor}"], [data-baris="${nomor}"]`).first()).toBeVisible();
+  });
+
+  test('server menolak: bukan pelapor, dan laporan sendiri yang sudah ON PROGRESS', async ({ page }) => {
+    await masuk(page, AKUN.KARYAWAN);
+    const milikSendiriJalan = await laporanSaya(page, 'ON_PROGRESS');
+    const milikSendiriOpen = await laporanSaya(page, 'OPEN');
+    const r1 = await aksi(page, 'report.cancel', { id: milikSendiriJalan, alasan: 'tidak boleh lagi' });
+    expect(r1.status()).toBe(403);
+    await page.goto(`/reports/${milikSendiriJalan}`);
+    await expect(page.getByRole('button', { name: 'Batalkan laporan' })).toHaveCount(0);
+
+    // PIC (bukan pembuat) tidak boleh membatalkan laporan OPEN milik orang lain.
+    await masuk(page, AKUN.PIMPINAN);
+    const r2 = await aksi(page, 'report.cancel', { id: milikSendiriOpen, alasan: 'bukan hak saya' });
+    expect(r2.status()).toBe(403);
+
+    // Alasan kosong ditolak server dengan aturan yang sama seperti dialog.
+    await masuk(page, AKUN.KARYAWAN);
+    const r3 = await aksi(page, 'report.cancel', { id: milikSendiriOpen, alasan: '  a ' });
+    expect(r3.status()).toBe(422);
   });
 });

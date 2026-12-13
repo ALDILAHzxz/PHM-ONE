@@ -114,9 +114,10 @@ test('status: tunggu (wajib alasan) → lanjut → batal hanya dept pelapor', as
   await page.goto(`/reports/${id}`);
   await page.getByRole('button', { name: 'Aksi lainnya' }).click();
   await page.getByRole('button', { name: 'Batalkan Laporan' }).click();
-  const b = page.getByRole('dialog', { name: /Batalkan DPR-/ });
+  // Revisi tahap 2 (4): judul "Batalkan laporan?" + nomor, tombol "Ya, batalkan laporan".
+  const b = page.getByRole('dialog', { name: /Batalkan laporan\? ?DPR-/ });
   await b.getByLabel(/Alasan/).fill('Laporan ganda');
-  await b.getByRole('button', { name: 'Batalkan Laporan' }).click();
+  await b.getByRole('button', { name: 'Ya, batalkan laporan' }).click();
   await expect(page.getByText('Laporan dibatalkan')).toBeVisible();
   await expect(page.locator('[data-riwayat="CANCELLED"]')).toContainText('Laporan ganda');
 });

@@ -18,7 +18,8 @@ const MATRIKS: [Aksi, Partial<Record<keyof typeof U, boolean>>][] = [
   ['report.edit', { kryProd: true, ldrProd: true, kdpProd: true, kryEng: false, ldrEng: false, kdpEng: false, pmp: false, adm: true }],
   ['report.handle', { kryProd: false, ldrProd: false, kryEng: true, kryEng2: false, ldrEng: true, kdpEng: true, ldrQc: false, pmp: false, adm: true }],
   ['report.submit', { kryProd: false, kryEng: true, kryEng2: false, ldrEng: true, kdpEng: true, pmp: false, adm: false }],
-  ['report.cancel', { kryProd: false, ldrProd: true, kdpProd: true, ldrEng: false, kdpEng: false, pmp: false, adm: true }],
+  // Revisi tahap 2 (4): pembuat laporan OPEN (kryProd) kini boleh membatalkannya.
+  ['report.cancel', { kryProd: true, ldrProd: true, kdpProd: true, ldrEng: false, kdpEng: false, pmp: false, adm: true }],
   ['validation.view', { kryProd: false, ldrProd: false, kdpProd: true, pmp: true, adm: false }],
   ['myproblem.view', { kryProd: true, ldrProd: true, kdpProd: true, pmp: false, adm: false }],
   ['analysis.view', { kryProd: false, ldrProd: true, kdpProd: true, pmp: true, adm: true }],
@@ -86,6 +87,19 @@ describe('aturan lain', () => {
   it('batal hanya sebelum menunggu validasi', () => {
     for (const [status, ok] of [['OPEN', true], ['ON_PROGRESS', true], ['WAITING', true], ['PENDING_VALIDATION', false], ['COMPLETED', false], ['CANCELLED', false]] as const)
       expect(can(U.kdpProd, 'report.cancel', { report: laporan({ status }) })).toBe(ok);
+  });
+
+  it('revisi tahap 2 (4): pelapor membatalkan laporannya sendiri hanya saat OPEN', () => {
+    for (const [status, ok] of [['OPEN', true], ['ON_PROGRESS', false], ['WAITING', false], ['PENDING_VALIDATION', false], ['COMPLETED', false], ['CANCELLED', false]] as const) {
+      expect(can(U.kryProd, 'report.cancel', { report: laporan({ status }) })).toBe(ok);
+      // predikat tombol = predikat "Ubah Laporan"
+      expect(can(U.kryProd, 'report.edit', { report: laporan({ status }) })).toBe(ok);
+    }
+    // Bukan pembuat (rekan sedepartemen, PIC) → ditolak.
+    expect(can(U.kryProd, 'report.cancel', { report: laporan({ createdById: 'orang-lain' }) })).toBe(false);
+    expect(can(U.kryEng, 'report.cancel', { report: laporan() })).toBe(false);
+    // Pimpinan tidak pernah lewat jalur pelapor, sama seperti "Ubah Laporan".
+    expect(can(U.pmp, 'report.cancel', { report: laporan({ createdById: U.pmp.id }) })).toBe(false);
   });
 
   it('bukti After hanya oleh PIC saat ON PROGRESS', () => {

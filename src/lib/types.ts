@@ -76,6 +76,12 @@ export interface ProblemReport {
   verifiedAt?: string;
   wasRejected: boolean;        // pernah ditolak, untuk badge "Ditolak Kadept"
   cancelReason?: string;
+  /**
+   * Kapan & oleh siapa (id pengguna) laporan dibatalkan (revisi tahap 2, 4).
+   * Tidak ada pada data lama; lihat `waktuBatal()` untuk urutan cadangannya.
+   */
+  cancelledAt?: string;
+  cancelledBy?: string;
   source: 'MANUAL' | 'JARWO';
   sourceId?: string;           // nomor Jarwo
   archived: boolean;

@@ -7,7 +7,7 @@ import { cariLaporan, hariIni, mediaLaporan, penjelasanValidator, waktuTutup } f
 import { db, idBaru, instans } from '../data/store';
 import { isoWib, hm, ym, ymd } from '../format';
 import { canTransition, syaratAjukanSelesai } from '../report/status';
-import type { LaporanBaru, LaporanUbah, MediaInput } from '../report/validation';
+import { galatAlasanBatal, type LaporanBaru, type LaporanUbah, type MediaInput } from '../report/validation';
 import { konflik, tidakDitemukan, tidakSah } from '../server/galat';
 import type { MediaKind, ProblemReport, ReportHistory, ReportStatus, SessionUser } from '../types';
 
@@ -371,10 +371,14 @@ export function tolak(u: SessionUser, id: string, komentar: string, versi?: numb
 export function batalkan(u: SessionUser, id: string, alasan: string, versi?: number): void {
   const r = ambil(id, versi);
   assertCan(u, 'report.cancel', { report: r });
+  const galat = galatAlasanBatal(alasan);
+  if (galat) throw tidakSah(galat, { alasan: galat });
   const dari = pindah(r, 'CANCELLED');
-  r.cancelReason = alasan;
-  catat(u, r, { action: 'CANCELLED', fromStatus: dari, toStatus: r.status, note: alasan });
-  catatAudit(u, 'BATALKAN', 'ProblemReport', r.id, { entityName: r.reportNumber, oldValue: dari, newValue: `${r.status}: ${alasan}` });
+  r.cancelReason = alasan.trim();
+  r.cancelledAt = sekarang();
+  r.cancelledBy = u.id;
+  catat(u, r, { action: 'CANCELLED', fromStatus: dari, toStatus: r.status, note: r.cancelReason });
+  catatAudit(u, 'BATALKAN', 'ProblemReport', r.id, { entityName: r.reportNumber, oldValue: dari, newValue: `${r.status}: ${r.cancelReason}` });
   beritahu({ jenis: 'STATUS_BERUBAH', report: r, actorId: u.id });
 }
 
@@ -455,6 +459,11 @@ export interface AksiSah {
   validasi: boolean;
   ubah: boolean;
   batal: boolean;
+  /**
+   * Revisi tahap 2 (4): tombol "Batalkan laporan" di kotak Aksi — predikat
+   * yang sama dengan "Ubah Laporan" (jadi hanya OPEN) dan izin membatalkan.
+   */
+  batalDiAksi: boolean;
   arsip: boolean;
   koreksi: boolean;
   apresiasi: boolean;
@@ -479,6 +488,7 @@ export function aksiSah(u: SessionUser, r: ProblemReport): AksiSah {
     validasi: bisaValidasi,
     ubah: can(u, 'report.edit', { report: r }),
     batal: can(u, 'report.cancel', { report: r }),
+    batalDiAksi: can(u, 'report.edit', { report: r }) && can(u, 'report.cancel', { report: r }),
     arsip: can(u, 'report.archive', { report: r, closedAt: waktuTutup(r) }),
     koreksi: can(u, 'report.correct', { report: r }),
     apresiasi: can(u, 'reaction.toggle', { report: r }),

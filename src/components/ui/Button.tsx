@@ -3,13 +3,15 @@ import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react';
 import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
-export type VarianTombol = 'primary' | 'secondary' | 'outline-primary' | 'danger' | 'ghost';
+export type VarianTombol = 'primary' | 'secondary' | 'outline-primary' | 'outline-danger' | 'danger' | 'ghost';
 export type UkuranTombol = 'sm' | 'md' | 'lg';
 
 const VARIAN: Record<VarianTombol, string> = {
   primary: 'grad-primer text-primary-foreground hover:brightness-110 active:brightness-95',
   secondary: 'border border-border bg-card text-foreground hover:bg-muted active:bg-border',
   'outline-primary': 'border-[1.5px] border-primary bg-card text-primary hover:bg-accent active:bg-accent',
+  /** Aksi merusak yang bukan aksi utama (mis. Batalkan laporan): garis merah, teks 6.37:1 / 6.70:1 gelap. */
+  'outline-danger': 'border-[1.5px] border-brand-strong bg-card text-brand-strong hover:bg-accent active:bg-accent',
   danger: 'grad-bahaya text-primary-foreground hover:brightness-110 active:brightness-95',
   ghost: 'text-primary hover:bg-accent active:bg-accent',
 };

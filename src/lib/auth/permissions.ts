@@ -144,8 +144,14 @@ export function check(u: Aktor, aksi: Aksi, s: Sumber = {}): Hasil {
 
     case 'report.cancel': {
       if (!r) return butuhLaporan();
-      const berhak = u.role === 'ADMIN' || (isPengelolaDept(u) && r.departmentId === u.departmentId);
-      if (!berhak) return tidak('Hanya Leader/Kadept departemen pelapor atau Admin yang bisa membatalkan laporan.');
+      const pengelola = u.role === 'ADMIN' || (isPengelolaDept(u) && r.departmentId === u.departmentId);
+      // Revisi tahap 2 (4): pelapor boleh membatalkan laporannya sendiri, dengan
+      // predikat yang sama seperti "Ubah Laporan" (Pimpinan tidak), hanya saat OPEN.
+      const pelapor = u.role !== 'PIMPINAN' && r.createdById === u.id;
+      if (!pengelola && !pelapor)
+        return tidak('Hanya pelapor, Leader/Kadept departemen pelapor, atau Admin yang bisa membatalkan laporan.');
+      if (!pengelola)
+        return r.status === 'OPEN' ? YA : tidak('Pelapor hanya bisa membatalkan laporan yang masih OPEN.');
       return r.status === 'OPEN' || r.status === 'ON_PROGRESS' || r.status === 'WAITING'
         ? YA
         : tidak('Laporan pada status ini tidak bisa dibatalkan.');
