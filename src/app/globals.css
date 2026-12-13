@@ -177,6 +177,21 @@
   --w-sidebar-ciut: 72px;
   --h-header: 72px;
   --h-bottomnav: 64px;
+
+  /*
+   * Bar bawah mobile (revisi tahap 2, 1b). Terang: navy senada biru logo.
+   * Rasio (WCAG 2.x): tidak aktif #C9CDEB 8.14:1, aktif & indikator #FFFFFF
+   * 12.75:1. Merah #E1232E sengaja tidak dipakai di atas navy (2.72:1).
+   */
+  --nav-bg: #2c2c63;
+  --nav-fg: #c9cdeb;
+  --nav-fg-active: #ffffff;
+  --nav-indicator: #ffffff;
+  --nav-pill: rgba(255, 255, 255, 0.12);
+  --nav-border: #23234f;
+  --nav-shadow: 0 -6px 20px rgba(20, 27, 77, 0.18);
+  /* Cincin tombol tengah New: tetap putih seperti sebelumnya di mode terang. */
+  --nav-new-ring: #ffffff;
   color-scheme: light;
 }
 
@@ -283,6 +298,19 @@
   --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.42);
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.52);
   --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.62);
+
+  /*
+   * Bar bawah gelap: BUKAN navy — charcoal netral yang sedikit terangkat.
+   * Tidak aktif #AAB0C4 7.78:1, aktif #FFFFFF 16.81:1, indikator #FF4D58 5.17:1.
+   */
+  --nav-bg: #1a1d27;
+  --nav-fg: #aab0c4;
+  --nav-fg-active: #ffffff;
+  --nav-indicator: #ff4d58;
+  --nav-pill: rgba(255, 255, 255, 0.1);
+  --nav-border: rgba(255, 255, 255, 0.08);
+  --nav-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+  --nav-new-ring: #1a1d27;
   color-scheme: dark;
 }
 
@@ -636,6 +664,15 @@
   }
   .aman-bawah {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+  /*
+   * Fokus di bar bawah: garis fokus bawaan memakai --primary, yang tenggelam
+   * di atas navy. Di sini memakai warna aktif bar (≥ 12:1) dan masuk ke dalam
+   * sel supaya tidak terpotong tepi layar.
+   */
+  .nav-bawah :focus-visible {
+    outline-color: var(--nav-fg-active);
+    outline-offset: -4px;
   }
   .tanpa-gulir {
     scrollbar-width: none;

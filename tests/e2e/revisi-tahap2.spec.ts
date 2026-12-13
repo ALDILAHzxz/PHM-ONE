@@ -45,3 +45,46 @@ test.describe('Revisi 1a — "umur" diganti "Disubmit"', () => {
     await expect(kartu.locator('time[data-umur]')).toHaveText(/^Disubmit (hari ini|kemarin|\d+ hari yang lalu)$/);
   });
 });
+
+test.describe('Revisi 1b — bar bawah mobile', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  const warna = (page: Page) =>
+    page.getByRole('navigation', { name: 'Menu bawah' }).evaluate((n) => {
+      const aktif = n.querySelector('a[aria-current="page"]') as HTMLElement;
+      const pasif = [...n.querySelectorAll('a:not([aria-current])')].find((a) => !a.querySelector('.size-14')) as HTMLElement;
+      const garis = aktif.querySelector('span[aria-hidden].absolute') as HTMLElement;
+      const pil = aktif.querySelector('span.rounded-pil') as HTMLElement;
+      return {
+        bg: getComputedStyle(n).backgroundColor,
+        tinggi: Math.round(n.getBoundingClientRect().height),
+        aktif: getComputedStyle(aktif).color,
+        pasif: getComputedStyle(pasif).color,
+        garis: getComputedStyle(garis).backgroundColor,
+        tebalGaris: getComputedStyle(garis).height,
+        pil: getComputedStyle(pil).backgroundColor,
+      };
+    });
+
+  test('terang: navy, aktif putih dengan garis dan pil putih', async ({ page }) => {
+    await masuk(page, AKUN.KARYAWAN);
+    await page.evaluate(() => { localStorage.setItem('phm-tema', 'terang'); });
+    await page.reload();
+    const w = await warna(page);
+    expect(w).toMatchObject({
+      bg: 'rgb(44, 44, 99)', aktif: 'rgb(255, 255, 255)', pasif: 'rgb(201, 205, 235)',
+      garis: 'rgb(255, 255, 255)', tebalGaris: '3px', pil: 'rgba(255, 255, 255, 0.12)', tinggi: 65,
+    });
+  });
+
+  test('gelap: charcoal netral (bukan navy), indikator merah terang', async ({ page }) => {
+    await masuk(page, AKUN.KARYAWAN);
+    await page.evaluate(() => { localStorage.setItem('phm-tema', 'gelap'); });
+    await page.reload();
+    const w = await warna(page);
+    expect(w).toMatchObject({
+      bg: 'rgb(26, 29, 39)', aktif: 'rgb(255, 255, 255)', pasif: 'rgb(170, 176, 196)',
+      garis: 'rgb(255, 77, 88)', tebalGaris: '3px', tinggi: 65,
+    });
+  });
+});

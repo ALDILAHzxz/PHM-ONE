@@ -46,6 +46,16 @@ const config: Config = {
           muted: 'var(--sidebar-muted)',
         },
         demo: { DEFAULT: 'var(--demo)', foreground: 'var(--demo-foreground)' },
+        // Bar bawah mobile (revisi tahap 2, 1b).
+        nav: {
+          DEFAULT: 'var(--nav-bg)',
+          fg: 'var(--nav-fg)',
+          'fg-active': 'var(--nav-fg-active)',
+          indicator: 'var(--nav-indicator)',
+          pill: 'var(--nav-pill)',
+          border: 'var(--nav-border)',
+          'new-ring': 'var(--nav-new-ring)',
+        },
         header: {
           DEFAULT: 'var(--header)',
           2: 'var(--header-2)',
@@ -117,6 +127,7 @@ const config: Config = {
         kartu: 'var(--shadow-card)',
         pop: 'var(--shadow-pop)',
         modal: 'var(--shadow-modal)',
+        nav: 'var(--nav-shadow)',
       },
       spacing: {
         shell: 'var(--h-shell)',

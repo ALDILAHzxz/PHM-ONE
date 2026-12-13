@@ -330,7 +330,7 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
       <nav
         aria-label="Menu bawah"
         data-tour="menu"
-        className="tanpa-cetak fixed inset-x-0 bottom-0 z-nav border-t border-border bg-card aman-bawah desktop:hidden"
+        className="nav-bawah tanpa-cetak fixed inset-x-0 bottom-0 z-nav border-t border-nav-border bg-nav shadow-nav aman-bawah desktop:hidden"
       >
         <ul className="grid h-bottomnav grid-cols-5">
           {bawah.map((x) => {
@@ -345,10 +345,11 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
                     aria-current={on ? 'page' : undefined}
                     className="-mt-4 flex flex-col items-center"
                   >
-                    <span className="inline-flex size-14 items-center justify-center rounded-pil border-4 border-card bg-primary-solid text-primary-foreground shadow-pop">
+                    <span className="inline-flex size-14 items-center justify-center rounded-pil border-4 border-nav-new-ring bg-primary-solid text-primary-foreground shadow-pop">
                       <CirclePlus className="size-7" aria-hidden />
                     </span>
-                    <span className="text-th font-bold text-primary">New</span>
+                    {/* Labelnya kini di atas latar bar, jadi ikut warna teks bar (≥ 4.5:1). */}
+                    <span className={cn('text-th font-bold', on ? 'text-nav-fg-active' : 'text-nav-fg')}>New</span>
                   </Link>
                 </li>
               );
@@ -360,11 +361,14 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
                   aria-current={on ? 'page' : undefined}
                   className={cn(
                     'relative flex h-full flex-col items-center justify-center gap-0.5 text-th font-semibold',
-                    on ? 'text-primary' : 'text-muted-foreground',
+                    on ? 'text-nav-fg-active' : 'text-nav-fg',
                   )}
                 >
-                  {on && <span className="absolute inset-x-4 top-0 h-1 rounded-b-pil bg-brand" aria-hidden />}
-                  <x.icon className="size-6" aria-hidden />
+                  {/* Aktif tidak hanya lewat warna: garis 3 px di atas + pil di sekitar ikon. */}
+                  {on && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b-pil bg-nav-indicator" aria-hidden />}
+                  <span className={cn('inline-flex items-center justify-center rounded-pil px-3 py-0.5', on && 'bg-nav-pill')}>
+                    <x.icon className="size-6" aria-hidden />
+                  </span>
                   <span className="whitespace-nowrap tracking-tight">{x.pendek ?? x.label}</span>
                   <AngkaBadge n={badge(x)} className="absolute left-1/2 top-1 ml-2" />
                 </Link>
@@ -377,9 +381,11 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
               onClick={() => setDrawer(true)}
               aria-expanded={drawer}
               data-tour="menu-lainnya"
-              className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-th font-semibold text-muted-foreground"
+              className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-th font-semibold text-nav-fg"
             >
-              <MenuIcon className="size-6" aria-hidden />
+              <span className="inline-flex items-center justify-center rounded-pil px-3 py-0.5">
+                <MenuIcon className="size-6" aria-hidden />
+              </span>
               Menu
             </button>
           </li>
