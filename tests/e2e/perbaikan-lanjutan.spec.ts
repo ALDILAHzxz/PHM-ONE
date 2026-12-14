@@ -81,3 +81,73 @@ test.describe('keluar', () => {
     expect((await page.context().cookies()).find((x) => x.name === 'phm_sesi')).toBeDefined();
   });
 });
+
+test.describe('menu Admin sebagai grup buka/tutup', () => {
+  test('desktop: klik Admin membuka sub-menu (tanpa pindah halaman), pilih sub-menu, tutup lagi', async ({ page }) => {
+    await masuk(page, AKUN.ADMIN);
+    await page.goto('/dashboard');
+    const menu = page.getByRole('navigation', { name: 'Menu utama' });
+    const admin = menu.getByRole('button', { name: 'Admin', exact: true });
+    await expect(admin).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu.getByRole('link', { name: 'Pengguna' })).toBeHidden();
+
+    await admin.click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(admin).toHaveAttribute('aria-expanded', 'true');
+    for (const n of ['Master data', 'Pengguna', 'Audit log', 'Pengaturan']) {
+      const l = menu.getByRole('link', { name: n, exact: true });
+      await expect(l).toBeVisible();
+      await expect(l.locator('svg')).toHaveCount(1);
+    }
+    await menu.getByRole('link', { name: 'Pengguna', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/pengguna$/);
+    await expect(menu.getByRole('link', { name: 'Pengguna', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(admin).toHaveAttribute('aria-expanded', 'true');
+
+    await admin.click();
+    await expect(admin).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu.getByRole('link', { name: 'Pengguna', exact: true })).toBeHidden();
+    await expect(page).toHaveURL(/\/admin\/pengguna$/);
+  });
+
+  test('membuka halaman admin langsung: grup sudah terbuka', async ({ page }) => {
+    await masuk(page, AKUN.ADMIN);
+    await page.goto('/admin/audit');
+    const menu = page.getByRole('navigation', { name: 'Menu utama' });
+    await expect(menu.getByRole('button', { name: 'Admin', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    await expect(menu.getByRole('link', { name: 'Audit log', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('sidebar ciut: panel melayang berisi sub-menu, Escape menutup', async ({ page }) => {
+    await masuk(page, AKUN.ADMIN);
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Sembunyikan menu samping' }).click();
+    const admin = page.getByRole('navigation', { name: 'Menu utama' }).getByRole('button', { name: 'Admin', exact: true });
+    await admin.click();
+    const panel = page.getByRole('list', { name: 'Menu Admin' });
+    await expect(panel.getByRole('link', { name: 'Master data' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await admin.click();
+    await page.getByRole('list', { name: 'Menu Admin' }).getByRole('link', { name: 'Audit log' }).click();
+    await expect(page).toHaveURL(/\/admin\/audit$/);
+    await expect(page.getByRole('list', { name: 'Menu Admin' })).toHaveCount(0);
+    await page.getByRole('button', { name: /Tampilkan menu/ }).click();
+  });
+
+  test.describe('HP', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+    test('laci Menu: Admin bisa dibuka/tutup, sub-menu menutup laci', async ({ page }) => {
+      await masuk(page, AKUN.ADMIN);
+      await page.goto('/dashboard');
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      const laci = page.getByRole('dialog', { name: 'Menu' });
+      const admin = laci.getByRole('button', { name: 'Admin', exact: true });
+      await expect(admin).toHaveAttribute('aria-expanded', 'false');
+      await admin.click();
+      await laci.getByRole('link', { name: 'Master data' }).click();
+      await expect(page).toHaveURL(/\/admin\/master$/);
+      await expect(laci).toBeHidden();
+    });
+  });
+});

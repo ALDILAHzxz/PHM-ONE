@@ -21,6 +21,7 @@ import { TombolTema } from './TombolTema';
 import { bukaBheesaPenuh } from '../asisten/ModePenuh';
 import { HeaderAtas } from './HeaderAtas';
 import { DrawerProfil } from './DrawerProfil';
+import { GrupMenu } from './GrupMenu';
 import { PenjagaDiam } from './PenjagaDiam';
 import { useTergulir } from './gulir';
 
@@ -215,24 +216,10 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
           <ul className="space-y-1">
             {menu.map((x) => (
               <li key={x.key}>
-                <TautanMenu item={x} aktif={aktif === x.key} badge={badge(x)} ciut={ciut} />
-                {x.anak && aktif === x.key && !ciut && (
-                  <ul className="mt-1 space-y-1 pl-8">
-                    {x.anak.map((a) => (
-                      <li key={a.href}>
-                        <Link
-                          href={a.href}
-                          aria-current={path === a.href ? 'page' : undefined}
-                          className={cn(
-                            'flex min-h-11 items-center rounded-kontrol px-3 text-meta hover:bg-sidebar-accent',
-                            path === a.href ? 'font-semibold' : 'text-sidebar-muted',
-                          )}
-                        >
-                          {a.label}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+                {x.anak ? (
+                  <GrupMenu item={{ ...x, anak: x.anak }} aktif={aktif === x.key} path={path} ciut={ciut} kelas={(on) => kelasMenu(on, ciut)} />
+                ) : (
+                  <TautanMenu item={x} aktif={aktif === x.key} badge={badge(x)} ciut={ciut} />
                 )}
               </li>
             ))}
@@ -422,6 +409,20 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
                   <span className="flex-1">{x.label}</span>
                   <AngkaBadge n={badge(x)} />
                 </button>
+              ) : x.anak ? (
+                <GrupMenu
+                  item={{ ...x, anak: x.anak }}
+                  aktif={aktif === x.key}
+                  path={path}
+                  terang
+                  onPilih={() => setDrawer(false)}
+                  kelas={(on) =>
+                    cn(
+                      'flex min-h-12 w-full items-center gap-3 rounded-kontrol px-3 text-left text-body font-medium hover:bg-accent',
+                      on && 'bg-accent text-primary',
+                    )
+                  }
+                />
               ) : (
               <Link
                 href={x.href}
@@ -436,17 +437,6 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
                 <span className="flex-1">{x.label}</span>
                 <AngkaBadge n={badge(x)} />
               </Link>
-              )}
-              {x.anak && (
-                <ul className="pl-11">
-                  {x.anak.map((a) => (
-                    <li key={a.href}>
-                      <Link href={a.href} onClick={() => setDrawer(false)} className="flex min-h-11 items-center rounded-kontrol px-2 text-body hover:bg-accent">
-                        {a.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
               )}
             </li>
           ))}

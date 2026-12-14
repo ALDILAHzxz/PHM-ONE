@@ -1,5 +1,6 @@
 import {
-  BarChart3, Bot, CalendarRange, CirclePlus, ClipboardList, FileText, LayoutDashboard, LifeBuoy, Radio, Settings, ShieldCheck, UserCheck,
+  BarChart3, Bot, CalendarRange, CirclePlus, ClipboardList, Database, FileText, LayoutDashboard, LifeBuoy, Radio, ScrollText, Settings,
+  ShieldCheck, SlidersHorizontal, UserCheck, Users,
   type LucideIcon,
 } from 'lucide-react';
 import { can } from '@/lib/auth/permissions';
@@ -13,7 +14,8 @@ export interface ItemMenu {
   href: string;
   icon: LucideIcon;
   badge?: 'validasi';
-  anak?: { label: string; href: string }[];
+  /** Sub-menu: induknya menjadi tombol buka/tutup, bukan tautan. */
+  anak?: { label: string; href: string; icon: LucideIcon }[];
 }
 
 /** Menu per role (PRD §6.2), urutan tetap. */
@@ -40,10 +42,10 @@ export function menuUntuk(u: SessionUser): ItemMenu[] {
     m.push({
       key: 'admin', label: 'Admin', href: '/admin/master', icon: Settings,
       anak: [
-        { label: 'Master data', href: '/admin/master' },
-        { label: 'Pengguna', href: '/admin/pengguna' },
-        { label: 'Audit log', href: '/admin/audit' },
-        { label: 'Pengaturan', href: '/admin/pengaturan' },
+        { label: 'Master data', href: '/admin/master', icon: Database },
+        { label: 'Pengguna', href: '/admin/pengguna', icon: Users },
+        { label: 'Audit log', href: '/admin/audit', icon: ScrollText },
+        { label: 'Pengaturan', href: '/admin/pengaturan', icon: SlidersHorizontal },
       ],
     });
   m.push({ key: 'bantuan', label: 'Bantuan & Tur', href: '/bantuan', icon: LifeBuoy });
