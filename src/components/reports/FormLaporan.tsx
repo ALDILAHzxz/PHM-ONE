@@ -159,8 +159,10 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf, fot
     [detak, v.tanggal, v.jam, v.priority, jumlahFotoBefore],
   );
   const aturanJam = aturan.find((a) => a.field === 'jam');
-  const lengkap = (b: number) =>
+  const lengkapSendiri = (b: number) =>
     !kurang.some((k) => (LETAK[k.field] ?? 4) === b) && !aturan.some((a) => LETAK[a.field] === b) && (b !== 3 || !unggah.sibuk);
+  /** "Periksa & Simpan" (bagian 5) baru dicentang bila SELURUH bagian lengkap. */
+  const lengkap = (b: number) => (b === 4 ? [0, 1, 2, 3, 4].every(lengkapSendiri) : lengkapSendiri(b));
 
   const mesin = useMemo(() => data.mesin.filter((m) => !v.locationId || m.induk === v.locationId), [data.mesin, v.locationId]);
   const pic = useMemo(() => data.pic.filter((p) => p.induk && v.picDepartmentIds.includes(p.induk)), [data.pic, v.picDepartmentIds]);
@@ -272,7 +274,7 @@ export function FormLaporan({ data, awal, mode = 'baru', kembali, kunciDraf, fot
               lengkap(i) ? 'bg-status-completed-soft text-status-completed-strong' : 'bg-accent text-primary',
             )}
           >
-            {lengkap(i) && i < 4 ? <Check className="size-[18px]" aria-label="Lengkap" /> : i + 1}
+            {lengkap(i) ? <Check className="size-[18px]" aria-label="Lengkap" /> : i + 1}
           </span>
           <span className="flex-1">{BAGIAN[i]}</span>
           <ChevronDown className={cn('size-5 transition-transform desktop:hidden', buka[i] && 'rotate-180')} aria-hidden />
