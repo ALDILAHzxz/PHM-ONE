@@ -113,6 +113,14 @@
   /* Gradasi inti. Dipakai lewat kelas .grad-* di bawah, bukan hex di komponen. */
   --grad-sidebar: linear-gradient(180deg, #141b4d 0%, #1b2560 52%, #22307a 100%);
   --grad-sidebar-kaca: linear-gradient(180deg, rgba(20, 27, 77, 0.86) 0%, rgba(27, 37, 96, 0.86) 52%, rgba(34, 48, 122, 0.86) 100%);
+  /*
+   * Sidebar menu desktop punya token sendiri: --grad-sidebar juga dipakai
+   * halaman masuk, Bheesa, dan splash yang tidak boleh ikut berubah. Di mode
+   * terang nilainya sama persis dengan --grad-sidebar.
+   */
+  --sidebar-nav: #141b4d;
+  --grad-sidebar-nav: linear-gradient(180deg, #141b4d 0%, #1b2560 52%, #22307a 100%);
+  --sidebar-bayang: none;
   /* Header: gradasi merah tua → peach yang bedanya terlihat jelas kiri-kanan
      (REV-H1). Highlight radial putih di kiri atas memberi kesan berdimensi. */
   --grad-header:
@@ -227,6 +235,18 @@
 
   --grad-sidebar: linear-gradient(180deg, #080c28 0%, #101743 52%, #18215c 100%);
   --grad-sidebar-kaca: linear-gradient(180deg, rgba(8, 12, 40, 0.86) 0%, rgba(16, 23, 67, 0.86) 52%, rgba(24, 33, 92, 0.86) 100%);
+  /*
+   * Sidebar menu gelap: dulu gradasinya (#080c28 → #18215c) melintasi warna
+   * latar halaman (#0e1336), sehingga sidebar "nyaru" dengan isi. Kini navy
+   * selaras biru logo PHM (hue ±238°) yang seluruhnya lebih terang dari
+   * latar, ditambah garis tepi (bayangan dalam 1 px) dan bayangan luar. Teks #e9edfb ≥ 11:1, teks redup
+   * #a9b4dd ≥ 5.9:1 di titik paling terang (#272b7c).
+   */
+  --sidebar-nav: #20246a;
+  --grad-sidebar-nav: linear-gradient(180deg, #1b1e5a 0%, #20246a 52%, #272b7c 100%);
+  /* Garis tepi kanan sebagai bayangan dalam: tidak memakan lebar, jadi tata
+     letak identik dengan mode terang. */
+  --sidebar-bayang: inset -1px 0 0 rgba(147, 165, 247, 0.26), 4px 0 24px rgba(0, 0, 0, 0.4);
   /* Mode gelap: gradasi yang sama, diredupkan ±22% — tetap merah tua di kiri
      dan peach di kanan, hanya tidak menyilaukan di ruangan gelap. */
   --grad-header:
@@ -556,6 +576,9 @@
 @layer utilities {
   .grad-sidebar {
     background-image: var(--grad-sidebar);
+  }
+  .grad-sidebar-nav {
+    background-image: var(--grad-sidebar-nav);
   }
   .grad-header {
     background-image: var(--grad-header);

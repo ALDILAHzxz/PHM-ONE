@@ -44,6 +44,7 @@ const config: Config = {
           accent: 'var(--sidebar-accent)',
           foreground: 'var(--sidebar-foreground)',
           muted: 'var(--sidebar-muted)',
+          nav: 'var(--sidebar-nav)',
         },
         demo: { DEFAULT: 'var(--demo)', foreground: 'var(--demo-foreground)' },
         // Bar bawah mobile (revisi tahap 2, 1b).
@@ -128,6 +129,7 @@ const config: Config = {
         pop: 'var(--shadow-pop)',
         modal: 'var(--shadow-modal)',
         nav: 'var(--nav-shadow)',
+        sidebar: 'var(--sidebar-bayang)',
       },
       spacing: {
         shell: 'var(--h-shell)',

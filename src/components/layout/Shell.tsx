@@ -166,7 +166,7 @@ export function Shell({ user, departemen, peringatanPenyimpanan, ringkasan: awal
       {/* ---------- Sidebar desktop ---------- */}
       <aside
         className={cn(
-          'tanpa-cetak grad-sidebar fixed inset-y-0 left-0 z-nav hidden flex-col bg-sidebar text-sidebar-foreground desktop:flex',
+          'tanpa-cetak grad-sidebar-nav fixed inset-y-0 left-0 z-nav hidden flex-col bg-sidebar-nav text-sidebar-foreground shadow-sidebar desktop:flex',
           'transition-[width] duration-300 ease-out motion-reduce:transition-none',
           ciut ? 'w-sidebar-ciut' : 'w-sidebar',
         )}
