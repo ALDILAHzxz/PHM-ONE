@@ -42,9 +42,19 @@ export const REGISTRI: Record<NamaAksi, DefAksi> = {
     // Versi sesi naik: terbitkan token baru untuk perangkat ini.
     await mulaiSesi(db().users.find((x) => x.id === u.id)!, (await klaimSesi())?.ingat ?? false);
   }),
+  // Dicatat saat tur terbuka sendiri, bukan saat ditutup. Pengguna yang
+  // mengabaikannya (muat ulang, pindah halaman, tutup tab) tetap terhitung
+  // sudah ditawari, jadi tur tidak menyapanya lagi di login berikutnya.
+  'tur.ditampilkan': aksi(z.object({}), (u) => {
+    const x = db().users.find((y) => y.id === u.id);
+    if (x && !x.onboardingShownAt) x.onboardingShownAt = new Date().toISOString();
+  }),
   'tur.selesai': aksi(z.object({}), (u) => {
     const x = db().users.find((y) => y.id === u.id);
-    if (x) x.onboardingCompletedAt = new Date().toISOString();
+    if (!x) return;
+    const t = new Date().toISOString();
+    x.onboardingShownAt ??= t;
+    x.onboardingCompletedAt = t;
   }),
 
   'report.create': aksi(V.skemaLaporanBaru, (u, i) => L.buatLaporan(u, i)),

@@ -123,3 +123,41 @@ test('HELP-01: tur muncul sendiri saat login pertama, lalu tidak lagi sesudah di
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(tur).toHaveCount(0);
 });
+
+/**
+ * Keluhan tim: turnya "kadang ga muncul pas login awal, tiba-tiba muncul pas
+ * login berikutnya". Penyebabnya tanda "sudah ditawari" baru ditulis kalau
+ * pengguna menekan Lewati/Selesai — yang mengabaikannya tersapa lagi setiap
+ * login. Sekarang tandanya ditulis saat tur terbuka, jadi ia menyapa tepat
+ * sekali dan sesudah itu hanya bisa dipanggil sendiri dari Bantuan.
+ *
+ * `PHM-KRY-013` tidak dipakai tes lain, jadi ia benar-benar "pengguna baru".
+ */
+test('HELP-01: tur yang diabaikan tidak menyapa lagi, tetapi tetap bisa dipanggil manual', async ({ page }) => {
+  const tur = page.getByTestId('tur');
+
+  // Login pertama: tur menyapa sendiri.
+  await masuk(page, 'PHM-KRY-013', { biarkanTur: true });
+  await expect(tur).toBeVisible();
+
+  // Diabaikan — tidak ditekan Lewati maupun Selesai, hanya dimuat ulang.
+  // Diulang sampai tanda dari server menyusul, bukan sekali baca.
+  await expect
+    .poll(async () => {
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      return tur.count();
+    })
+    .toBe(0);
+
+  // Login berikutnya dari sesi baru: tetap tidak menyapa.
+  await masuk(page, 'PHM-KRY-013', { biarkanTur: true });
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(tur).toHaveCount(0);
+
+  // Tetapi masih bisa diminta sendiri lewat Bantuan.
+  await page.goto('/bantuan');
+  await page.getByRole('button', { name: 'Ulangi tur' }).click();
+  await expect(tur).toBeVisible();
+  await expect(tur.getByRole('heading')).toHaveText('Selamat datang di PHM-ONE');
+});

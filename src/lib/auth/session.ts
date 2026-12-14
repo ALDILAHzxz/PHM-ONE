@@ -30,7 +30,9 @@ async function bacaSesi(harian: boolean): Promise<SessionUser | null> {
   if (!u || !kred || u.status === 'INACTIVE' || kred.sessionVersion !== klaim.ver) return null;
   return {
     id: u.id, nik: u.nik, name: u.name, role: u.role, departmentId: u.departmentId, section: u.section,
-    canManagePo: u.canManagePo, mustChangePassword: u.mustChangePassword, onboardingCompletedAt: u.onboardingCompletedAt,
+    canManagePo: u.canManagePo, mustChangePassword: u.mustChangePassword,
+    // `?? null`: pengguna yang tersimpan sebelum field ini ada tidak punya nilainya.
+    onboardingShownAt: u.onboardingShownAt ?? null, onboardingCompletedAt: u.onboardingCompletedAt ?? null,
   };
 }
 

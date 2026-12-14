@@ -129,5 +129,6 @@ export const USERS: User[] = DAFTAR.map(([nik, name, role, departmentId]) => ({
   canManagePo: departmentId === 'purchasing' && (role === 'LEADER' || role === 'KADEPT'),
   status: 'ACTIVE',
   mustChangePassword: true,
+  onboardingShownAt: null,
   onboardingCompletedAt: null,
 }));

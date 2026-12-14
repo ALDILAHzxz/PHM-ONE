@@ -37,7 +37,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* REV-F2: splash + layar penuh, dipicu menu sidebar atau tombol Perbesar. */}
         <ModePenuhBheesa user={user} demo={isDemoMode()} />
       </BheesaProvider>
-      <Tour role={user.role} userId={user.id} mulaiOtomatis={user.onboardingCompletedAt === null && !wajibGantiSandi(user)} />
+      {/*
+        Tur hanya menyapa sendiri selama belum pernah ditampilkan DAN belum
+        pernah ditutup. Begitu ia terbuka sekali, `onboardingShownAt` terisi,
+        jadi login kedua dan seterusnya tidak lagi disapa — turnya tetap bisa
+        dipanggil manual lewat Bantuan › Ulangi tur.
+      */}
+      <Tour
+        role={user.role}
+        mulaiOtomatis={user.onboardingShownAt === null && user.onboardingCompletedAt === null && !wajibGantiSandi(user)}
+      />
     </ToastProvider>
   );
 }

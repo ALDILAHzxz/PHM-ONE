@@ -25,7 +25,11 @@ export interface User {
   canManagePo: boolean;
   status: 'ACTIVE' | 'INACTIVE' | 'LOCKED';
   mustChangePassword: boolean;
-  onboardingCompletedAt: string | null; // tur login pertama (HELP-01)
+  // Tur perkenalan (HELP-01). Dua tanda yang berbeda, sengaja dipisah:
+  // `ShownAt` = tur pernah dibuka sendiri, `CompletedAt` = pengguna menutupnya
+  // lewat Lewati/Selesai. Tur hanya muncul otomatis selama keduanya kosong.
+  onboardingShownAt: string | null;
+  onboardingCompletedAt: string | null;
 }
 
 export interface ProblemReport {
@@ -169,7 +173,7 @@ export interface BeeshaSettings {
 /** Pengguna yang sedang masuk, dibaca dari sesi server. */
 export type SessionUser = Pick<
   User,
-  'id' | 'nik' | 'name' | 'role' | 'departmentId' | 'section' | 'canManagePo' | 'mustChangePassword' | 'onboardingCompletedAt'
+  'id' | 'nik' | 'name' | 'role' | 'departmentId' | 'section' | 'canManagePo' | 'mustChangePassword' | 'onboardingShownAt' | 'onboardingCompletedAt'
 >;
 
 export interface Page<T> { items: T[]; total: number; page: number; pageSize: number; }

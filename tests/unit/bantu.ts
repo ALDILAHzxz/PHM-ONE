@@ -3,7 +3,7 @@ import type { ProblemReport, Role, User } from '@/lib/types';
 export function user(id: string, role: Role, departmentId: string, lain: Partial<User> = {}): User {
   return {
     id, nik: id.toUpperCase(), name: `Nama ${id}`, role, departmentId, canManagePo: false, status: 'ACTIVE',
-    mustChangePassword: false, onboardingCompletedAt: null, ...lain,
+    mustChangePassword: false, onboardingShownAt: null, onboardingCompletedAt: null, ...lain,
   };
 }
 

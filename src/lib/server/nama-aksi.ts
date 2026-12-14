@@ -3,6 +3,7 @@ export type NamaAksi =
   | 'notifikasi.baca'
   | 'notifikasi.preferensi'
   | 'sandi.ganti'
+  | 'tur.ditampilkan'
   | 'tur.selesai'
   | 'report.create'
   | 'report.update'

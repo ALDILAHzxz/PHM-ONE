@@ -24,9 +24,13 @@ export async function POST(req: Request) {
   if (!hasil.ok) return NextResponse.json(hasil, { status: 401 });
 
   await mulaiSesi(hasil.user, isi.data.ingat);
+  // Tur perkenalan hidup di dasbor, jadi login yang akan disapa tur diarahkan
+  // ke sana dan mengabaikan `next`. Syaratnya disamakan dengan yang dipakai
+  // AppLayout agar keduanya tidak pernah berbeda pendapat.
+  const akanDisapaTur = hasil.user.onboardingShownAt == null && hasil.user.onboardingCompletedAt == null;
   const tujuan = wajibGantiSandi(hasil.user)
     ? '/ganti-sandi'
-    : hasil.user.onboardingCompletedAt === null
+    : akanDisapaTur
       ? '/dashboard'
       : pathAman(isi.data.next, '/dashboard');
   return NextResponse.json({ ok: true, tujuan });

@@ -43,7 +43,7 @@ const sesi = (nik: string): SessionUser => {
   if (!u) throw new Error(`Pengguna seed ${nik} tidak ada`);
   return {
     id: u.id, nik: u.nik, name: u.name, role: u.role, departmentId: u.departmentId,
-    section: u.section, canManagePo: u.canManagePo, mustChangePassword: false, onboardingCompletedAt: null,
+    section: u.section, canManagePo: u.canManagePo, mustChangePassword: false, onboardingShownAt: null, onboardingCompletedAt: null,
   };
 };
 

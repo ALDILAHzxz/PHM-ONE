@@ -178,7 +178,7 @@ export async function simpanPengguna(u: SessionUser, i: PenggunaInput): Promise<
   const sandi = sandiAcak();
   const baru: User = {
     id: idBaru('u'), nik: i.nik, name: i.name, role: i.role, departmentId: i.departmentId, canManagePo: i.canManagePo, status: 'ACTIVE',
-    mustChangePassword: true, onboardingCompletedAt: null,
+    mustChangePassword: true, onboardingShownAt: null, onboardingCompletedAt: null,
   };
   // Klaim dulu: bila NIK sudah dipegang pihak lain, pengguna tidak jadi dibuat.
   await klaimNik(baru.nik, baru.id);
