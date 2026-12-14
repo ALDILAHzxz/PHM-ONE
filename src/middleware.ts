@@ -22,6 +22,12 @@ export async function middleware(req: NextRequest) {
     return res;
   }
 
+  // Keluar harus selalu berhasil, juga saat sesi sudah habis atau tombol
+  // Keluar ditekan dua kali: rutenya sendiri menghapus cookie lalu
+  // mengarahkan ke /masuk. Dulu permintaan tanpa sesi berhenti di sini dan
+  // peramban menampilkan JSON 401 mentah di /api/auth/keluar.
+  if (pathname === '/api/auth/keluar') return NextResponse.next();
+
   if (!klaim) {
     if (isApi) return NextResponse.json({ ok: false, error: 'Sesi berakhir. Silakan masuk lagi.' }, { status: 401 });
     const url = new URL('/masuk', req.url);
