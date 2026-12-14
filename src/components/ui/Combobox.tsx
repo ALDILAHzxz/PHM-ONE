@@ -28,19 +28,26 @@ export function Combobox(props: Props) {
   const [buka, setBuka] = useState(false);
   const [q, setQ] = useState('');
   const [aktif, setAktif] = useState(0);
+  /** Sorotan dipindah dengan panah sejak daftar dibuka: Enter boleh memilih. */
+  const [panah, setPanah] = useState(false);
   const listId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** Penutupan tertunda saat fokus keluar; dibatalkan bila fokus cepat kembali. */
+  const tundaTutup = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pilihan = useMemo(
     () => (props.multi ? props.value : props.value ? [props.value] : []),
     [props.multi, props.value],
   );
+  const kosongkan = !props.multi && Boolean(pilihan[0]) && !disabled;
   const label = (v: string) => options.find((o) => o.value === v)?.label ?? v;
 
   const tampil = useMemo(() => {
     const k = q.trim().toLowerCase();
     return k ? options.filter((o) => o.label.toLowerCase().includes(k)) : options;
   }, [options, q]);
+
+  useEffect(() => () => clearTimeout(tundaTutup.current), []);
 
   useEffect(() => {
     if (!buka) return;
@@ -85,6 +92,35 @@ export function Combobox(props: Props) {
     }
   }
 
+  /**
+   * Enter tanpa kata cari dan tanpa sorotan panah = "sudah selesai di sini":
+   * tutup daftar lalu pindah ke kolom isian berikutnya. Dulu Enter memilih
+   * opsi teratas, sehingga di kolom multi pilihan malah bertambah atau
+   * terhapus tanpa sengaja dan fokus tertahan di kolom yang sama.
+   */
+  function lanjut() {
+    setBuka(false);
+    setQ('');
+    const semua = Array.from(
+      document.querySelectorAll<HTMLElement>('input:not([type=hidden]):not([type=file]), select, textarea'),
+    ).filter((el) => !(el as HTMLInputElement).disabled && el.getClientRects().length > 0);
+    const i = semua.indexOf(inputRef.current!);
+    const berikut = semua.slice(i + 1).find((el) => !ref.current?.contains(el));
+    berikut?.focus();
+  }
+
+  function bukaTutup() {
+    if (buka) {
+      setBuka(false);
+      setQ('');
+    } else {
+      setPanah(false);
+      setAktif(0);
+      setBuka(true);
+      inputRef.current?.focus();
+    }
+  }
+
   function hapus(v: string) {
     if (props.multi) props.onChange(props.value.filter((x) => x !== v));
     else props.onChange('');
@@ -124,27 +160,39 @@ export function Combobox(props: Props) {
           aria-describedby={describedBy}
           autoComplete="off"
           disabled={disabled}
-          className="kontrol min-h-12 pl-10 pr-12 text-body"
+          className={cn('kontrol min-h-12 pl-10 text-body', kosongkan ? 'pr-20' : 'pr-12')}
           placeholder={!props.multi && pilihan[0] ? label(pilihan[0]) : placeholder}
           value={buka ? q : !props.multi && pilihan[0] ? label(pilihan[0]) : ''}
-          onFocus={() => setBuka(true)}
+          onFocus={() => {
+            clearTimeout(tundaTutup.current);
+            setPanah(false);
+            setBuka(true);
+          }}
           onClick={() => setBuka(true)}
           onBlur={(e) => {
-            if (!ref.current?.contains(e.relatedTarget as Node)) setTimeout(() => setBuka(false), 120);
+            if (!ref.current?.contains(e.relatedTarget as Node)) tundaTutup.current = setTimeout(() => setBuka(false), 120);
           }}
           onChange={(e) => {
             setQ(e.target.value);
             setAktif(0);
+            setPanah(false);
             setBuka(true);
           }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
               setBuka(true);
+              setPanah(true);
               setAktif((a) => Math.max(0, Math.min(tampil.length - 1, a + (e.key === 'ArrowDown' ? 1 : -1))));
-            } else if (e.key === 'Enter' && buka && tampil[aktif]) {
+            } else if (e.key === 'Enter') {
               e.preventDefault();
-              pilih(tampil[aktif].value);
+              if (tampil[aktif] && (q.trim() || (buka && panah))) {
+                // Memilih yang dicari/disorot, lalu daftar menutup. Enter
+                // sekali lagi (kotak cari kosong) pindah ke kolom berikutnya.
+                pilih(tampil[aktif].value);
+                setBuka(false);
+                setPanah(false);
+              } else lanjut();
             } else if (e.key === 'Escape' && buka) {
               e.preventDefault();
               e.stopPropagation();
@@ -152,18 +200,31 @@ export function Combobox(props: Props) {
             } else if (e.key === 'Backspace' && !q && props.multi && pilihan.length) hapus(pilihan[pilihan.length - 1]);
           }}
         />
-        {!props.multi && pilihan[0] && !disabled ? (
+        {kosongkan && (
           <button
             type="button"
             aria-label="Kosongkan pilihan"
             onClick={() => hapus(pilihan[0])}
-            className="absolute right-0.5 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-kontrol text-muted-foreground"
+            className="absolute right-10 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-kontrol text-muted-foreground"
           >
             <X className="size-[18px]" aria-hidden />
           </button>
-        ) : (
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden />
         )}
+        {/* Panah = tombol buka/tutup. Menghadap ke atas saat daftar terbuka;
+            klik lagi untuk menutup setelah selesai memilih. */}
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={disabled}
+          aria-label={buka ? 'Tutup daftar pilihan' : 'Buka daftar pilihan'}
+          aria-expanded={buka}
+          aria-controls={listId}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={bukaTutup}
+          className="absolute right-0.5 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-kontrol text-muted-foreground hover:text-foreground disabled:pointer-events-none"
+        >
+          <ChevronDown className={cn('size-[18px] transition-transform duration-200 motion-reduce:transition-none', buka && !disabled && 'rotate-180')} aria-hidden />
+        </button>
       </div>
       {buka && !disabled && (
         <ul
