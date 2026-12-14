@@ -170,7 +170,7 @@ export function SearchFilterBar({ placeholder, tanpaCari, filters = [], terkunci
             <label className="flex items-center gap-2 text-meta font-semibold text-muted-foreground">
               Urutkan
               <select
-                className="kontrol min-h-11 w-auto py-1.5 pr-8 text-meta font-semibold"
+                className="kontrol min-h-11 w-auto py-1.5 text-meta font-semibold"
                 value={nilai('urut') || urut[0].value}
                 onChange={(e) => ubah({ urut: e.target.value === urut[0].value ? null : e.target.value })}
               >

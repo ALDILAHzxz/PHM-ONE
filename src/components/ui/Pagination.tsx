@@ -92,7 +92,7 @@ export function Pagination({ total, page, pageSize, kunci = 'page', tanpaUkuran 
           <label htmlFor={idUkuran}>Per halaman</label>
           <select
             id={idUkuran}
-            className="kontrol min-h-11 w-auto py-1.5 pr-8 text-meta font-semibold"
+            className="kontrol min-h-11 w-auto py-1.5 text-meta font-semibold"
             value={pageSize}
             onChange={(e) => ubah({ size: Number(e.target.value) === DEFAULT_PAGE_SIZE ? null : e.target.value })}
           >
